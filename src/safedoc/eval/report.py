@@ -8,12 +8,34 @@ What this module produces
 -------------------------
 ``results/tables/<name>.csv`` and ``results/tables/<name>.md`` for whatever
 name the caller passes. ``safedoc.config.TABLES`` is the default directory and
-it is created on import of ``config``. Every table in the report comes through
-``save_table``; the current set of names is ``headline_results``,
-``per_category_recall``, ``document_level``, ``threshold_calibration``,
+it is created on import of ``config``.
+
+Names actually written, verified against ``results/tables/``:
 ``training_mix_results``, ``training_mix_intervals``, ``detectable_difference``,
-``shortcut_battery``, ``marker_ablation``, ``agreement_models_<slice>``,
-``paragraph_corpus``, ``final_slices`` and ``edgar_corpus``.
+``significance_tests``, ``holm_correction``, ``per_category_results``,
+``per_category_intervals``, ``per_source_results``, ``shortcut_battery``,
+``source_probe``, ``marker_ablation``, ``strip_audit_*``,
+``annotator_structure``, ``agreement_models_<slice>``, ``paragraph_corpus``,
+``final_slices``, ``pdf_extractor_comparison``.
+
+# why: SUPERSEDED. This list previously named ``headline_results``,
+# ``per_category_recall``, ``document_level``, ``threshold_calibration`` and
+# ``edgar_corpus`` as "the current set". None of those five has ever been
+# written: `git log --all` finds no commit adding any of them. The first four
+# are outputs of scripts/50_train_evaluate.py, which has never run to
+# completion -- every reported number comes from scripts/55_training_mix.py
+# instead. ``edgar_corpus`` belongs to scripts/12_fetch_edgar.py, which has
+# never run because SEC_IDENTITY is unset. Two of the dead names are read at
+# RUNTIME and degrade silently: scripts/60_demo.py reads
+# ``threshold_calibration.csv`` for the frozen threshold and falls back to an
+# uncalibrated 0.5 when it is absent, which is always.
+#
+# why: four tracked tables have no producer at all -- ``text_quality_by_source``,
+# ``synthetic_only_results``, ``synthetic_only_intervals`` and
+# ``synthetic_separability_ablation`` appear in no save_table call anywhere in
+# src/ or scripts/. They were written by ad-hoc runs, which is the same gap
+# scripts/57_strip_audit.py was created to close for the strip audit. Under
+# rule 6 their numbers are not quotable until a script produces them.
 
 What it reads
 -------------
