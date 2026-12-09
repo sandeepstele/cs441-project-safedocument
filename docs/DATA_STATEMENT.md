@@ -117,10 +117,14 @@ Bates numbers, exhibit stickers, page identifiers, confidentiality page
 stamps, redaction notices, email headers and quoted reply chains.
 
 This is not cosmetic, and the residual is worse than an earlier version of
-this paragraph claimed. On the **frozen test slice**, 27 of 1,100 paragraphs
-(2.5%) still carry a production ID that survived cleaning, and they are
-**96.3% confidential against 32.6% for the rest** — a higher-precision rule
-than any model reported in this project. A comparable published corpus
+this paragraph claimed, and the size of the residue depends strongly on how
+hard you look. On the **frozen test slice**, a narrow pattern over the known
+production prefixes finds 27 paragraphs (2.5%) at **96.3% confidential against
+32.6%**; a broader pattern finds 47 at 80.9%; an OCR-tolerant one finds 186 at
+48.9%. Pick any of them and the residue is a higher-precision rule than most
+models reported here. **That the count moves from 27 to 186 with the pattern
+is itself the finding**: there is no clean boundary, the cleaner's rules are
+literal-prefix, and no single number describes the leak. A comparable published corpus
 measured 99.0% accuracy with inline classification codes present and 86.26%
 with them stripped.
 

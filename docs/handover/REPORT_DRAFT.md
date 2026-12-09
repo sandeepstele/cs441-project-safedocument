@@ -716,13 +716,21 @@ paragraphs were agreed and so bypassed adjudication.
     lines only, so documents whose extracted text has none survive as a single
     "paragraph" — the longest in the test slice is **25,897 words**, and 232
     paragraphs exceed 200 words.
-12. **The clustering penalty is understated.** The design effect uses the
-    arithmetic mean of positives per document where unequal clusters require
-    the Kish mean. Positives per document are heavily skewed (max 25), so
-    effective n is approximately **134, not 283.5**, and certifying recall 0.90
-    would need a measured **0.948, not 0.933**. Independently corroborated by
-    the project's own bootstrap, whose half-width implies a design effect of
-    2.2 against the 1.326 reported. The conclusion ("cannot certify") is
+12. **The clustering penalty is understated, and the analytic route to fixing
+    it does not work.** The published design effect uses the arithmetic mean of
+    positives per document where unequal clusters require the Kish mean (2.17
+    against 7.53, maximum 25 positives in one document). But substituting the
+    Kish mean while keeping the current ICC corrects one unit mismatch and
+    keeps another: that ICC is measured over overall correctness on all 1,100
+    paragraphs while the mean and n are counted in positives, and on the
+    matching unit (positives caught or missed, by document) the ICC is 0.026 —
+    which would make the analytic penalty *milder*. The two analytic routes
+    disagree because an ANOVA summary misses most of the dependence here.
+    **Take the design effect from the interval actually published**:
+    document-bootstrap recall 0.894 [0.846, 0.939] has half-width 0.0465
+    against a Wilson half-width of 0.0311 at n = 376, an **empirical design
+    effect of 2.23, effective n 168, and a required measured recall of 0.938**
+    to certify 0.90. The conclusion ("measures but cannot certify") is
     unchanged; the claim that the clustering penalty is mild is withdrawn.
 13. **A quarter of the headline slice was never confidential.** 17 of 242 test
     documents are public-register material — Microsoft earnings-call
@@ -730,13 +738,20 @@ paragraphs were agreed and so bypassed adjudication.
     and court filings — contributing 279 paragraphs (25.4%) at 0.075
     prevalence against 0.432 for the remainder. The slice is a two-population
     mixture and its single headline prevalence describes neither population.
-14. **Production artifacts survive into the frozen test text.** 30 test
-    paragraphs (2.7%) still carry a Bates-style production ID, at **93.3%
-    positive prevalence** against 32.5% elsewhere — a higher-precision rule
-    than any model reported here. OCR corruption defeats the literal-prefix
-    patterns (`G00G` with zeros, `GOO,G` with a comma, `GOOG--DOJ`). A further
-    87 paragraphs carry a `[REDACTED]` placeholder at 60.9% prevalence, and
-    `strip_redaction_placeholders` has no caller outside the test suite.
+14. **Production artifacts survive into the frozen test text, and the residue
+    has no single size.** How many paragraphs still carry a production ID
+    depends on how hard you look: a narrow pattern over the known prefixes
+    finds 27 (2.5%) at **96.3% positive prevalence** against 32.6%; a broader
+    one finds 47 at 80.9%; an OCR-tolerant one finds 186 at 48.9%. Every
+    version is a higher-precision rule than most models reported here, and the
+    spread is itself the finding — the cleaner's patterns are literal-prefix,
+    so OCR corruption walks past them (`G00G` with zeros, `GOO,G` with a
+    comma, `GOOG--DOJ` doubled) and there is no clean boundary at which the
+    leak stops. A further 87 paragraphs carry a `[REDACTED]` placeholder at
+    60.9% prevalence, and `strip_redaction_placeholders` has no caller outside
+    the test suite. The decisive test is not a better pattern but re-scoring
+    every arm on the paragraphs with no residue at all, at unchanged
+    thresholds; that is in progress.
 15. **Pre-training contamination is visible, not hypothetical.** These are
     among the most-publicised exhibits of the decade. Of annotator A's 1,100
     test rationales, 12.4% name the defendant company and 6.4% assert the

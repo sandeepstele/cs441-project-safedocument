@@ -565,12 +565,21 @@ def effective_sample_size(n: int, *, mean_cluster_size: float, icc: float) -> fl
     # why: this function takes an ARITHMETIC mean cluster size, which is wrong
     # for unequal clusters -- the design effect needs the Kish mean
     # sum(m^2)/sum(m). Positives per document are heavily skewed here (max 25),
-    # so the two differ by a factor of 3.5: arithmetic 2.17 against Kish 7.53,
-    # giving VIF 1.33 against 2.81 and effective n 283.5 against 134. The
-    # published figures use the arithmetic mean and therefore UNDERSTATE the
-    # clustering penalty. Corroborated independently by the project's own
-    # bootstrap, whose recall half-width implies a design effect near 2.2
-    # against the 1.33 reported. R-16; not yet re-run.
+    # so the two differ by a factor of 3.5: arithmetic 2.17 against Kish 7.53.
+    #
+    # why: do NOT fix that by passing the Kish mean with the ICC this module
+    # currently receives. That corrects one unit mismatch and keeps another --
+    # the ICC is measured over overall correctness on all 1,100 paragraphs,
+    # while m and n are counted in positives. On the matching unit (positives
+    # caught or missed, clustered by document) the ICC is 0.026, which makes
+    # the analytic penalty MILDER, not harsher. The two analytic routes
+    # disagree because an ANOVA summary misses most of the dependence here.
+    #
+    # why: take the design effect from the interval the report publishes
+    # instead. Document-bootstrap recall 0.894 [0.846, 0.939] has half-width
+    # 0.0465 against a Wilson half-width of 0.0311 at n = 376: an empirical
+    # design effect of 2.23, effective n 168, required measured recall 0.938
+    # to certify 0.90. That is the figure to quote. R-16.
     #
     # why: the round-robin labelling rule (R-3) spread the budget across
     # documents instead of labelling a few long ones exhaustively, which kept

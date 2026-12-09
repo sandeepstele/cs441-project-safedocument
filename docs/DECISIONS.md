@@ -334,11 +334,55 @@ documents do succeed and fail together, and the round-robin sampling rule
 (R-3) held positives to 2.17 per document, so the design effect is only 1.326.
 Effective n is 283.5 of 376.
 
-The conclusion is unchanged, and it is the one that matters: **certifying
-recall >= 0.90 would need a measured 0.933, and the best arm measures 0.894
-[0.846, 0.939].** The headline is stated as a measurement with its interval,
-and the report says explicitly that the slice cannot establish the floor at
-conventional confidence.
+**Corrected a THIRD time, 2026-12-09, and this is the version to quote.** The
+0.278 above is also superseded. It was coherent in neither of two ways an
+audit caught: the design effect used an arithmetic mean of positives per
+document where unequal clusters require the **Kish** mean, and the formula
+combined an ICC measured on overall correctness across all 1,100 paragraphs
+with a cluster size and an n counted in positives -- three units in one
+expression.
+
+Recomputed with every input on the unit the bounded quantity actually uses
+(recall, so: positive paragraphs, caught or missed, clustered by document):
+
+| | Value |
+|---|---|
+| Positives | 376 |
+| Cluster mean, arithmetic | 2.17 |
+| **Cluster mean, Kish** | **7.53** |
+| Largest cluster | 25 positives in one document |
+| ICC, positives caught/missed | 0.026 |
+| Design effect, analytic | 1.17 |
+| **Design effect, from the bootstrap** | **2.23** |
+| **Effective n** | **168 of 376** |
+| **Measured recall needed to certify 0.90** | **0.938** |
+| Can certify the target | **No** |
+
+**The analytic and empirical design effects disagree by a factor of two, and
+the report quotes the empirical one.** The reported recall interval
+[0.846, 0.939] has a half-width of 0.047 against a Wilson half-width of 0.031
+at the same n and p, so the interval the project actually quotes already
+embodies a design effect of 2.23. The ANOVA route gives 1.17 and is the
+optimistic one. The document bootstrap carries every dependence in the data,
+including dependencies a single ICC cannot express; where the two disagree,
+the figure derived from the interval we publish is the defensible one.
+
+Note what this does and does not overturn. The audit that found the Kish error
+predicted effective n around 134 and a requirement of 0.948, by combining the
+Kish mean with the *old* 0.278 ICC -- which fixes one unit error while keeping
+the other. On the matching unit the ICC is only 0.026, so the analytic penalty
+would have come out *milder*, not harsher. The audit's direction was right and
+its arithmetic was not, and the reason both earlier numbers were wrong is the
+same: a design effect assembled from quantities measured on different things.
+
+**Struck in consequence:** the sentence "the clustering penalty is mild",
+which this entry previously implied and the handover brief stated outright. At
+a design effect of 2.23 it is not mild. What survives unchanged through all
+three corrections is the conclusion: **certifying recall >= 0.90 needs a
+measured 0.938, the best arm measures 0.894 [0.846, 0.939], and the slice
+cannot establish the floor at conventional confidence.** That has been true of
+every version of this calculation, which is why the headline never depended on
+getting it right -- but the report quotes the number, so it had to be.
 
 ### P-7. Average precision is the primary metric; the floor-pair is context
 *2026-12-09. Provisional — flagged for the project owner, and easy to reverse.*
@@ -516,6 +560,80 @@ achievable precision. That result does not exist and the opposite has been
 simulated (Richie & Cohen 2022). The ceiling argument uses the prevalence
 identity and the flat empirical frontier instead.
 
+### R-17. The headline significance claim, rebuilt threshold-free
+*2026-12-09. Closes every item R-16 left open.*
+
+**The problem R-16 found was real, and I verified it before acting.** The
+keyword baseline was scored at a bare literal `0.0001` while two docstrings in
+`models/keyword.py` stated it went through RCPS calibration on real validation
+paragraphs. It never did. Measured: the rule matches 3.4% of validation
+paragraphs, so its maximum achievable recall there is **0.208** against an RCPS
+target of 0.90. Run through the declared procedure, `rcps_threshold` takes its
+fall-back, returns tau = 0.0, and the rule flags every paragraph -- becoming a
+bit-for-bit duplicate of `AllPositive`. The +0.491 F2 gap that was the single
+Holm-surviving result would collapse to about +0.037.
+
+**Resolved by declaring the operating point, not by calibrating it.** "Any
+marker present" is what a keyword rule *is*, and it is the thing a user would
+actually do. Calibrating it does not produce a better baseline, it deletes the
+baseline and duplicates a row already in the table. So `ANY_MARKER_THRESHOLD`
+is now a named constant carrying that reasoning, both false docstrings are
+struck, and the report discloses that the keyword row's operating point is
+hand-set while every trained arm's is calibrated -- so an F2 comparison between
+them has that difference inside it.
+
+**Then the claim was rebuilt on a metric that cannot be an artifact of any
+threshold.** `paired_document_bootstrap_difference` was implemented, unit
+tested, and called by nothing; every average-precision claim in the report
+rested on reading two *marginal* intervals and noting whether they overlapped,
+in both directions. That is the error the function exists to prevent, and it
+now runs:
+
+| Comparison | AP difference | 95% CI | Excludes zero |
+|---|---|---|---|
+| tfidf+lr real-only vs keyword rule | **+0.281** | [0.215, 0.352] | **Yes** |
+| mixed vs synthetic-only training | **+0.212** | [0.145, 0.275] | **Yes** |
+| embed+mlp vs tfidf+lr (real-only) | -0.024 | [-0.104, 0.052] | No |
+
+Paired: one document resample, both models scored on it. Marginal intervals
+that overlap heavily are routinely consistent with a difference that excludes
+zero, which is exactly what the middle row shows.
+
+**Three consequences worth stating.**
+
+1. **The trained-model-beats-keyword-rule result survives**, now in a form
+   that does not depend on the baseline's hand-set threshold at all.
+2. **The training-mix effect is significant on average precision** (+0.212,
+   excluding zero) while being invisible on F2 at the operating point
+   (p = 0.49). The amendment to R-9 was the right reading and now has a paired
+   test behind it rather than an eyeballed comparison of marginals: the mix
+   buys a better ORDERING, which is what a review queue consumes.
+3. **The model-family null is confirmed by both routes** -- F2 p = 0.43 and an
+   AP difference whose interval contains zero.
+
+**A length-only baseline was added**, because R-16 established that ranking by
+word count alone reaches AP 0.532 on this slice, above the keyword rule's
+0.439. A trained model has to beat length, not merely the trivial floors.
+
+It is calibrated by RCPS, unlike the keyword rule, because word count has a
+real score range over the whole slice. It is deliberately **outside the Holm
+family**: it was added after the test set was unblinded, and expanding a
+pre-declared family post-hoc is precisely the move the family-size discipline
+exists to prevent. It is reported as a descriptive paired AP interval with no
+significance claim.
+
+**Why length carries signal is disclosed, not fixed.** `text/segment.py` splits
+on blank lines only, so the longest "paragraph" in the frozen slice runs to
+roughly 25,900 words, and a long block has more chances to contain something
+confidential. Re-segmenting would invalidate every label and the frozen digest,
+so this is a limitation of the corpus rather than a to-do.
+
+**Also closed:** `55_training_mix.py` now writes `data/manifests/training_mix.json`
+with commit, freeze hash, arm sizes, thresholds, resample counts and the tables
+it produced. Until now the script that produces the headline recorded no
+provenance, which by rule 5 made its own tables unquotable while scripts 56 and
+57 recorded theirs.
+
 ### R-16. Adversarial audit, 2026-12-09: eight findings, three claims withdrawn
 
 *2026-12-09.* Full detail in `docs/handover/REPORT_DRAFT.md` section 5b.
@@ -528,6 +646,10 @@ shares annotator A's model family and its prompt restates B's diagnosed failure
 mode; (3) R-13's "length only, AUC 0.610, positives are not merely longer" —
 word count alone gives AUC 0.730 / AP 0.532 on the frozen slice, beating the
 keyword baseline's AP 0.439.
+
+**All five items below were closed in R-17 and F-5's amendment.** The list is
+kept as the audit wrote it, because what it found is more useful than a tidy
+summary of the fixes.
 
 Still open and needing a decision or a re-run, in priority order:
 - The keyword baseline's threshold is a bare literal `0.0001`
@@ -891,10 +1013,25 @@ later computed 0.933 from 376 actual positives, and R-16 records that R-10's
 design effect itself uses an arithmetic rather than a Kish mean. Measured on
 the frozen slice: positives per positive-bearing document have an arithmetic
 mean of 2.17 but a **Kish mean of 7.53** (376 positives across 173 documents,
-maximum 25 in one), so at ICC 0.278 the variance inflation is **2.81, not
-1.326**, and effective n is **134, not 283.5**. The required recall rises to
-roughly 0.94. The conclusion — this slice measures but cannot certify — is
-unchanged and is strengthened.*
+maximum 25 in one), so the arithmetic mean is the wrong one to use.
+
+*Corrected again, same day.* An intermediate version of this note gave
+effective n 134 and a required recall of 0.948. That combined the Kish mean
+with an ICC of 0.278 measured on overall correctness across all 1,100
+paragraphs — it fixed one unit mismatch while keeping another, so it is not
+the right figure either. On the matching unit (positives caught or missed,
+clustered by document) the ICC is only 0.026, which would make the analytic
+penalty *milder* rather than harsher.
+
+**The defensible figure comes from the interval we actually publish, not from
+an analytic formula.** The document bootstrap gives recall 0.894
+[0.846, 0.939], a half-width of 0.0465, against a Wilson half-width of 0.0311
+at n = 376. That is an **empirical design effect of 2.23**, effective n
+**168**, and a required measured recall of **0.938** to certify 0.90.
+Independently computed from the published table. Use this rather than any
+analytic VIF: the ANOVA summary misses most of the dependence, which is
+precisely why the two disagree. The conclusion — this slice measures but
+cannot certify — is unchanged.*
 
 ### R-2. MEASURED: the synthetic slice is separable by writing style alone
 *2026-12-09.* TF-IDF + logistic regression reaches **average precision 1.000**

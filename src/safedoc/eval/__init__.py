@@ -59,10 +59,13 @@ Decisions baked into this package
   all-positive predictor, because the arm selector picked by threshold and the
   trivial baselines carry FIXED_THRESHOLD = 0.5. Measured on the frozen slice
   with the arm selected by AP: ICC **0.278** over 376 positives. R-16 further
-  records that the design effect uses an arithmetic rather than a Kish mean --
-  the Kish mean is 7.53 against 2.17, so variance inflation is 2.81 and
-  effective n is about 134, not 283.5. Certifying recall >= 0.90 needs roughly
-  0.94. The report
+  records that the design effect uses an arithmetic rather than a Kish mean
+  (7.53 against 2.17). Do not patch that by combining the Kish mean with this
+  ICC: that mixes units a second time, and on the matching unit (positives
+  caught or missed, by document) the ICC is only 0.026. Take the design effect
+  from the interval actually published instead -- bootstrap half-width 0.0465
+  against a Wilson 0.0311 at n = 376 gives an empirical design effect of 2.23,
+  effective n 168, and a required measured recall of 0.938. The report
   must state the point estimate with its interval and say the slice cannot
   establish the floor.
 
