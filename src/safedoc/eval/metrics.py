@@ -5,6 +5,56 @@ precision both move with the class ratio — a random scorer's average precision
 equals the positive fraction — so a number from the synthetic slice and a
 number from the exhibit slice are not comparable, and averaging them produces
 a quantity that describes no population.
+
+What this module produces
+-------------------------
+Nothing on disk; it returns dataclasses, dicts and DataFrames that the caller
+writes. Via ``scripts/50_train_evaluate.py`` it is the source of:
+
+    results/tables/headline_results.{csv,md}       evaluate_slice + results_table
+    results/tables/per_category_recall.{csv,md}    by_category
+    results/tables/document_level.{csv,md}         document_level
+    results/tables/threshold_calibration.{csv,md}  rcps_threshold
+
+and via ``scripts/55_training_mix.py`` the training-mix tables. The R-9
+headline numbers in ``docs/DECISIONS.md`` come from this module.
+
+What it reads
+-------------
+Arrays and DataFrames handed in by the caller, plus
+``safedoc.config.CONFIDENTIAL_CATEGORIES`` for the per-category rows. No file
+access.
+
+Who calls it
+------------
+``scripts/50_train_evaluate.py``, ``scripts/55_training_mix.py``,
+``scripts/56_shortcut_battery.py`` (``rcps_threshold`` only),
+``safedoc.eval.bootstrap.make_fbeta`` and
+``safedoc.labeling.agreement.human_as_classifier`` (``fbeta`` only), and
+``tests/test_eval_statistics.py``.
+
+Decisions baked in
+------------------
+* **The operating threshold is chosen once, on real validation paragraphs, and
+  then applied** (F-5). ``rcps_threshold`` is the production rule;
+  ``choose_threshold`` is the simpler recall-target rule; ``oracle_threshold``
+  reads the test curve and is a labelled diagnostic, never a headline.
+* **Undefined is reported as empty, not as zero.** An all-negative slice gets
+  ``None`` for AP and ROC-AUC rather than scikit-learn's 0.0.
+* **Per-category rows are descriptive.** Six categories, not Holm-corrected,
+  no significance claim (contrast ``significance.PRE_DECLARED_COMPARISONS``).
+* **F2 is the summary metric** -- recall weighted four times precision -- and
+  it is the one metric in the pre-declared comparison family.
+
+# why: there is no calibration step anywhere in this module. ``brier`` is
+# computed when the scores already look like probabilities and skipped
+# otherwise; nothing fits a sigmoid/Platt or isotonic mapping. The project
+# hits its recall target by moving the THRESHOLD (RCPS) rather than by
+# calibrating the scores, which is why a model whose scores are on an
+# arbitrary scale is still usable here. Consequence: Brier scores are not
+# comparable across models, and the AP-difference path in
+# ``significance.paired_document_bootstrap_difference`` exists precisely
+# because the two model families' scores are not on a common scale.
 """
 
 from __future__ import annotations
@@ -24,7 +74,42 @@ from sklearn.metrics import (
 
 @dataclass
 class SliceMetrics:
-    """Everything reported for one model on one slice."""
+    """Everything reported for one model on one slice.
+
+    The field order is the column order of ``headline_results.csv``, so it is
+    a published interface: reordering or renaming a field changes the table.
+
+    # why: the raw confusion counts (`tp`, `fp`, `fn`, `tn`) are carried
+    # alongside the rates even though they are redundant. A reader who prefers
+    # explicit error costs to F-scores can recompute any metric from them, and
+    # they are the only fields that let someone check an interval by hand.
+    #
+    # why: `prevalence` and `n_positive` sit in the same row as `precision` by
+    # design, not for completeness. Precision moves mechanically with the
+    # class ratio and the slices have different ratios, so a precision figure
+    # quoted without its prevalence is unreadable.
+
+    Attributes:
+        slice_name: One of the names in `results_table`'s `order` list.
+        model: Model arm label, e.g. ``tfidf+lr, mixed``.
+        n_documents: Distinct documents, 0 when the caller passed no doc_ids.
+        n_paragraphs: Row count.
+        n_positive: Positive label count.
+        prevalence: Positive fraction. Also the chance level for `average_precision`.
+        threshold: The operating point these counts were taken at.
+        tp: True positives. fp/fn/tn likewise.
+        fp: False positives.
+        fn: False negatives.
+        tn: True negatives.
+        precision: TP / (TP + FP); 0.0 when nothing was flagged.
+        recall: TP / (TP + FN); ``nan`` when the slice has no positives.
+        f1: F-beta at beta=1.
+        f2: F-beta at beta=2, the project's summary metric.
+        false_positive_rate: FP / (FP + TN); the one rate comparable across slices.
+        average_precision: None on a single-class slice.
+        roc_auc: None on a single-class slice.
+        brier: None unless the scores already lie in [0, 1].
+    """
 
     slice_name: str
     model: str
@@ -47,11 +132,40 @@ class SliceMetrics:
     brier: float | None
 
     def to_dict(self) -> dict:
+        """Flat dict of every field, for building a DataFrame row.
+
+        Returns:
+            ``dataclasses.asdict`` of self; ``None`` values are preserved so
+            the undefined cells stay empty in the table.
+        """
         return asdict(self)
 
 
 def fbeta(precision: float, recall: float, beta: float = 2.0) -> float:
-    """F-beta from precision and recall, returning 0.0 when both are 0."""
+    """F-beta from precision and recall, returning 0.0 when both are 0.
+
+    Args:
+        precision: Precision in [0, 1].
+        recall: Recall in [0, 1].
+        beta: Weight on recall; beta=2 weights recall four times precision.
+
+    Returns:
+        The F-beta score, or 0.0 when both inputs are 0 or the denominator
+        vanishes.
+
+    # why: hand-rolled rather than sklearn.metrics.fbeta_score, because the
+    # callers already hold precision and recall as floats -- from a bootstrap
+    # resample or from an annotator-vs-annotator comparison -- and never hold
+    # the label arrays fbeta_score would demand. Reconstructing arrays to call
+    # it would be the expensive step inside the 10,000-draw loop.
+    #
+    # why: returning 0.0 for the all-zero case propagates a real number into
+    # the bootstrap instead of nan. That is the right direction HERE and only
+    # here: a model that flagged nothing and caught nothing genuinely scored
+    # zero on F2, whereas precision alone is undefined in that situation (see
+    # bootstrap.make_precision, which returns nan). The make_fbeta wrapper
+    # guards the undefined case before this is ever reached.
+    """
     if precision <= 0 and recall <= 0:
         return 0.0
     b2 = beta * beta
@@ -73,14 +187,50 @@ def evaluate_slice(
     `threshold` must have been chosen on validation data. Reading a threshold
     off this slice's own curve produces an optimistic oracle number, which is
     a legitimate diagnostic but must be labelled as one.
+
+    Args:
+        y_true: 0/1 labels.
+        y_score: Scores, higher = more confidential. Need not be calibrated
+            or even bounded; only the ordering and the threshold matter.
+        threshold: Operating point, ``score >= threshold`` flags. Frozen on
+            validation data (F-5).
+        slice_name: Row key for the table; use the names `results_table`
+            orders by, or the row sorts to the end.
+        model: Model arm label for the table.
+        doc_ids: Optional, only to fill ``n_documents``. Passing None records
+            0 documents -- it does not change any metric.
+
+    Returns:
+        A populated `SliceMetrics`.
+
+    Raises:
+        ValueError: from scikit-learn if the arrays differ in length.
     """
     y_true = np.asarray(y_true).astype(int)
     y_score = np.asarray(y_score, dtype=float)
+    # why: `>=`, not `>`. The same comparison must be used everywhere or the
+    # reported counts stop matching the bootstrap's: bootstrap.make_recall,
+    # make_precision, make_false_positive_rate, document_level and
+    # shortcuts.marker_ablation all use `>=`. It matters in practice because
+    # the keyword rule emits tied integer scores, so a whole block of
+    # paragraphs sits exactly ON the threshold.
     y_pred = (y_score >= threshold).astype(int)
 
     labels_present = set(np.unique(y_true))
+    # why: labels=[0, 1] is load-bearing, not defensive. Without it
+    # confusion_matrix returns a 1x1 matrix on a single-class slice -- which
+    # the public slice is, by construction -- and `.ravel()` then raises a
+    # cryptic unpacking error instead of giving the false-alarm count that is
+    # the only thing that slice can measure.
     tn, fp, fn, tp = confusion_matrix(y_true, y_pred, labels=[0, 1]).ravel()
 
+    # why: precision falls back to 0.0 here while recall and the false-alarm
+    # rate fall back to nan, and the asymmetry is deliberate. This is the
+    # single-shot reporting path, where "the model flagged nothing" is a real
+    # and reportable outcome worth a zero in the table. The resampling path
+    # takes the opposite view -- bootstrap.make_precision returns nan so that
+    # empty draws are dropped rather than averaged in as zeros. Do not
+    # "harmonise" the two; they answer different questions.
     precision = tp / (tp + fp) if (tp + fp) else 0.0
     recall = tp / (tp + fn) if (tp + fn) else float("nan")
     fpr = fp / (fp + tn) if (fp + tn) else float("nan")
@@ -92,6 +242,16 @@ def evaluate_slice(
     single_class = labels_present in ({0}, {1})
     ap = None if single_class else float(average_precision_score(y_true, y_score))
     auc = None if single_class else float(roc_auc_score(y_true, y_score))
+    # why: Brier is computed only when the scores ALREADY lie in [0, 1], and
+    # the `np.clip` inside is then a no-op kept as a guard. Squashing an
+    # unbounded score into [0, 1] to force a Brier number out of it would
+    # report a calibration figure for a transformation nobody applied. The
+    # keyword rule's integer hit-counts are the case this skips.
+    #
+    # why: UNDOCUMENTED - a Brier score on uncalibrated model scores is of
+    # limited meaning even when they happen to be in range, and no decision
+    # records what it is for or whether any table reports it. It is not in
+    # report.headline_table's column list.
     brier = (
         float(brier_score_loss(y_true, np.clip(y_score, 0, 1)))
         if y_score.min() >= 0 and y_score.max() <= 1
@@ -138,6 +298,30 @@ def choose_threshold(
     MUST be called on real validation paragraphs. The synthetic class ratio is
     an arbitrary design choice, so a threshold tuned on synthetic text carries
     no information about where to cut real text.
+
+    Args:
+        y_true: 0/1 validation labels.
+        y_score: Validation scores.
+        target_recall: Recall floor the chosen threshold must still achieve on
+            this data. Default 0.94 per F-5; see the note above on why it is
+            above the stated 0.90 requirement.
+
+    Returns:
+        The chosen threshold. If `target_recall` is unreachable, the threshold
+        with the highest achievable recall instead -- which means the returned
+        value may NOT meet the target. The caller gets no flag for this; use
+        `rcps_threshold`, which reports a ``certified`` field, when that
+        distinction matters.
+
+    Raises:
+        ValueError: if the slice contains no positives.
+
+    # why: this is the simple rule, and it is NOT the one that produced the
+    # reported thresholds. scripts/50_train_evaluate.py and
+    # scripts/55_training_mix.py both call rcps_threshold instead, which picks
+    # the threshold whose LOWER CONFIDENCE BOUND on recall meets the target.
+    # This function takes the point estimate at face value, so it carries no
+    # finite-sample margin at all. Nothing in scripts/ calls it.
     """
     y_true = np.asarray(y_true).astype(int)
     if y_true.sum() == 0:
@@ -145,10 +329,20 @@ def choose_threshold(
 
     precision, recall, thresholds = precision_recall_curve(y_true, y_score)
     # precision_recall_curve returns len(thresholds) == len(recall) - 1
+    # why: the dropped last element is the curve's (recall=0, precision=1)
+    # endpoint, which has no threshold behind it. Indexing `recall` and
+    # `thresholds` with the same i would be off by one at the end without the
+    # `[:-1]`.
     ok = np.where(recall[:-1] >= target_recall)[0]
     if len(ok) == 0:
         # Target unreachable; fall back to the threshold with the best recall.
         return float(thresholds[int(np.argmax(recall[:-1]))])
+    # why: `ok[-1]` takes the LAST qualifying index, which is the highest
+    # threshold, because precision_recall_curve returns thresholds ascending
+    # and recall descending. Highest-threshold-that-still-clears-the-target is
+    # the recall-first choice: it buys all the precision available without
+    # giving up the recall floor. `ok[0]` would return the most permissive
+    # threshold on the curve and flag far more than necessary.
     return float(thresholds[ok[-1]])
 
 
@@ -159,6 +353,26 @@ def oracle_threshold(y_true: np.ndarray, y_score: np.ndarray,
     The gap between what this delivers and what the validation-frozen
     threshold delivers is the measurement of how well the threshold
     transferred. It is never the headline.
+
+    Args:
+        y_true: TEST labels.
+        y_score: TEST scores.
+        target_recall: Recall to hit on the test curve. Default 0.90 -- the
+            stated project requirement, not `choose_threshold`'s 0.94. This
+            function needs no transfer margin because there is no transfer
+            left to make: it is already looking at the data it will score.
+
+    Returns:
+        The threshold, optimistic by construction.
+
+    Raises:
+        ValueError: if the slice contains no positives.
+
+    # why: a thin wrapper that only changes a default would normally be worth
+    # deleting. It earns its place by giving the oracle number its own NAME,
+    # so an oracle threshold cannot reach a table through a call that looks
+    # identical to the honest one. Nothing in scripts/ calls it either, so the
+    # transfer gap it was written to measure has not been reported.
     """
     return choose_threshold(y_true, y_score, target_recall=target_recall)
 
@@ -169,12 +383,32 @@ def results_table(metrics: list[SliceMetrics] | pd.DataFrame) -> pd.DataFrame:
     Accepts either the list of SliceMetrics or an already-built frame, since
     callers naturally have one or the other and silently raising
     AttributeError on the wrong one wastes a debugging cycle.
+
+    Args:
+        metrics: `SliceMetrics` objects, or a frame with a ``slice_name``
+            column and a ``model`` column.
+
+    Returns:
+        A new frame sorted slice-first then model, index reset. The input is
+        never mutated.
+
+    Raises:
+        KeyError: if a passed-in frame lacks ``slice_name`` or ``model``.
     """
     if isinstance(metrics, pd.DataFrame):
         df = metrics.copy()
     else:
         df = pd.DataFrame([m.to_dict() for m in metrics])
+    # why: this ordering is the report's reading order, not alphabetical. The
+    # primary slice (real internal, the one all pre-declared comparisons are
+    # made on) comes first, then the other test slices, then validation, then
+    # train -- so the honest headline is the first row a reader reaches and
+    # the in-sample numbers are last.
     order = ["test_real_internal", "test_real_public", "test_synthetic", "val_real", "train"]
+    # why: 99 is just "after everything named", so an unrecognised slice name
+    # sorts to the bottom rather than raising. A silent typo in slice_name
+    # therefore shows up as a stray last row -- check for one before reading
+    # the table as complete.
     df["_o"] = df["slice_name"].map({s: i for i, s in enumerate(order)}).fillna(99)
     return df.sort_values(["_o", "model"]).drop(columns="_o").reset_index(drop=True)
 
@@ -191,6 +425,32 @@ def document_level(
     documents, 33% at 20 paragraphs and 45% at 30, while paragraph recall of
     0.80 would still catch 96% of documents holding two confidential
     paragraphs.
+
+    Args:
+        y_true: Paragraph-level 0/1 labels.
+        y_score: Paragraph-level scores.
+        doc_ids: Document key per paragraph; the grouping unit.
+        threshold: Paragraph operating point.
+        rule: ``"any"`` flags a document when any paragraph is flagged.
+            Anything else uses the k-of-n rule.
+        k: Flags needed under the k-of-n rule. Ignored when ``rule="any"``.
+
+    Returns:
+        A dict with ``rule``, ``n_documents``, ``doc_sensitivity``,
+        ``doc_specificity`` and the document-level confusion counts.
+        Sensitivity/specificity are ``nan`` when their denominator is zero.
+
+    # why: a document counts as truly confidential if it holds >= 1
+    # confidential paragraph, whatever `k` is. `k` raises the bar for the
+    # PREDICTION only. Both knobs are deliberately not symmetric: the ground
+    # truth of "this document contains something confidential" does not
+    # depend on how many flags a model needs before it speaks up.
+    #
+    # why: the percentages in the paragraph above assume INDEPENDENT paragraph
+    # errors, which R-10 measured to be false (ICC 0.631). Real clustering
+    # makes document-level false alarms concentrate in fewer documents than
+    # the independent arithmetic predicts, so treat those figures as the
+    # worst-case illustration they were written as, not as predictions.
     """
     df = pd.DataFrame(
         {"doc": doc_ids, "y": np.asarray(y_true).astype(int),
@@ -237,15 +497,55 @@ def by_category(
     over six categories, a category with 12 positives has a recall interval
     about 25 points wide, so these rows show where the model struggles, not
     whether the difference between two categories is real.
+
+    Args:
+        df: Paragraph frame with the four columns named below.
+        threshold: Operating point, the same one the headline row used.
+        model: Model arm label, copied into every row.
+        score_col: Score column.
+        label_col: 0/1 label column; read as nullable ``Int8``.
+        category_col: Category column, compared against
+            ``CONFIDENTIAL_CATEGORIES``.
+        doc_col: Document key, used only to report how many documents each
+            category's positives came from.
+
+    Returns:
+        One row per category in ``CONFIDENTIAL_CATEGORIES`` -- always all six,
+        including empty ones, which carry ``recall: None`` and a ``note``
+        rather than being dropped. Plus a ``share_of_positives`` column.
+        Despite the docstring above, **no precision column is returned**: only
+        recall, the counts behind it, and the notes.
+
+    # why: every category gets a row even with zero positives. A missing row
+    # reads as an oversight; an explicit "no test paragraphs in this category"
+    # row records that the test set never exercised it, which is itself a
+    # finding about the slice (F-2 fixed six categories; the exhibits do not
+    # populate them evenly).
+    #
+    # why: the n_pos >= 20 cut in the `note` column is a readability hint, not
+    # a statistical rule -- it only decides whether the row prints "few
+    # positives; interval will be wide". The actual interval comes from
+    # `category_intervals`. UNDOCUMENTED - no source for 20 specifically; it
+    # is roughly where the docstring's "12 positives -> 25 points wide"
+    # illustration stops being alarming.
     """
     from safedoc.config import CONFIDENTIAL_CATEGORIES
 
     rows = []
-    flagged = df[score_col] >= threshold
-    is_positive = df[label_col].astype("Int8") == 1
+    # why: these three masks are forced to plain numpy bool before any `&`.
+    # `label` is nullable Int8 and `label_category` is a pyarrow string that is
+    # NULL on every negative paragraph -- a negative has no category -- so the
+    # comparisons below yield pd.NA, and `NA & False` raises "boolean value of
+    # NA is ambiguous" rather than evaluating to False. Filling first states
+    # the intended reading: a paragraph with no category is not in any
+    # category.
+    flagged = (df[score_col] >= threshold).fillna(False).to_numpy(dtype=bool)
+    is_positive = (df[label_col].astype("Int8") == 1).fillna(False).to_numpy(dtype=bool)
 
     for category in CONFIDENTIAL_CATEGORIES:
-        in_category = is_positive & (df[category_col] == category)
+        in_category = is_positive & (
+            (df[category_col] == category).fillna(False).to_numpy(dtype=bool)
+        )
         n_pos = int(in_category.sum())
         if n_pos == 0:
             rows.append({
@@ -284,6 +584,41 @@ def category_intervals(
     Same resampling rule as everything else: whole documents, because
     paragraphs of one category cluster heavily inside the documents that
     discuss that subject.
+
+    Args:
+        df: Paragraph frame.
+        threshold: Operating point.
+        model: Model arm label, copied into every row.
+        n_resamples: Bootstrap draws per category. Note this defaults to
+            10,000 -- six categories times 10,000 resamples is the slowest
+            call in the module.
+        seed: Fixed, and the SAME seed for every category, so the six
+            intervals are drawn from identical document sequences and are
+            comparable to each other rather than independently noisy.
+        **cols: Column-name overrides: ``score_col``, ``label_col``,
+            ``category_col``, ``doc_col``.
+
+    Returns:
+        One row per category: ``n_positive``, ``n_documents``, ``recall``,
+        ``ci_low``, ``ci_high``, ``ci_width``. Empty categories get a short
+        row with ``recall``/``ci_low``/``ci_high`` as None and **no**
+        ``n_documents`` or ``ci_width`` key, so the resulting frame has NaN in
+        those cells for empty categories.
+
+    Raises:
+        KeyError: if a named column is absent.
+
+    # why: `**cols` instead of named keyword arguments. It silently ignores a
+    # misspelled column name and falls back to the default, so a typo here
+    # produces a KeyError deeper in, or worse, intervals computed on the
+    # wrong column. Prefer passing nothing and using the defaults.
+    #
+    # why: nothing in scripts/ calls this -- scripts/50_train_evaluate.py
+    # reports `by_category` recall without intervals. The per-category
+    # intervals have never been published, so there is no frozen number
+    # depending on this function's behaviour. That is also how the nullable-
+    # mask bug in the subset filter below survived undetected until it was
+    # fixed; see the comment there.
     """
     from safedoc.config import CONFIDENTIAL_CATEGORIES
     from safedoc.eval.bootstrap import document_bootstrap
@@ -295,13 +630,42 @@ def category_intervals(
 
     rows = []
     for category in CONFIDENTIAL_CATEGORIES:
-        subset = df[(df[label_col].astype("Int8") == 1) & (df[category_col] == category)]
+        # why: same NA-ambiguity as `by_category`, and fixed the same way.
+        # `label` is nullable Int8 and `label_category` is NULL on every
+        # negative paragraph, so a bare `&` yields pd.NA and `df[mask]` raises
+        # "boolean value of NA is ambiguous" on the pinned pandas 3.1.2.
+        #
+        # This fix cannot disturb the frozen R-9 headline, and the reason is
+        # worth stating because an earlier note here claimed the opposite: the
+        # bug made this function raise on every call, so it has never once
+        # returned a number. R-9 came from `evaluate_slice` and
+        # `rcps_threshold`, which this does not touch. A function that has
+        # never completed cannot have produced a frozen result.
+        subset = df[
+            (df[label_col].astype("Int8") == 1).fillna(False).to_numpy(dtype=bool)
+            & (df[category_col] == category).fillna(False).to_numpy(dtype=bool)
+        ]
         if len(subset) == 0:
             rows.append({"model": model, "category": category, "n_positive": 0,
                          "recall": None, "ci_low": None, "ci_high": None})
             continue
 
         def _recall(d: pd.DataFrame) -> float:
+            """Recall on an all-positive subset: the flagged fraction.
+
+            Args:
+                d: A document resample of `subset`. Every row is a positive
+                    paragraph of one category, so the denominator is just
+                    ``len(d)``.
+
+            Returns:
+                Fraction of rows at or above the threshold, or ``nan`` on an
+                empty resample.
+            """
+            # why: this is recall only because `subset` was already filtered to
+            # label == 1. It does not read `label` at all, so handing it an
+            # unfiltered frame silently returns the FLAG RATE instead and the
+            # number still looks like a plausible recall.
             return float((d[score_col] >= threshold).mean()) if len(d) else float("nan")
 
         result = document_bootstrap(subset, _recall, doc_col=doc_col,
@@ -352,6 +716,53 @@ def rcps_threshold(
     *expected* risk and yields a required empirical recall of
     target + 0.9/n, which is 0.45 points of margin at n=200 -- less than
     simply guessing a 3-point margin, despite sounding more rigorous.
+
+    Learn-then-Test was also considered and rejected: its advantage is
+    handling non-monotone risks, and recall in a scalar threshold is monotone
+    by construction, so LTT's multiple-testing machinery buys nothing and
+    costs a Bonferroni/Holm penalty. MAPIE's ``risk_control`` module
+    implements both but was not used -- hand-rolling the rule was judged lower
+    risk than resolving an unpinned scikit-learn dependency with four days
+    left.
+
+    Args:
+        df: VALIDATION paragraphs. Must be real validation paragraphs (F-5).
+        target_recall: The recall floor to certify. 0.90 is the project
+            requirement; R-9 used this default.
+        delta: One minus the confidence of the lower bound. See below.
+        score_col: Score column; renamed to ``score`` internally.
+        label_col: 0/1 label column; renamed to ``label``, rows with a null
+            label are dropped first.
+        doc_col: Cluster key; renamed to ``doc_id``.
+        n_resamples: Bootstrap draws **per candidate threshold**.
+        seed: Fixed, and reused for every candidate.
+
+    Returns:
+        A dict carrying ``threshold`` (the chosen operating point),
+        ``certified`` (False on the fall-back path), the validation recall
+        with its interval, the positives and documents it rested on,
+        ``method``, a human-readable ``note``, and ``scan`` -- a DataFrame of
+        every threshold tried with its recall and lower bound, which is what
+        ``results/tables/threshold_calibration.{csv,md}`` is built from.
+
+    Raises:
+        ValueError: if the validation slice has no positives.
+
+    # why: `certified` is computed by searching for the string "fell back" in
+    # `note`. It is the field a caller must check before quoting the
+    # threshold as guaranteeing anything, and it is derived from prose -- so
+    # editing the wording of `note` breaks the flag. Keep them together.
+    #
+    # why: `delta` is NOT applied anywhere in the arithmetic. It is recorded
+    # in the output and interpolated into `note`, but the actual bound comes
+    # from `document_bootstrap`'s default `confidence=0.95`, whose lower
+    # percentile is a one-sided 97.5% bound -- not the 90% that `delta=0.10`
+    # advertises. So the implemented rule is STRICTER than the documented
+    # one, and the docstring's justification for relaxing delta to 0.10 did
+    # not take effect. UNDOCUMENTED - whether that is an oversight or a
+    # deliberate belt-and-braces choice; either way a reader comparing the
+    # note to the arithmetic will find them disagreeing, and the published
+    # thresholds are the 95%-interval ones.
     """
     from safedoc.eval.bootstrap import document_bootstrap, make_recall
 
@@ -361,8 +772,22 @@ def rcps_threshold(
     if work["label"].sum() == 0:
         raise ValueError("cannot calibrate a threshold on a slice with no positives")
 
+    # why: 201 points over [0, 1] = the score QUANTILES at every half
+    # percentile, not an even grid over the score range. Quantiles keep the
+    # candidate set dense where the scores actually are, which an even grid
+    # would not for a model whose scores pile up near 0 or 1. `np.unique`
+    # collapses ties, so a model with few distinct scores yields far fewer
+    # than 201 candidates. UNDOCUMENTED - no source for 201; it is a
+    # resolution choice, and a finer grid costs one full bootstrap per extra
+    # candidate.
     candidates = np.unique(np.quantile(work["score"], np.linspace(0, 1, 201)))
     chosen, rows = None, []
+    # why: descending, and it BREAKS at the first threshold that clears the
+    # bound. Recall is monotone non-increasing in the threshold, so the first
+    # hit scanning downwards is the largest qualifying threshold -- the RCPS
+    # choice. The consequence for the artifact: `scan` holds only the
+    # candidates tried UP TO the chosen one, not the whole curve, so
+    # threshold_calibration.csv is a truncated scan by design.
     for tau in sorted(candidates, reverse=True):
         result = document_bootstrap(work, make_recall(tau), n_resamples=n_resamples, seed=seed)
         lower = result["low"]
@@ -386,6 +811,16 @@ def rcps_threshold(
     else:
         note = f"RCPS: largest threshold whose {1 - delta:.0%} lower bound on recall >= {target_recall:g}"
 
+    # why: recomputed rather than read out of `rows`, because the fall-back
+    # path never bootstrapped the minimum candidate -- it was chosen precisely
+    # because the scan ran out. One extra bootstrap keeps the reported
+    # validation recall present on both paths.
+    #
+    # why: these validation figures are IN-SAMPLE for the threshold. The
+    # threshold was selected on this very slice, so `validation_recall` is
+    # optimistic as an estimate of the threshold's recall and is reported as
+    # provenance for the operating point, not as a performance claim. The
+    # performance claim comes from scoring the test slices once.
     final = document_bootstrap(work, make_recall(chosen), n_resamples=n_resamples, seed=seed)
     return {
         "threshold": chosen,
