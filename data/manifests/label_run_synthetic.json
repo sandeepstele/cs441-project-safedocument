@@ -1,0 +1,49 @@
+{
+  "annotators": {
+    "llm_a": {
+      "model": "claude-haiku-5-5",
+      "n_errors": 0,
+      "n_labelled": 12,
+      "output": "data/interim/labels_synthetic_llm_a.jsonl",
+      "positive_rate": 0.333,
+      "vs_gold": {
+        "agreement_with_gold": 1.0,
+        "annotator_positive_rate": 0.333,
+        "gold_positive_rate": 0.333,
+        "n_scored": 12
+      }
+    },
+    "llm_b": {
+      "model": "gemini-2.5-flash",
+      "n_errors": 0,
+      "n_labelled": 12,
+      "output": "data/interim/labels_synthetic_llm_b.jsonl",
+      "positive_rate": 0.5,
+      "vs_gold": {
+        "agreement_with_gold": 0.833,
+        "annotator_positive_rate": 0.5,
+        "gold_positive_rate": 0.333,
+        "n_scored": 12
+      }
+    }
+  },
+  "corpus": "synthetic",
+  "estimate": {
+    "annotators": 2,
+    "basis": "4.0 chars/token, not a tokeniser",
+    "documents": 12,
+    "est_input_tokens": 58425,
+    "est_output_tokens": 1440,
+    "guideline_share_of_input": 0.966,
+    "guideline_tokens_per_call": 2231,
+    "paragraphs": 12
+  },
+  "git_commit": "e00bd812af1a97b96ae932812489dec6b9dd6a3c-dirty",
+  "input": "data/processed/synthetic_train.parquet",
+  "n_redacted_spans": 0,
+  "redacted": false,
+  "ruling": null,
+  "run_at": "2026-12-09T17:35:26-06:00",
+  "script": "scripts/64_label_ucsf.py",
+  "seed": 441
+}
