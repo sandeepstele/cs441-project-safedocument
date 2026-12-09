@@ -241,7 +241,6 @@ def test_document_manifests_have_unique_document_ids():
     paths = _document_manifests()
     if not paths:
         pytest.skip("no document manifests on disk yet")
-    import json as _json
 
     rows = []
     for p in paths:

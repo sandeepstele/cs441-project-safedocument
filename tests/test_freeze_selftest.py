@@ -9,10 +9,10 @@ from __future__ import annotations
 
 import json
 
+import freeze_lib
 import pandas as pd
 import pytest
 
-import freeze_lib
 from safedoc import config
 from safedoc.schema import write
 

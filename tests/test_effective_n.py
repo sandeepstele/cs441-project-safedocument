@@ -10,7 +10,6 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 import pytest
-
 from effective_n import (
     can_certify,
     clopper_pearson_lower,
@@ -93,7 +92,7 @@ def test_clopper_pearson_lower_is_below_the_point_estimate():
 def _slice(n_docs, pos_per_doc):
     rows = []
     for d in range(n_docs):
-        for i in range(pos_per_doc):
+        for _i in range(pos_per_doc):
             rows.append({"doc_id": f"d{d}", "label": 1, "para_id": f"d{d}:p{i:04d}"})
         rows.append({"doc_id": f"d{d}", "label": 0, "para_id": f"d{d}:p9999"})
     return pd.DataFrame(rows)
@@ -135,7 +134,7 @@ def test_effective_n_from_outcome_detects_clustered_detection():
     rows = []
     for d in range(40):
         easy = rng.random() < 0.5
-        for i in range(5):
+        for _i in range(5):
             rows.append({"doc_id": f"d{d}", "caught": int(easy)})
     out = effective_n_from_outcome(pd.DataFrame(rows), outcome_col="caught")
     assert out["icc"] > 0.9

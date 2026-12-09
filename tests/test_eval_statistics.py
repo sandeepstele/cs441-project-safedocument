@@ -19,7 +19,6 @@ import pytest
 from safedoc.eval import bootstrap, significance
 from safedoc.eval.metrics import fbeta
 
-
 # --- Wilson interval, against statsmodels --------------------------------------
 
 
@@ -120,7 +119,7 @@ def _clustered_corpus(n_docs=40, per_doc=25, seed=0):
     rows = []
     for d in range(n_docs):
         easy = rng.random() < 0.5
-        for i in range(per_doc):
+        for _i in range(per_doc):
             label = 1
             hit = rng.random() < (0.95 if easy else 0.25)
             rows.append({"doc_id": f"d{d}", "label": label, "score": 0.9 if hit else 0.1})
@@ -308,9 +307,8 @@ def test_holm_matches_statsmodels():
 
     p = {"keyword": 0.001, "tfidf": 0.04, "embed": 0.03, "fusion": 0.20}
     out = significance.holm_correction(p, alpha=0.05)
-    reject, p_adj, _, _ = multipletests(list(p.values()), alpha=0.05, method="holm")
+    _reject, p_adj, _, _ = multipletests(list(p.values()), alpha=0.05, method="holm")
 
-    got = out.set_index(out.columns[0]) if out.index.name is None else out
     adj_col = [c for c in out.columns if "adj" in c.lower()][0]
     name_col = out.columns[0]
     mapping = dict(zip(out[name_col], out[adj_col], strict=True))

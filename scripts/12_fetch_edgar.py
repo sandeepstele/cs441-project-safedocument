@@ -10,12 +10,12 @@ from __future__ import annotations
 import argparse
 import sys
 
+import pandas as pd
+
 from safedoc import schema
 from safedoc.config import PROCESSED
 from safedoc.data.edgar import TEST_TICKERS, TRAIN_TICKERS, fetch_filings, to_paragraphs
 from safedoc.eval.report import save_table
-
-import pandas as pd
 
 
 def main() -> int:

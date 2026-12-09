@@ -22,10 +22,9 @@ from __future__ import annotations
 import json
 
 import pytest
+from freeze_lib import FREEZE_PATH, classify_drift, current_digests, load_freeze
 
 from safedoc import config
-
-from freeze_lib import FREEZE_PATH, classify_drift, current_digests, load_freeze
 
 
 def _require_test_slices():

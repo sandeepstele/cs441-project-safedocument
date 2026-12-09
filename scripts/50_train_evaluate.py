@@ -16,7 +16,6 @@ that row cannot be read.
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 
 import numpy as np
@@ -29,7 +28,6 @@ from safedoc.eval.metrics import (
     by_category,
     document_level,
     evaluate_slice,
-    oracle_threshold,
     rcps_threshold,
     results_table,
 )

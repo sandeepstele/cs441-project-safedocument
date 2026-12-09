@@ -28,7 +28,7 @@ import random
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from safedoc.config import CONFIDENTIAL_CATEGORIES, SEED
+from safedoc.config import CONFIDENTIAL_CATEGORIES
 from safedoc.data.synthetic.factsheets import INDUSTRIES
 
 # --- Dimensions --------------------------------------------------------------

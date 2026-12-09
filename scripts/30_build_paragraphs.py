@@ -22,9 +22,8 @@ from pathlib import Path
 import pandas as pd
 
 from safedoc import schema
-from safedoc.config import INTERIM, MANIFESTS, PROCESSED, RAW, TABLES
+from safedoc.config import INTERIM, MANIFESTS, PROCESSED, RAW
 from safedoc.eval.report import save_table
-from safedoc.text import clean as C
 from safedoc.text import segment as S
 
 # Exhibit prefixes to exclude: expert demonstratives and expert-report figures
@@ -166,7 +165,7 @@ def split_val_test(df: pd.DataFrame, *, val_fraction: float = 0.25,
 
     groups = df[["group_id", "source"]].drop_duplicates("group_id")
     val_groups: set[str] = set()
-    for source, block in groups.groupby("source"):
+    for _source, block in groups.groupby("source"):
         if len(block) < 2:
             continue
         splitter = GroupShuffleSplit(n_splits=1, test_size=val_fraction, random_state=seed)

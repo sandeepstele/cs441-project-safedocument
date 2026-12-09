@@ -23,7 +23,6 @@ handful of words, and a removal carrying 25 or more is prose.
 from __future__ import annotations
 
 import re
-from collections import Counter
 
 import pandas as pd
 
