@@ -186,6 +186,51 @@ Class weighting stays as a default but is not reported as a separate win.
 
 ## UNDER REVIEW
 
+### R-7. MEASURED: the two annotators disagree on the base rate, not at the margin
+*2026-12-09, full validation slice, 873 paragraphs, 81 documents.*
+
+| | Annotator A (Anthropic) | Annotator B (Google) |
+|---|---|---|
+| Positive rate | **10.2%** | **33.7%** |
+| Flags "uncertain" | 10.9% | 1.0% |
+
+Raw agreement 76.1%, Cohen's kappa **0.353**, positive-specific agreement
+0.454.
+
+**The disagreement is almost entirely one-directional.** B calls 207
+paragraphs confidential that A calls clean; A calls only **2** confidential
+that B calls clean. This is not noise at a shared boundary — the two models
+are applying materially different thresholds for the same written guideline.
+
+| | B says 0 | B says 1 |
+|---|---|---|
+| **A says 0** | 577 | **207** |
+| **A says 1** | 2 | 87 |
+
+**This refutes the prediction in R-4.** From the synthetic judge pass I
+predicted B would over-flag paragraphs citing a public release. On real text
+only **1%** of B's extra positives do that. The real pattern is different: the
+extra positives are longer (median 45 words against 27 for the slice) and
+**139 of 207 are `unreleased_financials`**. B appears to treat the presence of
+business figures as sufficient, while A applies the harder test the guideline
+actually asks for — was this figure unreleased *at the time of writing*. A
+also hedges honestly, flagging uncertainty ten times as often.
+
+**Consequences, all adopted:**
+
+1. **The human adjudication is not optional.** With 209 disagreements on 873
+   paragraphs, which annotator you trust moves measured prevalence by a factor
+   of three, and prevalence drives every precision figure in the report.
+2. **Agreement-only labelling inherits A's conservatism**, because a positive
+   requires both annotators to say so. That is a defensible, stated bias, not
+   a neutral choice, and the report says which way it leans.
+3. **This is why the human reliability sample exists.** Two models disagreeing
+   this much on a written guideline is itself evidence that the construct is
+   hard, and no model-model number can settle it. kappa 0.353 sits at the
+   bottom of the published range for comparable tasks (0.33 to 0.67).
+4. The kappa reported here is a **consistency check**. It is not the
+   reliability coefficient and must never be quoted as one.
+
 ### R-6. MEASURED: the labelled test sample is document-balanced, not paragraph-random
 *2026-12-09.* Allocating the labelling budget round-robin across documents
 (R-3) buys back most of the clustering penalty, but it is not a free choice
@@ -285,10 +330,13 @@ generator is right and the judge is wrong.**
 **Consequences, both adopted:**
 1. The adjudication queue is ordered so these are reviewed first; they are
    the cheapest to resolve and the most systematic.
-2. The same model serves as **annotator B on real paragraphs**, so expect the
-   same bias there: an inflated positive rate on paragraphs that reference a
-   public announcement. This is a named thing to check during human
-   adjudication, not a surprise to discover afterwards.
+2. The same model serves as **annotator B on real paragraphs**, so the
+   prediction was that it would over-flag paragraphs referencing a public
+   announcement. **That prediction was tested on the full validation slice
+   and was wrong** — see R-7. Only 1% of B's extra positives on real text
+   cite a public release. The bias is real but it is a different one: B
+   treats the presence of business figures as sufficient. Recorded rather
+   than quietly deleted, because the prediction shaped what was checked.
 
 ### R-3. MEASURED: spreading the labelling budget removes the clustering penalty
 *2026-12-09.* The labelling budget is allocated round-robin across documents

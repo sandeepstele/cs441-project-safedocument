@@ -1,0 +1,2 @@
+comparison,is_reliability_coefficient,n_paragraphs,n_documents,raw_agreement,cohen_kappa,kappa_ci_low,kappa_ci_high,positive_specific_agreement,prevalence_a,prevalence_b,n_disagreements,caveat
+LLM annotator A (Anthropic) vs LLM annotator B (Google),False,873,81,0.7605956471935853,0.3530513035985917,0.20135334000062094,0.7998481702432663,0.45430809399477806,0.10194730813287514,0.33676975945017185,209,Consistency check between deterministic annotators. Not an inter-annotator reliability coefficient.
