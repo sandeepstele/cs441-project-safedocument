@@ -133,3 +133,54 @@ def test_every_table_has_a_markdown_twin_for_the_report():
     assert not missing, (
         "tables with no markdown twin beside them: " + ", ".join(missing)
     )
+
+
+# --- the file-drawer rule -------------------------------------------------------
+
+DIAGNOSTIC_LOG = config.RESULTS / "diagnostics_log.csv"
+
+
+def test_every_diagnostic_run_is_logged_whether_or_not_it_was_reported():
+    """A diagnostic that was run and quietly dropped is the file-drawer problem.
+
+    The registry is the evidence that nothing was run, disliked and discarded.
+    Each row: name, date, slice, outcome, and whether it reached the report.
+    """
+    if not DIAGNOSTIC_LOG.exists():
+        pytest.skip("no diagnostics log yet — create it with the first diagnostic")
+    df = pd.read_csv(DIAGNOSTIC_LOG)
+    required = {"diagnostic", "date", "outcome", "reported"}
+    missing = required - {c.lower() for c in df.columns}
+    assert not missing, f"diagnostics log lacks columns {sorted(missing)}"
+    assert len(df), "diagnostics log exists but is empty"
+
+    cols = {c.lower(): c for c in df.columns}
+    blank = df[df[cols["outcome"]].isna()]
+    assert blank.empty, (
+        f"{len(blank)} diagnostic(s) logged with no outcome — an unfinished row "
+        "is indistinguishable from a suppressed one"
+    )
+
+
+def test_the_confound_diagnostics_are_all_accounted_for():
+    """The five pre-declared confound diagnostics must each have a row."""
+    if not DIAGNOSTIC_LOG.exists():
+        pytest.skip("no diagnostics log yet")
+    df = pd.read_csv(DIAGNOSTIC_LOG)
+    cols = {c.lower(): c for c in df.columns}
+    logged = " ".join(str(v).lower() for v in df[cols["diagnostic"]])
+    expected = {
+        "threshold quantile position": ("quantile", "threshold_position"),
+        "text quality by slice": ("text_quality", "ocr", "quality"),
+        "provenance style probe": ("provenance", "style"),
+        "off-diagonal cell": ("off_diagonal", "off-diagonal", "cell"),
+        "within-exhibit transfer floor": ("transfer", "shift_floor", "within"),
+    }
+    missing = [
+        name for name, keys in expected.items() if not any(k in logged for k in keys)
+    ]
+    assert not missing, (
+        "pre-declared confound diagnostics with no row in the log: "
+        + ", ".join(missing)
+        + ". Declaring them and then not logging them is the file-drawer problem."
+    )

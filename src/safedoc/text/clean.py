@@ -30,16 +30,38 @@ The distinction is load-bearing, not cosmetic:
   evidence than it looks: in an IBM study of internal documents that all
   contained such a cue, the cue alone gave only 57% precision.
 
-Implementation note on that distinction: a stand-alone stamp is recognised by
-*exact whole-line match against a closed vocabulary* (see
-:data:`STAMP_PHRASES`). Anything the author added beyond that vocabulary --
-``-- do not forward`` -- makes the line fail the match, so it survives. This is
-deliberately the conservative direction: a missed stamp shows up in the
-leakage diagnostics, whereas a deleted sentence is silent damage.
+**The rule, in one sentence:** a line is deleted as a stamp only when its
+*entire* content is drawn from the closed stamp vocabulary in
+:data:`STAMP_PHRASES` (so ``Microsoft Highly Confidential`` and ``CONFIDENTIAL``
+go, and set ``had_production_stamp``), whereas any word the author added
+outside that vocabulary keeps the whole line (so ``CONFIDENTIAL -- DO NOT
+DISTRIBUTE`` stays, and sets ``has_author_marker`` instead).
+
+That is deliberately the conservative direction. A missed stamp shows up in the
+leakage diagnostics as a top TF-IDF feature; a deleted sentence is silent
+damage. The asymmetry matters most for a paragraph that merely *discusses*
+confidentiality ("we should mark the deck confidential before the board sees
+the revenue split") -- that is subject matter, is very likely a positive under
+the six-category taxonomy, and stripping it would quietly delete the signal
+the project exists to detect.
 
 Every removal is recorded in a :class:`Removal`, so the stripping is auditable
 after the fact and ``had_production_stamp`` can be populated per paragraph
 rather than guessed.
+
+Redactions are replaced by a stable :data:`REDACTION_PLACEHOLDER` rather than
+deleted. Deleting the token leaves ungrammatical text ("We told about the
+covenant headroom") and hides the fact that something was taken out, which
+annotators need under rule 4 of ``docs/labelling_guideline.md``: a paragraph
+whose confidential detail sat behind the box is labelled 0 with
+``meta.redaction_affected`` set, and that judgement is impossible if the hole
+is invisible. :attr:`CleanResult.redaction_affected` reports it.
+
+**Caveat for the modelling side:** the placeholder is itself perfectly
+correlated with the internal class, because only produced documents contain
+redactions. It is kept for the annotators, not for the models. Feature
+extraction should drop it with :func:`strip_redaction_placeholders`, and the
+leakage check should confirm it is not among the baseline's top features.
 
 All models in the project consume :attr:`Paragraph.text` produced through this
 module. Identical cleaning for every model is what makes the model comparison
@@ -66,6 +88,7 @@ __all__ = [
     "BATES_SOURCE_PATTERNS",
     "CleanResult",
     "PRODUCTION_KINDS",
+    "REDACTION_PLACEHOLDER",
     "REPLY_DELIMITERS",
     "Removal",
     "STAMP_PHRASES",
@@ -82,6 +105,7 @@ __all__ = [
     "mask_author_markers",
     "rejoin_hard_wrapped",
     "strip_email_structure",
+    "strip_redaction_placeholders",
 ]
 
 
@@ -98,6 +122,7 @@ PRODUCTION_KINDS: frozenset[str] = frozenset(
         "page_id",
         "stamp_line",
         "redaction",
+        "redaction_hole",
         "exhibit_sticker",
         "case_number",
         "page_number",
@@ -109,6 +134,12 @@ PRODUCTION_KINDS: frozenset[str] = frozenset(
 STRUCTURAL_KINDS: frozenset[str] = frozenset(
     {"email_header", "reply_chain", "signature", "disclaimer"}
 )
+
+#: What replaces a redaction. One stable token, so that the hole is visible to
+#: annotators (labelling guideline rule 4) and uniform to anything downstream.
+REDACTION_PLACEHOLDER = "[REDACTED]"
+
+_PLACEHOLDER_RE = re.compile(re.escape(REDACTION_PLACEHOLDER))
 
 _MATCH_PREVIEW_CHARS = 160
 
@@ -163,6 +194,20 @@ class CleanResult:
         part of the message.
         """
         return detect_author_markers(self.text)
+
+    @property
+    def redaction_affected(self) -> bool:
+        """True if a redaction removed content from this text.
+
+        Surfaces as ``meta.redaction_affected``. Rule 4 of the labelling
+        guideline turns on it: where the redaction took the very detail that
+        would have made the paragraph confidential, the paragraph is labelled 0
+        and flagged rather than guessed at.
+
+        Page legends ("REDACTED FOR PUBLIC FILING") do not count -- they
+        announce a redaction policy, they are not a hole in a sentence.
+        """
+        return any(r.kind == "redaction_hole" for r in self.removals)
 
     @property
     def rules_fired(self) -> tuple[str, ...]:
@@ -350,20 +395,36 @@ STRIP_RULES: tuple[StripRule, ...] = (
             re.IGNORECASE,
         ),
     ),
+    # "REDACTED FOR PUBLIC FILING" is a page legend, not a hole in a sentence,
+    # so it is deleted rather than placeheld.
     StripRule(
         "redaction_public_filing",
         "redaction",
         re.compile(r"REDACTED\s+FOR\s+PUBLIC\s+FILING", re.IGNORECASE),
     ),
+    # The remaining redaction rules mark a place where content was removed, so
+    # they collapse to one stable placeholder. Each is written so that it
+    # cannot match inside an already-substituted placeholder, which keeps
+    # `clean` idempotent.
     StripRule(
         "redaction_ucsf_office",
-        "redaction",
+        "redaction_hole",
         re.compile(r"UCSF\s+Redaction[^\n]*", re.IGNORECASE),
+        REDACTION_PLACEHOLDER,
     ),
     StripRule(
         "redaction_bracketed",
-        "redaction",
+        "redaction_hole",
         re.compile(r"[\[\(<]\s*REDACTED[^\]\)>\n]{0,40}[\]\)>]", re.IGNORECASE),
+        REDACTION_PLACEHOLDER,
+    ),
+    # Before the bare-token rules, so a redacted address collapses whole
+    # rather than leaving "[REDACTED]@google.com".
+    StripRule(
+        "redaction_email",
+        "redaction_hole",
+        re.compile(r"\bRedacted@\S+", re.IGNORECASE),
+        REDACTION_PLACEHOLDER,
     ),
     # Exhibit stickers.
     StripRule(
@@ -414,15 +475,22 @@ STRIP_RULES: tuple[StripRule, ...] = (
     # redaction in prose types "redacted" in lower case ("the redacted version
     # was filed"), while the production token is capitalised. The sentence-
     # initial "Redacted documents were produced." is the known false positive
-    # and is accepted as rarer than the artifact.
-    StripRule("redaction_token", "redaction", re.compile(r"\bREDACTED\b")),
-    StripRule("redaction_token_title", "redaction", re.compile(r"\bRedacted\b")),
+    # and is accepted as rarer than the artifact. The bracket lookarounds stop
+    # these from firing again inside a placeholder written by the rules above.
     StripRule(
-        "redaction_email",
-        "redaction",
-        re.compile(r"\bRedacted@\S+", re.IGNORECASE),
+        "redaction_token",
+        "redaction_hole",
+        re.compile(r"(?<!\[)\bREDACTED\b(?!\])"),
+        REDACTION_PLACEHOLDER,
     ),
-    # Dot-leader debris left where a redaction box used to be.
+    StripRule(
+        "redaction_token_title",
+        "redaction_hole",
+        re.compile(r"(?<!\[)\bRedacted\b(?!\])"),
+        REDACTION_PLACEHOLDER,
+    ),
+    # Dot-leader debris left where a redaction box used to be: formatting, not
+    # content, so it goes rather than becoming a second placeholder.
     StripRule("dot_leader", "redaction", re.compile(r"\.{4,}")),
 )
 
@@ -1115,6 +1183,18 @@ def _strip_stamp_lines(text: str) -> tuple[str, list[Removal]]:
         else:
             out.append(line)
     return "\n".join(out), removals
+
+
+def strip_redaction_placeholders(text: str) -> str:
+    """Remove :data:`REDACTION_PLACEHOLDER` tokens, for model input.
+
+    The placeholder exists for human annotators. Only produced documents carry
+    redactions, so the token correlates perfectly with the internal class --
+    precisely the kind of shortcut this module exists to remove. Feature
+    extraction should call this, and the leakage diagnostic should confirm the
+    token is absent from the baseline's top features.
+    """
+    return _normalise_whitespace(_PLACEHOLDER_RE.sub(" ", text or ""))
 
 
 def clean_block(text: str) -> CleanResult:

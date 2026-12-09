@@ -155,6 +155,103 @@ cannot be cited.
 Uncertainty sampling falls *below random* at small budgets, and does so even
 with perfect uncertainty estimates. Active learning is rejected outright.
 
+## 3c. The test slice cannot certify 0.90 — decide the headline sentence now
+
+I re-derived this rather than taking it on description; every figure below is
+computed, and the script is in the transcript.
+
+**To claim recall ≥ 0.90 at one-sided 95% on 150 positives you need 142/150 =
+0.947 measured** (Clopper-Pearson and Wilson agree). At 100 positives you need
+96/100; at 200, 188/200.
+
+**Clustering makes it worse, one-way.** Paragraphs cluster inside documents. At
+~5 positives per document and ICC ρ = 0.3, the variance inflation factor is
+1 + 4ρ = 2.20, so SE ×1.483, the 95% half-width at p = 0.90 goes from ±4.8 to
+**±7.1 points**, and effective n falls to **68**. Certifying 0.90 on n_eff = 68
+needs 66/68 = **0.971**.
+
+**The conclusion does not depend on guessing ρ:**
+
+| ρ | VIF | effective n | half-width |
+|---|---|---|---|
+| 0.05 | 1.20 | 125 | ±5.3 pp |
+| 0.10 | 1.40 | 107 | ±5.7 pp |
+| 0.20 | 1.80 | 83 | ±6.4 pp |
+| 0.30 | 2.20 | 68 | ±7.1 pp |
+| 0.50 | 3.00 | 50 | ±8.3 pp |
+
+Even at ρ = 0.05 the half-width exceeds the ±5 we had assumed. **A slice this
+size can flag a major failure but cannot confirm success, under any slice
+design.** ρ is ours to measure; clustering only ever moves this one way.
+
+**Decision — the headline is a measurement, not a certification.** Plan the
+sentence now rather than discovering it on Dec 12:
+
+> measured recall 0.91, 95% CI [0.84, 0.95] from a document-level bootstrap;
+> the test slice is too small to establish the 0.90 floor at conventional
+> confidence.
+
+That is a stronger report than a bare 0.91 against a stated 0.90 target,
+because it shows we know what our own sample can and cannot support. It also
+settles §3b: **print `minimum_detectable_difference()` against the clustered
+effective n, not the raw positive count**, or every comparison in the results
+table understates its own floor.
+
+**Freeze precondition #7: effective n must be known before the freeze.**
+De-duplicate within the positive set first — duplicate exhibits are common in
+litigation productions, and each duplicate positive cuts effective n further,
+on top of the clustering penalty. Effective n is a property of the frozen
+slice, so it has to be computed before freezing, not after.
+
+### Confound diagnostics, priced and ordered
+
+With industry, era, text quality and positive-provenance all changing at one
+boundary, the contributions are **not statistically identifiable** from two
+slices. The answer is a differencing design: a control establishes an empirical
+shift floor, and the effect of interest is what remains.
+
+| # | Diagnostic | Cost | Needs test labels |
+|---|---|---|---|
+| 1 | Score histograms and the **quantile position of τ** in validation vs test | 15 min | no |
+| 2 | Text-quality proxies both slices (OOV, non-ASCII, single-char tokens, broken words, mean token length) | 15 min | no |
+| 3 | **Provenance style probe** — discriminate LLM-written from real positives, then correlate its scores with the classifier's on test positives | 45 min | no |
+| 4 | **Fill one off-diagonal cell** — any OCR-derived consulting/pharma doc, any native-text tech exhibit, any real non-LLM positive in a training domain | 1 h | no |
+| 5 | Microsoft↔Google transfer *within* exhibits as the shift floor, both directions | 30 min | **yes — run last, once** |
+
+**Correction to an earlier emphasis in this document: OCR is the mildest
+confound, not the leading one — 2–4 points of F1.** LLM-written training
+provenance runs up to a **30-point** drop in the worst label-quality case, and
+the damage scales with task subjectivity; "confidential business information"
+is a high-subjectivity label. **Diagnostic 3 matters more than diagnostic 2.**
+Do 2 anyway because it is 15 minutes and a null is valuable: if the
+text-quality distributions overlap, OCR drops out of the margin budget
+entirely and the corruption model is never needed.
+
+Diagnostic 4 has the highest scientific value per hour: **one off-diagonal cell
+converts a four-way confound into a two-way one.** If something must be cut,
+cut something else.
+
+Report the result as a factor table — direction of gap, label-free proxy,
+isolated effect, and whether it is isolable at all — naming which rows are
+measured and which only bounded, **and including the nulls**.
+
+### Reporting requirements, blocking
+
+- **AP/AUPRC and AUROC beside recall@τ.** AUC is invariant to label shift;
+  threshold-dependent metrics are not.
+- **Disclose τ, the slice it was fitted on, and the selection rule by name.**
+  The plan's "threshold where the CI lower bound meets the target" *is* a
+  published method — RCPS in the one-dimensional monotone case — so name it
+  rather than describe it. Note the plan's 0.93–0.95 threshold target budgets
+  **zero** for distribution shift: those are the sampling margin alone.
+- **Do not split the threshold-fitting pool by company** — company is
+  confounded with era and OCR status, so that split hard-codes the confound.
+- **Report test recall as an interval.** Bare point estimates "create a
+  perverse incentive to reduce sample size".
+- **Log every diagnostic run, including those not reported.** The file-drawer
+  problem is exactly what the freeze discipline is for;
+  `tests/test_results_integrity.py` enforces the registry.
+
 ## 4. Freeze gate
 
 `scripts/freeze_test_set.py --write` is the single door the test set goes
@@ -195,6 +292,30 @@ is unlabelled.
    leave-one-out per-rule attribution cheap, so the output is *which* rule to
    narrow. Prime suspects are the rules matching on phrases rather than on
    structural furniture.
+
+   **Rank removals by share of the host paragraph, not absolute length.** A
+   30-word removal from a 200-word paragraph is furniture; a 30-word removal
+   from a 35-word paragraph gutted it. Add removed-words ÷ pre-clean paragraph
+   words as a second ranking pass. One more column, still label-free, and it
+   catches the short paragraphs destroyed by a phrase-matching rule — exactly
+   where the phrase-matching rules are most dangerous.
+
+   **Count the silent deletion channel — nothing currently does.**
+   `segment.py:62` sets `MIN_PARAGRAPH_WORDS = 8`, and `segment.py:371–373`
+   drops any block below it. A paragraph that cleaning reduces under eight
+   words is therefore deleted at segmentation and never reaches an annotator,
+   a probe or a results table. It is the most severe over-stripping outcome
+   and it is invisible in both directions: the removal audit sees the removal
+   but not that the paragraph died, and no probe can see a paragraph that is
+   not there.
+
+   This needs instrumentation in `segment.py`, not post-hoc analysis: dropped
+   blocks never become `Paragraph` records, so the schema's `text`/`text_raw`
+   pair only exists for survivors. The measurement is the count of blocks
+   where cleaned words < 8 ≤ raw words. It yields a hard reportable sentence —
+   "cleaning reduced *n* blocks below the minimum word threshold, removing
+   them from the corpus entirely" — and zero is worth reporting too. A
+   non-trivial *n* also partly explains any positive-class shortfall.
 
    **Explicitly rejected: showing annotators `text_raw` instead of `text`.**
    It was proposed so that over-stripping stays visible, and the underlying

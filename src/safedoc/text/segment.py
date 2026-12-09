@@ -394,6 +394,10 @@ def to_paragraphs(
         para_meta = dict(base_meta)
         para_meta["clean_rules"] = sorted({r.rule for r in result.removals})
         para_meta["near_dup_hash"] = near_duplicate_hash(result.text)
+        # Labelling guideline rule 4: annotators label 0 and flag a paragraph
+        # whose confidential detail sat behind a redaction box. They can only
+        # judge that if the pipeline tells them a box was there.
+        para_meta["redaction_affected"] = result.redaction_affected
         if structural:
             para_meta["doc_structural_rules"] = sorted(set(structural))
         paragraphs.append(

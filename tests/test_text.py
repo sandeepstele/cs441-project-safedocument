@@ -58,11 +58,9 @@ DOC_KWARGS = {
         ("PTX0431", "page_id"),
         ("DX0015", "page_id"),
         ("JX0003", "page_id"),
-        # Redaction notices and tokens.
+        # The redaction page legend is deleted outright. Content holes are
+        # placeheld instead, and are covered separately below.
         ("REDACTED FOR PUBLIC FILING", "redaction"),
-        ("[REDACTED]", "redaction"),
-        ("Redacted", "redaction"),
-        ("UCSF Redaction - Office", "redaction"),
         # Exhibit stickers and docket furniture.
         ("Ex. No. UPX0072", "exhibit_sticker"),
         ("PLAINTIFF'S EXHIBIT 12", "exhibit_sticker"),
@@ -102,6 +100,84 @@ def test_bates_pattern_leaves_ordinary_text_alone() -> None:
     pattern = C.bates_pattern()
     for safe in ("Q3-2024", "EBITDA", "ISO 9001", "revenue of 1234567", "SKU-42"):
         assert not pattern.search(safe), f"Bates pattern wrongly matched {safe!r}"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (
+            "Redacted has already briefed the audit committee chair informally.",
+            "[REDACTED] has already briefed the audit committee chair informally.",
+        ),
+        (
+            "We told Redacted about the covenant headroom last week.",
+            "We told [REDACTED] about the covenant headroom last week.",
+        ),
+        (
+            "We told [REDACTED BY ORDER] about the covenant headroom last week.",
+            "We told [REDACTED] about the covenant headroom last week.",
+        ),
+        (
+            "Contact Redacted@google.com about the covenant headroom last week.",
+            "Contact [REDACTED] about the covenant headroom last week.",
+        ),
+        (
+            "Redacted ........ briefed the audit committee chair informally today.",
+            "[REDACTED] briefed the audit committee chair informally today.",
+        ),
+    ],
+)
+def test_redaction_becomes_a_placeholder_not_a_hole(raw: str, expected: str) -> None:
+    """A redaction is placeheld, never deleted.
+
+    Deleting it leaves ungrammatical text ("We told about the covenant
+    headroom") and, worse, hides the fact that something was removed.
+    Annotators need to see the hole to apply rule 4 of the labelling
+    guideline, and the models benefit from a consistent token over a silent
+    gap.
+    """
+    result = C.clean(raw)
+    assert result.text == expected
+    assert result.redaction_affected is True
+    assert result.had_production_stamp is True
+
+
+def test_redaction_page_legend_is_deleted_not_placeheld() -> None:
+    """"REDACTED FOR PUBLIC FILING" announces a policy; it is not a hole."""
+    result = C.clean(f"REDACTED FOR PUBLIC FILING\n\n{AUTHORED}\n")
+    assert C.REDACTION_PLACEHOLDER not in result.text
+    assert AUTHORED in result.text
+    assert result.redaction_affected is False
+    assert result.had_production_stamp is True
+
+
+def test_redaction_affected_is_false_for_clean_text() -> None:
+    assert C.clean(AUTHORED).redaction_affected is False
+
+
+def test_redaction_affected_reaches_paragraph_meta() -> None:
+    """Rule 4 needs the flag on the row the annotator looks at."""
+    doc = f"We told Redacted about the covenant headroom and the {AUTHORED}"
+    paragraphs = S.to_paragraphs(doc, **{**DOC_KWARGS, "doc_type": "memo"})
+    assert len(paragraphs) == 1
+    assert paragraphs[0].meta["redaction_affected"] is True
+    assert C.REDACTION_PLACEHOLDER in paragraphs[0].text
+
+    clean_paragraphs = S.to_paragraphs(AUTHORED, **{**DOC_KWARGS, "doc_type": "memo"})
+    assert clean_paragraphs[0].meta["redaction_affected"] is False
+
+
+def test_strip_redaction_placeholders_for_model_input() -> None:
+    """The placeholder is for annotators; models must not see it.
+
+    Only produced documents carry redactions, so the token correlates
+    perfectly with the internal class -- the exact shortcut this module
+    exists to remove.
+    """
+    text = C.clean("We told Redacted about the covenant headroom last week.").text
+    assert C.REDACTION_PLACEHOLDER in text
+    stripped = C.strip_redaction_placeholders(text)
+    assert stripped == "We told about the covenant headroom last week."
 
 
 def test_lowercase_redacted_in_prose_survives() -> None:
@@ -158,6 +234,54 @@ def test_stamp_line_with_trailing_bates_is_stripped() -> None:
     assert "CONFIDENTIAL" not in result.text.upper()
     assert "JLI51867813" not in result.text
     assert AUTHORED in result.text
+
+
+def test_stamp_versus_marker_boundary_is_pinned() -> None:
+    """The exact rule, pinned so neither side drifts.
+
+    A line goes only when its *whole* content is stamp vocabulary. One word
+    the author added outside that vocabulary keeps the line. The two cases
+    below sit either side of that boundary and look inconsistent unless the
+    rule is stated, so they are asserted together.
+    """
+    # Whole line is stamp vocabulary -> production artifact.
+    branded = C.clean(f"Microsoft Highly Confidential\n\n{AUTHORED}\n")
+    assert "Confidential" not in branded.text
+    assert branded.had_production_stamp is True
+    assert branded.has_author_marker is False
+
+    # "DO NOT DISTRIBUTE" is outside the vocabulary -> authored content.
+    authored = C.clean(f"CONFIDENTIAL -- DO NOT DISTRIBUTE\n\n{AUTHORED}\n")
+    assert "CONFIDENTIAL -- DO NOT DISTRIBUTE" in authored.text
+    assert authored.had_production_stamp is False
+    assert authored.has_author_marker is True
+
+    # Both keep the authored paragraph itself untouched.
+    assert AUTHORED in branded.text
+    assert AUTHORED in authored.text
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "We should mark the deck confidential before the board sees the revenue split.",
+        "Legal advised that we add a do not distribute footer to every page.",
+        "The confidentiality stamp on page four was applied by outside counsel.",
+        "We need to decide whether the pricing annex is confidential or not.",
+    ],
+)
+def test_confidentiality_as_subject_matter_is_never_stripped(sentence: str) -> None:
+    """A paragraph *about* confidentiality is content, and probably a positive.
+
+    Under the six-category taxonomy these paragraphs are likely label 1, so
+    stripping them would delete the signal the project is trying to detect --
+    and the damage would be invisible, because it removes positives rather
+    than raising an error. The flag may still fire (the ablation masking a few
+    extra phrases is harmless); losing the words is not.
+    """
+    result = C.clean(sentence)
+    assert result.text == sentence, "authored prose was altered"
+    assert result.had_production_stamp is False
 
 
 def test_author_typed_confidential_line_survives() -> None:
@@ -804,7 +928,13 @@ def test_cleaning_is_idempotent() -> None:
     once = C.clean(MESSY_EMAIL)
     twice = C.clean(once.text)
     assert twice.text == once.text
-    assert twice.had_production_stamp is False, "nothing should be left to strip"
+    assert C.clean(twice.text).text == once.text
+
+    # Nothing is left to strip except the redaction placeholder, which the
+    # bracketed rule re-recognises and rewrites to itself. That is correct --
+    # the placeholder really does mark a production artifact -- and it is why
+    # the text is stable rather than being eaten a layer at a time.
+    assert {r.rule for r in twice.removals} <= {"redaction_bracketed"}
 
 
 def test_to_paragraphs_merges_extra_meta() -> None:

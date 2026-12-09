@@ -482,10 +482,29 @@ AUTHOR_MARKER_RE = re.compile(
     re.IGNORECASE,
 )
 
-RELEASE_MARKER_RE = re.compile(
-    r"\b(announced|announcement|press release|publicly (?:available|disclosed|stated)|"
-    r"as disclosed|earnings call|form 8-k|8-k|10-k|10-q|annual report|published|"
-    r"public since|already public|in the public domain|went public with)\b",
+# Two regexes, not one, because the two directions need different sensitivities.
+#
+# RELEASE_EVIDENCE_RE is broad: it accepts a `released` twin, so it has to cover
+# every channel the fact sheet can name (briefings and blog posts included).
+#
+# RELEASE_LEAK_RE is deliberately narrower: it rejects an `unreleased` twin, and
+# a false positive there throws away a good paragraph. In particular it does NOT
+# contain bare "released", "launch" or "published" - a product release is not an
+# information release, and "Ironwood Core is released on 4 March" is exactly the
+# kind of unreleased product fact we want to keep.
+RELEASE_EVIDENCE_RE = re.compile(
+    r"\b(announced|announcement|press release|press briefing|trade[-\s]press|briefing|"
+    r"earnings call|form 8-k|8-k|10-k|10-q|annual report|blog post|publicly|"
+    r"public domain|already public|made public|as disclosed|disclosed in|"
+    r"per our (?:filing|release|statement)|press statement|news release)\b",
+    re.IGNORECASE,
+)
+
+RELEASE_LEAK_RE = re.compile(
+    r"\b(announced|announcement|press release|press briefing|trade[-\s]press|"
+    r"earnings call|form 8-k|8-k|10-k|10-q|annual report|blog post|news release|"
+    r"publicly (?:available|disclosed|stated|confirmed|known)|in the public domain|"
+    r"already public|made public|as disclosed)\b",
     re.IGNORECASE,
 )
 
@@ -611,12 +630,22 @@ def validate_document(
     *,
     pair_mode: bool = False,
     pair_specs: dict[int, dict[str, Any]] | None = None,
+    strict_counts: bool = True,
 ) -> tuple[list[ParsedParagraph], list[Issue]]:
     """Re-validate a provider response against the schema and the fact sheet.
 
     Raises `DocumentRejected` on a document-level failure (the unit is retried).
     Returns (accepted paragraphs, paragraph-level issues) otherwise; the caller
     decides whether the surviving paragraphs are enough.
+
+    `strict_counts` is on for every attempt but the last. The per-paragraph
+    labels are correct whatever the realised mix, so on the final attempt we
+    would rather keep a document whose confidential share drifted from the drawn
+    value - and record the realised share - than throw away ten good paragraphs
+    over an off-by-three. The one count that stays strict to the end is a
+    0.0-share document, where a stray positive is dropped rather than tolerated:
+    those documents are the corpus's document-scale hard negatives and are worth
+    more intact.
     """
     schema = document_response_schema(pair_mode=pair_mode)
     try:
@@ -701,16 +730,26 @@ def validate_document(
     if not pair_mode:
         n_pos = sum(p.label for p in accepted)
         if attrs.confidential_share <= 0.0 and n_pos > 0:
-            # A document drawn as entirely innocuous must stay that way: these are
-            # the document-scale hard negatives and silently contaminating them
-            # would be worse than losing the document.
-            raise DocumentRejected(
-                [Issue("innocuous_contaminated", f"{n_pos} positives in a 0.0-share document", "document")]
+            if strict_counts:
+                raise DocumentRejected(
+                    [Issue("innocuous_contaminated", f"{n_pos} positives in a 0.0-share document", "document")]
+                )
+            # Last attempt: keep the innocuous paragraphs, drop the contamination.
+            issues.append(
+                Issue("innocuous_positives_dropped", f"dropped {n_pos} positives", "document")
             )
+            accepted = [p for p in accepted if p.label == 0]
         target = attrs.n_positive_target
-        if target and abs(n_pos - target) > 2:
+        # Tolerance grows with the target: asking for nine positives in a
+        # thirteen-paragraph document is a harder instruction than asking for two.
+        tolerance = max(2, round(0.35 * target))
+        if strict_counts and target and abs(n_pos - target) > tolerance:
             raise DocumentRejected(
                 [Issue("positive_count_off", f"got {n_pos} positives, wanted ~{target}", "document")]
+            )
+        if target and abs(n_pos - target) > tolerance:
+            issues.append(
+                Issue("positive_count_accepted_off_target", f"{n_pos} vs ~{target}", "document")
             )
 
     return accepted, issues
@@ -754,13 +793,14 @@ def _check_pair_member(
     if not fact.anchors or not any(a.lower() in text.lower() for a in fact.anchors):
         return 0, None, [Issue("pair_ungrounded", f"no anchor of {fact.fact_id} in the text", "paragraph", index)]
 
-    has_release_marker = bool(RELEASE_MARKER_RE.search(text))
     if role == "released":
-        if not has_release_marker:
-            return 0, None, [Issue("pair_missing_release_marker", "released twin has no release marker", "paragraph", index)]
+        if not RELEASE_EVIDENCE_RE.search(text):
+            return 0, None, [
+                Issue("pair_missing_release_marker", "released twin names no release channel", "paragraph", index)
+            ]
         return 0, None, []
     if role == "unreleased":
-        if has_release_marker:
+        if RELEASE_LEAK_RE.search(text):
             return 0, None, [
                 Issue("pair_spurious_release_marker", "unreleased twin claims the fact is public", "paragraph", index)
             ]
@@ -1057,7 +1097,12 @@ def _run_unit(
 
         try:
             accepted, para_issues = validate_document(
-                payload, company, attrs, pair_mode=pair_mode, pair_specs=pair_specs
+                payload,
+                company,
+                attrs,
+                pair_mode=pair_mode,
+                pair_specs=pair_specs,
+                strict_counts=attempt < MAX_ATTEMPTS,
             )
         except DocumentRejected as rejected:
             issues_all.extend(rejected.issues)
@@ -1071,14 +1116,15 @@ def _run_unit(
         if pair_mode:
             accepted = _keep_complete_pairs(accepted)
 
-        if para_issues and attempt < MAX_ATTEMPTS:
+        recoverable = [i for i in para_issues if i.severity == "paragraph"]
+        if recoverable and attempt < MAX_ATTEMPTS:
             # Paragraph-level problems are recoverable, and a clean regeneration is
             # cheap at these prices, so try once more before accepting the loss.
             logger.log(
                 {
                     **base,
                     "outcome": "retry_paragraph_issues",
-                    "issues": [i.as_dict() for i in para_issues],
+                    "issues": [i.as_dict() for i in recoverable],
                     "accepted": len(accepted),
                 }
             )
