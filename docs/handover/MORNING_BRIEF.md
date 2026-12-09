@@ -1,0 +1,98 @@
+# Morning brief — 9 December 2026
+
+Written overnight. Deadline is **Sunday 13 December, 11:59pm, no late days.**
+
+## Do these four things first. Nothing else needs you.
+
+| # | Task | Time | Why it cannot wait |
+|---|---|---|---|
+| 1 | **Send the TA email** — draft ready at `docs/handover/TA_EMAIL_DRAFT.md` | 15 min | If trial exhibits are rejected as a test set, the headline slice changes. Every day makes that more expensive. Largest unretired risk in the project. |
+| 2 | **Set `SEC_IDENTITY` in `.env`** to `"Your Name yournetid@illinois.edu"` | 1 min | The SEC requires a real contact on every EDGAR request. A privacy guard correctly refused to let me write your address, and routing around it would be wrong — the address goes to a third party, so it is your call. Unblocks the public-negative slice. |
+| 3 | **Human-human labelling sample, 2 people × 1 hour** | 2 hr | This is the ONLY source of the inter-annotator kappa the report quotes, and it **cannot be reconstructed afterwards** — once anyone sees the model labels, independence is gone. Two of you label the same 50+ paragraphs from scratch, blind to each other and to the model labels. |
+| 4 | **Start the video** | 4-6 hr | 30 of 165 points. Cannot be AI-generated. Worth more than Problem Description plus half of ML Approach combined. Nobody has started it. |
+
+Rotate the API keys you pasted into chat once the project is submitted.
+
+## What exists now
+
+Repo: `github.com/sandeepstele/cs441-project-safedocument` (private, all four of you have access). Fourteen commits.
+
+**Data collected**
+- 543 antitrust trial exhibit PDFs (U.S. v. Google 2020 + 2023, FTC v. Microsoft), text extracted
+- 281 UCSF McKinsey / Mallinckrodt internal documents
+- Synthetic corpus generating now (~$0.40 spent, pilot reviewed and passed)
+
+**Paragraph corpus**
+
+| Slice | Documents | Paragraphs |
+|---|---|---|
+| `test_real_internal` (headline) | 248 | 2,904 |
+| `val_real` (threshold calibration) | 85 | 651 |
+| `train` (UCSF) | 251 | 659 |
+
+**Pipeline, all written and tested** — 214 tests passing. Schema with validation at every stage boundary, cleaning that strips litigation artifacts, group-aware splitting, four models plus two trivial baselines, RCPS threshold selection, document-level bootstrap intervals, randomization significance testing, shortcut-probe battery, Gradio demo.
+
+**Labelling** — running now, two LLM annotators from different families, blind to each other.
+
+## Three findings that change what the report can claim
+
+**1. The test slice cannot certify the 90% recall target. It can measure it.**
+To claim recall ≥ 0.90 at one-sided 95% on 150 positives you need to measure
+0.947. Paragraphs cluster inside documents, which only makes this worse: at
+ρ = 0.3 the effective sample size falls to about 68 and the requirement rises
+to 0.971. Across the whole plausible range of ρ this holds.
+
+So write the headline as a **measurement**: *"measured recall 0.91, 95% CI
+[0.84, 0.95] from a document-level bootstrap; the slice is too small to
+establish the 0.90 floor at conventional confidence."* That is a stronger,
+more honest sentence than a bare number against a target, and it is the kind
+of thing that earns the "quality / thoroughness" points.
+
+**2. The slices are separable by subject matter, and it cannot be masked away.**
+A source probe run before freezing separates exhibits from UCSF at AUC 0.973.
+Masking company names, products, emails and people removes only 0.008. What
+remains is ordinary vocabulary — `revenue`, `ad`, `search`, `competition`.
+Two industries writing about different things.
+
+This does **not** invalidate the headline, and the report should say why: the
+headline slice is exhibits only, so positives and negatives come from the
+same documents, companies and text pipeline. What the probe bounds is
+generalisation, not the measurement.
+
+**3. Text quality is NOT a confound — a useful negative result.** We expected
+OCR noise to separate the slices. Measured, it does not: intra-word spaces
+per 100 tokens are 1.705 for the 2020 exhibits against 1.724 for UCSF. OCR
+drops out of the error budget entirely. Report the null; it was worth
+checking and it is worth saying.
+
+## One bug worth knowing about, because it nearly cost the project
+
+A reply-chain rule was truncating each exhibit at its **own** email header
+rather than at a quoted reply, because exhibit text begins with Bates numbers
+and case captions, so the own-header rule never fired. **220 of 350 exhibits
+cleaned to zero characters.** Nothing raised an error. The paragraphs simply
+never existed, so no probe, annotator or results table could have noticed.
+
+Fixed. The corpus went from 130 to 311 exhibit documents. The lesson is in
+the report's favour: it is why the project has a strip audit, a freeze hash
+and a contract test suite rather than trusting that cleaning worked.
+
+## Where the points are
+
+Data 40 + Experiments 40 + Video 30 = **110 of 165.** ML Approach is 40, but
+only 10 of that is "design and training explained" — the other 30 is
+quality/innovation where 15 counts as average. A sound model with excellent
+data, evaluation and video outscores a clever model with thin data and no
+video. Spend accordingly; do not add model variants.
+
+Related: at ~150 test positives the 95% CI on F1 is about ±5 points, so the
+encoder swap and late fusion are **individually unfalsifiable on our own test
+set even if they work**. Run them, report them with intervals, claim nothing.
+
+## Open decisions logged in `docs/DECISIONS.md`
+
+- **O-1** TA approval of the test-data design — blocking, see task 1
+- **O-2** `SEC_IDENTITY` — see task 2
+- **O-3** human-human labelling sample — see task 3, time-sensitive
+- **O-4** group contributions — rubric subtracts 10 points if missing
+- **U-5** context features (heading + previous paragraph) — likely worth more than the encoder swap, blocked on whether synthetic paragraphs have headings
