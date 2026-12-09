@@ -65,6 +65,45 @@ per 100 tokens are 1.705 for the 2020 exhibits against 1.724 for UCSF. OCR
 drops out of the error budget entirely. Report the null; it was worth
 checking and it is worth saying.
 
+## Two more findings from the overnight run
+
+**4. A severe label leak was found and closed — this one would have invalidated the headline.**
+Artifacts surviving the cleaner were not cosmetic. Measured against the first
+round of annotator labels:
+
+| Surviving artifact | Positive rate with it | Without it |
+|---|---|---|
+| Bates number (`GOOG-DOJ-…`) | **88.9%** | 15.3% |
+| Confidentiality banner | **80.0%** | 13.7% |
+| Email header residue | **63.4%** | 13.1% |
+
+A model would have learned "carries a Bates number, therefore confidential".
+Three causes, all fixed: OCR splits long digit runs (`GOOG-DOJ-131 23050`) so
+the pattern missed every broken one; PDF extraction welds page headers onto
+body text, which the whole-line stamp rule cannot see; and exhibit furniture
+pushes email headers away from the start of a document. Residual rates are now
+Bates 0.11%, "Confidential and Proprietary" 0.00%, header residue 1.35%.
+
+The first round of labels was discarded, because the text they described no
+longer exists. That cost an hour and was worth it.
+
+**5. The synthetic slice is separable by writing style alone, and that is a
+result worth reporting.** TF-IDF reaches **average precision 1.000** on the
+held-out synthetic slice. A perfect score is a warning, so it was
+investigated. The obvious culprit — the generator citing a release channel
+("press release" in 8.1% of negatives, 0.0% of positives) — was measured and
+**ruled out**: masking those phrases changed nothing, and neither did masking
+years, dates, or every number in the corpus.
+
+So the classes differ in how the generator writes them, not in any strippable
+token. This is the documented failure mode of synthetic evaluation, and it is
+the cleanest possible argument for why the real-document measurement is the
+contribution rather than a formality. Put this in the report and in the video.
+
+One reassurance from the same audit: marker balancing worked. "confidential"
+appears in 5.6% of positives and 6.5% of negatives, so the word carries no
+label information in training.
+
 ## One bug worth knowing about, because it nearly cost the project
 
 A reply-chain rule was truncating each exhibit at its **own** email header
