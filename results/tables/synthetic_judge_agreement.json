@@ -1,0 +1,174 @@
+{
+  "agreement": {
+    "overall": {
+      "n": 4487,
+      "generator_positive_rate": 0.31,
+      "judge_positive_rate": 0.3474,
+      "raw_agreement": 0.9585,
+      "disagreement_rate": 0.0415,
+      "cohen_kappa": 0.9062,
+      "positive_specific_agreement": 0.9369,
+      "judge_uncertain_rate": 0.0094
+    },
+    "confusion": {
+      "gen0_judge0": 2919,
+      "gen0_judge1": 177,
+      "gen1_judge0": 9,
+      "gen1_judge1": 1382
+    },
+    "by_category": {
+      "deal_terms": {
+        "n": 206,
+        "generator_positive_rate": 1.0,
+        "judge_positive_rate": 1.0,
+        "raw_agreement": 1.0,
+        "disagreement_rate": 0.0,
+        "cohen_kappa": NaN,
+        "positive_specific_agreement": 1.0,
+        "judge_uncertain_rate": 0.0,
+        "judge_agreed_on_category": 206
+      },
+      "legal": {
+        "n": 206,
+        "generator_positive_rate": 1.0,
+        "judge_positive_rate": 0.9951,
+        "raw_agreement": 0.9951,
+        "disagreement_rate": 0.0049,
+        "cohen_kappa": 0.0,
+        "positive_specific_agreement": 0.9976,
+        "judge_uncertain_rate": 0.0,
+        "judge_agreed_on_category": 205
+      },
+      "personnel": {
+        "n": 181,
+        "generator_positive_rate": 1.0,
+        "judge_positive_rate": 1.0,
+        "raw_agreement": 1.0,
+        "disagreement_rate": 0.0,
+        "cohen_kappa": NaN,
+        "positive_specific_agreement": 1.0,
+        "judge_uncertain_rate": 0.0,
+        "judge_agreed_on_category": 181
+      },
+      "product_ip": {
+        "n": 234,
+        "generator_positive_rate": 1.0,
+        "judge_positive_rate": 0.9701,
+        "raw_agreement": 0.9701,
+        "disagreement_rate": 0.0299,
+        "cohen_kappa": 0.0,
+        "positive_specific_agreement": 0.9848,
+        "judge_uncertain_rate": 0.0085,
+        "judge_agreed_on_category": 227
+      },
+      "strategy_ma": {
+        "n": 232,
+        "generator_positive_rate": 1.0,
+        "judge_positive_rate": 0.9957,
+        "raw_agreement": 0.9957,
+        "disagreement_rate": 0.0043,
+        "cohen_kappa": 0.0,
+        "positive_specific_agreement": 0.9978,
+        "judge_uncertain_rate": 0.0043,
+        "judge_agreed_on_category": 180
+      },
+      "unreleased_financials": {
+        "n": 332,
+        "generator_positive_rate": 1.0,
+        "judge_positive_rate": 1.0,
+        "raw_agreement": 1.0,
+        "disagreement_rate": 0.0,
+        "cohen_kappa": NaN,
+        "positive_specific_agreement": 1.0,
+        "judge_uncertain_rate": 0.0,
+        "judge_agreed_on_category": 332
+      }
+    },
+    "by_generator_family": {
+      "A": {
+        "n": 2003,
+        "generator_positive_rate": 0.31,
+        "judge_positive_rate": 0.324,
+        "raw_agreement": 0.985,
+        "disagreement_rate": 0.015,
+        "cohen_kappa": 0.9654,
+        "positive_specific_agreement": 0.9764,
+        "judge_uncertain_rate": 0.0,
+        "judged_by": "B"
+      },
+      "B": {
+        "n": 2484,
+        "generator_positive_rate": 0.31,
+        "judge_positive_rate": 0.3663,
+        "raw_agreement": 0.9372,
+        "disagreement_rate": 0.0628,
+        "cohen_kappa": 0.8602,
+        "positive_specific_agreement": 0.9071,
+        "judge_uncertain_rate": 0.0169,
+        "judged_by": "A"
+      }
+    },
+    "by_slice": {
+      "test_synthetic": {
+        "n": 434,
+        "generator_positive_rate": 0.318,
+        "judge_positive_rate": 0.3779,
+        "raw_agreement": 0.9355,
+        "disagreement_rate": 0.0645,
+        "cohen_kappa": 0.8584,
+        "positive_specific_agreement": 0.9073,
+        "judge_uncertain_rate": 0.0092
+      },
+      "train": {
+        "n": 4053,
+        "generator_positive_rate": 0.3092,
+        "judge_positive_rate": 0.3442,
+        "raw_agreement": 0.961,
+        "disagreement_rate": 0.039,
+        "cohen_kappa": 0.9115,
+        "positive_specific_agreement": 0.9403,
+        "judge_uncertain_rate": 0.0094
+      }
+    },
+    "by_unit": {
+      "document": {
+        "n": 3967,
+        "generator_positive_rate": 0.2851,
+        "judge_positive_rate": 0.3209,
+        "raw_agreement": 0.9602,
+        "disagreement_rate": 0.0398,
+        "cohen_kappa": 0.9058,
+        "positive_specific_agreement": 0.9343,
+        "judge_uncertain_rate": 0.0101
+      },
+      "minimal_pair_batch": {
+        "n": 520,
+        "generator_positive_rate": 0.5,
+        "judge_positive_rate": 0.55,
+        "raw_agreement": 0.9462,
+        "disagreement_rate": 0.0538,
+        "cohen_kappa": 0.8923,
+        "positive_specific_agreement": 0.9487,
+        "judge_uncertain_rate": 0.0038
+      }
+    }
+  },
+  "usage": {
+    "by_model": {
+      "anthropic/claude-haiku-5-5": {
+        "calls": 125,
+        "input_tokens": 432213,
+        "output_tokens": 73021,
+        "cost_usd": 0.0797
+      },
+      "google/gemini-2.5-flash": {
+        "calls": 101,
+        "input_tokens": 223206,
+        "output_tokens": 75731,
+        "cost_usd": 0.2563
+      }
+    },
+    "total_cost_usd": 0.336
+  },
+  "n_unjudged": 0
+}
