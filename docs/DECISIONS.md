@@ -131,11 +131,95 @@ against 0.794 in real validation paragraphs. **84% of real positives in the
 calibration half exceed 91 words**, at prevalence 0.675 there against 0.024
 inside synthetic's whole length support.
 
-This is a measured property of the training data and it explains the
-synthetic arm's behaviour. It belongs in the report's limitations as such.
-Regeneration was considered and **cancelled** — R-21 for the reasoning; in
-short, the collapse is a ranking failure (lift 1.68x against 7.16x on the
-same paragraphs), so no length distribution fixes it.
+**Limitation text for the report, written by session cf and landed as its
+wording:**
+
+> **Synthetic training length is uncontrolled, and it is a measured property
+> of the corpus rather than a cosmetic defect.** `LENGTH_BANDS` in
+> `data/synthetic/attributes.py` governs paragraphs per document; nothing
+> governs words per paragraph. The generated corpus therefore spans [12, 91]
+> words, against real exhibit paragraphs reaching 59,399. More consequential
+> than the range is the absent relationship: AUC(word count → label) is 0.495
+> in `synthetic_train` — chance — against 0.794 on `val_real`, where
+> positives run a median 88 words against 24 for negatives. The synthetic
+> corpus carries no length-label structure at all.
+>
+> We did not regenerate, and the reason is a measurement rather than a
+> schedule. Inside synthetic's own length support sit 170 of 283 calibration
+> paragraphs and 4 positives (prevalence 0.024), while 27 of 32 positives lie
+> above 91 words at prevalence 0.675. The length-matched comparison that
+> would have justified regeneration cannot be computed for want of positives,
+> and the absence is the result. In the region where positives do
+> concentrate, the synthetic-only to real-only gap narrows to +0.157 with a
+> 95% document-bootstrap interval of [-0.001, +0.292]. The collapse is a
+> ranking failure — lift 1.68x against 7.16x on identical paragraphs — which
+> is register and vocabulary, and no length distribution reaches it. Caveats:
+> 283 paragraphs, 32 positives, 41 documents, `tfidf+lr` only, single split
+> at seed 441; the sign of the gap is the finding and the absolute values are
+> indicative.
+>
+> The length mechanism that IS real lives in the context window, not the
+> generator: positives are concentrated precisely in the paragraphs that
+> exceed it, so head truncation is a biased estimator rather than a lossy
+> one.
+
+---
+
+### R-25. An untraceable citation is struck, and its replacement was nearly misrepresented
+*2026-12-09. Unfindability confirmed independently by a research agent and by
+session cf — six differently-phrased searches between three parties.*
+
+`src/safedoc/models/tfidf_lr.py:25-29` asserted "72.9 weighted F1 against
+77.1 for a fully fine-tuned MiniLM" at 1,000 training examples across 26
+datasets. **The source cannot be found.** The nearest match is an unrelated
+agricultural-extension paper reporting 71.27 weighted F1 for TF-IDF+LR whose
+MiniLM comparison is SetFit at 56.79 — different numbers, different setup.
+Under rule 6 an untraceable number in the file that produced the headline
+has to go. **Struck.**
+
+**The replacement was nearly worse, and that is the part worth recording.** I
+proposed Zainab et al., arXiv:2608.16928 (5 Aug 2026), "Benchmarking Classical
+and Transformer-Based Models for Document Sensitivity Classification", 16,000
+PlusD cables — and framed it as supporting the linear baseline, on the
+strength of RoBERTa (86.51 F1) losing to TF-IDF+LR (86.83). Every figure was
+accurate. The framing was selective. Table IV in rank order:
+
+| | acc | weighted F1 |
+|---|---|---|
+| BERT | 89.14 | **89.33** |
+| ELECTRA | 88.57 | 88.90 |
+| SVM | 86.35 | 86.95 |
+| **TF-IDF+LR** | 86.26 | **86.83** |
+| RoBERTa | 85.85 | 86.51 |
+| Naive Bayes | 83.91 | 84.92 |
+
+TF-IDF+LR ranks **fourth of six**, and the paper's Section V-B concludes the
+opposite of what I wanted it for: "a clear and consistent performance gap
+between the two architectural families", transformers ahead. Caught by cf
+before it landed. **Replacing an untraceable number with a misrepresented one
+is worse, because it looks checkable.**
+
+**The defensible sentence**, cf's wording: "On a 16,000-document diplomatic-
+cable sensitivity benchmark, TF-IDF+LR reached 86.83 weighted F1 against
+RoBERTa's 86.51, though BERT (89.33) and ELECTRA (88.90) led; the authors
+conclude transformers outperform the classical family."
+
+**Two things the paper genuinely supports, and it is a better citation for
+these:**
+1. **Leakage, quantified.** Their raw corpus scores 99.0 / 99.0; after
+   stripping inline classification markers, in-body classification phrases
+   and distribution notices, the same model drops to 86.26 / 86.83. That is
+   our marker ablation and strip audit, same direction, with numbers.
+2. **Truncation.** They fine-tune all three transformers at max 256 tokens
+   while reporting a Sensitive-class median of 276 words and documents past
+   1,400, and never discuss truncation. A published sensitivity benchmark had
+   the defect and did not notice. Cite beside our own measurement of it.
+
+**If cited, cite Table IV and not the prose** — the abstract calls TF-IDF+LR
+the strongest classical model while Section V-E and the conclusion say SVM,
+and the table agrees with SVM. Its significance claim rests on four paired
+t-tests, none involving RoBERTa. Its length-only baseline is "substantially
+lower" with no number; ours is AP 0.532.
 
 ---
 
