@@ -183,7 +183,11 @@ docs/              labelling guideline and methodology notes
 
 ```bash
 uv venv --python 3.12 .venv
-uv pip install -r requirements.txt
+uv pip install -r requirements-lock.txt   # the pinned environment that produced
+                                          # every number in the report (128 pins)
+# requirements.txt floats its bounds (numpy>=2.0, torch>=2.2, gradio>=5.0 and
+# ~20 others). Install it only if you deliberately want newer versions; it will
+# not reproduce the published tables.
 cp .env.example .env    # then fill in SEC_IDENTITY and keys
 ```
 
