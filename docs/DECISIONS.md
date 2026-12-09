@@ -186,6 +186,33 @@ Class weighting stays as a default but is not reported as a separate win.
 
 ## UNDER REVIEW
 
+### R-4. MEASURED: the judge systematically under-applies guideline rule 1
+*2026-12-09.* The different-family judge relabelled all 4,487 synthetic
+paragraphs blind. Disagreement 4.2%, Cohen's kappa 0.906, positive-specific
+agreement 0.937 — below the 5-20% doubtful-label rate the literature leads one
+to expect on a judgement-heavy binary task, which supports the fact-sheet
+design: the generator's label follows a checkable rule rather than its own
+impression.
+
+The disagreement is strongly **asymmetric and systematic**, which is more
+informative than the headline rate. Only 9 paragraphs the generator called
+confidential were judged public, against **177 the other way**. Of those 177,
+**102 (58%) contain text explicitly citing their own public release** — "as
+noted in our annual report published 05 November 2025", "as noted in our
+customer blog post of 06 December 2025".
+
+Guideline rule 1 is explicit that a paragraph whose own text shows the
+information was already public must be labelled 0. **In these cases the
+generator is right and the judge is wrong.**
+
+**Consequences, both adopted:**
+1. The adjudication queue is ordered so these are reviewed first; they are
+   the cheapest to resolve and the most systematic.
+2. The same model serves as **annotator B on real paragraphs**, so expect the
+   same bias there: an inflated positive rate on paragraphs that reference a
+   public announcement. This is a named thing to check during human
+   adjudication, not a surprise to discover afterwards.
+
 ### R-3. MEASURED: spreading the labelling budget removes the clustering penalty
 *2026-12-09.* The labelling budget is allocated round-robin across documents
 rather than by taking the first N paragraphs. Yield is extremely concentrated
