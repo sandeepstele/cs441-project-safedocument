@@ -1,0 +1,4 @@
+window,n_paragraphs,n_positive,n_documents,prevalence,status,ap_synthetic_only,ap_real_only,lift_synthetic_only,lift_real_only,ap_gap,gap_ci_low,gap_ci_high,bootstrap_draws
+all calibration paragraphs,283,32,41,0.11307420494699646,measured,0.18944181634476195,0.8096386336885454,1.6753760632989885,7.160241666683073,0.6201968173437834,0.10895379410553822,0.8036128093944258,600
+"inside synthetic support [12, 91] words",170,4,18,0.023529411764705882,undefined (too few of one class),,,,,,,,0
+above synthetic support (>91 words),40,27,25,0.675,measured,0.7941048271072295,0.9513636909270963,1.176451595714414,1.4094276902623648,0.15725886381986676,-0.001272486933392063,0.29151087635118905,599

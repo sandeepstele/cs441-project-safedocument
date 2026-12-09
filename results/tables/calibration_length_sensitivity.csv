@@ -1,0 +1,2 @@
+n_usable_splits,auc_length_min,auc_length_p25,auc_length_median,auc_length_p75,auc_length_max,prevalence_min,prevalence_median,prevalence_max,project_seed,project_seed_auc_length,project_seed_percentile,full_val_real_auc_length
+200,0.593241532130421,0.713518839506609,0.7800321804910435,0.8376945542207819,0.9744287849669016,0.07591623036649214,0.14008688221051133,0.5795454545454546,441,0.9449078685258965,90.0,0.79351871657754

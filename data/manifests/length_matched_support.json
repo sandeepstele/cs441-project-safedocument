@@ -1,0 +1,29 @@
+{
+  "git_commit": "d65f0ffcd4d5f8f65a09b217c326fb6388fde7a1",
+  "git_dirty": true,
+  "written_at": "2026-12-09T23:44:38+00:00",
+  "inputs": [
+    "data/processed/synthetic_train.parquet",
+    "data/processed/paragraphs_exhibits.parquet"
+  ],
+  "parameters": {
+    "seed": 441,
+    "real_train_fraction": 0.5,
+    "n_bootstrap": 600,
+    "min_per_class": 5,
+    "synthetic_length_support": [
+      12,
+      91
+    ],
+    "model": "tfidf+lr"
+  },
+  "slices": [
+    "val_real"
+  ],
+  "read_frozen_test_slice": false,
+  "rows": 3,
+  "calibration_paragraphs": 283,
+  "calibration_documents": 41,
+  "script": "scripts/66_length_matched_support.py",
+  "decision": "DECISIONS.md R-21"
+}

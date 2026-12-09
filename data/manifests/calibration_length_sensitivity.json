@@ -1,0 +1,33 @@
+{
+  "git_commit": "644275069b175bbc211a38d721d1299cbbdcd147",
+  "git_dirty": true,
+  "written_at": "2026-12-09T23:46:07+00:00",
+  "inputs": [
+    "models/tfidf_lr_real-only.joblib",
+    "data/processed/paragraphs_exhibits.parquet"
+  ],
+  "parameters": {
+    "seed": 441,
+    "real_train_fraction": 0.5,
+    "seed_sweep": [
+      300,
+      500
+    ],
+    "min_per_class_split": 8,
+    "min_per_class_band": 5,
+    "served_arm": "tfidf+lr [real-only]",
+    "threshold": 0.33780954251462963,
+    "served_model_commit": "09fb394693621666e148a5202d41844d30d7efb7-dirty"
+  },
+  "slices": [
+    "val_real"
+  ],
+  "read_frozen_test_slice": false,
+  "rows": 6,
+  "tables": [
+    "served_score_length",
+    "calibration_length_sensitivity"
+  ],
+  "script": "scripts/67_calibration_length_sensitivity.py",
+  "decision": "DECISIONS.md R-21"
+}
