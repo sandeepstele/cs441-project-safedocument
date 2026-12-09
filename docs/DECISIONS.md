@@ -186,6 +186,39 @@ Class weighting stays as a default but is not reported as a separate win.
 
 ## UNDER REVIEW
 
+### R-1. MEASURED: slices are separable by subject matter, not by text quality
+*2026-12-09, pre-freeze.* The source probe was run before the freeze, as
+designed, while the slice design could still change. Results:
+
+| Probe | AUC |
+|---|---|
+| Exhibit vs UCSF, raw text | **0.973** |
+| Exhibit vs UCSF, entities masked | **0.965** |
+
+The features doing the work are topical, not artefactual: `google`,
+`mckinsey`, `purdue`, `opioid`, `adx`, then after masking `revenue`, `ad`,
+`search`, `competition`. Masking organisations, products, emails, URLs and
+formulaic person names removed only 0.008 AUC.
+
+**Text quality is NOT the separator — a valuable negative result.** The
+OCR-noise proxy is near-identical across the slices (intra-word spaces per
+100 tokens: 1.705 for 2020 exhibits, 1.724 for UCSF McKinsey). OCR therefore
+drops out of the margin budget entirely, and the earlier concern about it was
+misplaced.
+
+**Why this does not invalidate the headline.** The confound matters when
+source predicts label. The headline slice is exhibits only, and within it
+positives and negatives come from the same documents, the same companies and
+the same text pipeline, so the within-slice measurement is clean. What the
+probe bounds is **generalisation**: a model trained with UCSF or synthetic
+positives against EDGAR negatives can learn source instead of concept, and
+would then transfer poorly.
+
+**Consequences, all adopted:** report the probe AUC beside the headline; keep
+the masked view as a declared ablation rather than a silent default, since a
+real user's documents do name their own company; and read the headline as a
+within-exhibit measurement, which is what it is.
+
 ### U-1. Three confounds aligned with the train/test boundary
 *Raised 2026-12-09.* Text quality (OCR-noisy exhibits vs clean EDGAR), industry
 and era (consulting/pharma vs tech), and label provenance (generator/LLM vs
