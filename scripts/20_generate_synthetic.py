@@ -45,6 +45,7 @@ from safedoc import schema as sdschema  # noqa: E402
 from safedoc.config import INTERIM, MANIFESTS, PROCESSED, SEED, TABLES  # noqa: E402
 from safedoc.data.synthetic import factsheets as fs  # noqa: E402
 from safedoc.data.synthetic.attributes import (  # noqa: E402
+    PAIR_DOC_TYPES,
     TEST_ONLY_DOC_TYPES,
     DocAttributes,
     document_seed,
@@ -166,7 +167,7 @@ def plan_jobs(plan: StagePlan, companies: list[fs.Company]) -> list[Job]:
     fams, comps = family_list(plan.n_documents), company_list(plan.n_documents)
     for i in range(plan.n_documents):
         seed = document_seed(SEED, f"{plan.name}:doc", i)
-        attrs = sample_attributes(seed, slice_name=plan.slice_name)
+        attrs = sample_attributes(seed, slice_name=plan.slice_name, industry=comps[i].industry)
         jobs.append(
             Job("document", i, f"SYN-{plan.name[:2].upper()}D-{i:04d}", fams[i], comps[i], attrs, seed)
         )
@@ -175,8 +176,15 @@ def plan_jobs(plan: StagePlan, companies: list[fs.Company]) -> list[Job]:
     for i in range(plan.n_pair_batches):
         seed = document_seed(SEED, f"{plan.name}:pair", i)
         # Pair batches borrow the grid for doc_type/tone/noise only; their
-        # paragraph count comes from the number of pairs.
-        attrs = sample_attributes(seed, slice_name=plan.slice_name, length_band="short")
+        # paragraph count comes from the number of pairs, and their doc types are
+        # restricted to the ones that read as a run of independent paragraphs.
+        attrs = sample_attributes(
+            seed,
+            slice_name=plan.slice_name,
+            doc_type_pool=PAIR_DOC_TYPES,
+            length_band="short",
+            industry=comps[i].industry,
+        )
         jobs.append(
             Job("pair_batch", i, f"SYN-{plan.name[:2].upper()}P-{i:04d}", fams[i], comps[i], attrs, seed)
         )

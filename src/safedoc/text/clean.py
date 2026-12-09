@@ -674,32 +674,44 @@ def _strip_signature(text: str) -> tuple[str, list[Removal]]:
     def _is_short(line: str) -> bool:
         return len(line.split()) <= 6
 
-    # Sign-off followed only by short lines.
+    # Sign-off followed only by short lines. Page furniture caught up in the
+    # block is left behind rather than deleted here, so that the Bates number
+    # printed under a signature is attributed to the `bates` rule and counts
+    # towards `had_production_stamp` instead of being filed as a signature.
     for i in range(len(lines) - 1, -1, -1):
         if not _SIGNOFF_LINE.match(lines[i]):
             continue
         tail = [ln for ln in lines[i + 1 :] if ln.strip()]
         if all(_is_short(ln) for ln in tail):
             removals.append(Removal.of("sig_signoff_block", "signature", "\n".join(lines[i:])))
-            lines = lines[:i]
+            lines = lines[:i] + [ln for ln in lines[i:] if _is_page_furniture(ln)]
             break
 
-    # Trailing contact-ish lines with no sign-off above them.
-    end = len(lines)
-    while end > 0:
-        line = lines[end - 1]
-        if not line.strip():
-            end -= 1
+    # Trailing contact-ish lines with no sign-off above them. Furniture lines
+    # are transparent here for the same reason: skipped over, not consumed, so
+    # the scan can still reach a signature sitting above them.
+    keep_scanning = True
+    dropped_idx: set[int] = set()
+    i = len(lines) - 1
+    while keep_scanning and i >= 0:
+        line = lines[i]
+        if not line.strip() or _is_page_furniture(line):
+            i -= 1
             continue
-        if _is_short(line) and _CONTACT_LINE.match(line) and not line.rstrip().endswith((".", "?", "!")):
-            end -= 1
+        if (
+            _is_short(line)
+            and _CONTACT_LINE.match(line)
+            and not line.rstrip().endswith((".", "?", "!"))
+        ):
+            dropped_idx.add(i)
+            i -= 1
             continue
-        break
-    if end < len(lines):
-        dropped = "\n".join(lines[end:]).strip()
+        keep_scanning = False
+    if dropped_idx:
+        dropped = "\n".join(lines[j] for j in sorted(dropped_idx)).strip()
         if dropped:
             removals.append(Removal.of("sig_contact_block", "signature", dropped))
-        lines = lines[:end]
+        lines = [ln for j, ln in enumerate(lines) if j not in dropped_idx]
 
     return "\n".join(lines).rstrip(), removals
 

@@ -195,8 +195,10 @@ def sample_attributes(
     *,
     slice_name: str = "train",
     doc_type: str | None = None,
+    doc_type_pool: tuple[str, ...] | None = None,
     length_band: str | None = None,
     confidential_share: float | None = None,
+    industry: str | None = None,
 ) -> DocAttributes:
     """Draw one configuration.
 
@@ -204,10 +206,16 @@ def sample_attributes(
     index), so the draw is reproducible no matter which thread gets there first.
     `slice_name` restricts the doc-type pool: train documents never use the
     held-out type, test documents may.
+
+    `industry` is normally passed in from the company whose fact sheet the
+    document will use. Drawing it independently produced prompts that named two
+    different sectors for one company, and implausible prose is a confound we
+    can remove for free; the dimension still varies across documents because the
+    companies do.
     """
     rng = random.Random(seed)
 
-    pool = DOC_TYPES if slice_name == "test_synthetic" else TRAIN_DOC_TYPES
+    pool = doc_type_pool or (DOC_TYPES if slice_name == "test_synthetic" else TRAIN_DOC_TYPES)
     doc_type = doc_type or rng.choice(list(pool))
     department = rng.choice(list(DEPARTMENTS))
     seniority = rng.choice(list(SENIORITIES))
@@ -238,7 +246,7 @@ def sample_attributes(
         tone=tone,
         length_band=band,
         n_paragraphs=n_paragraphs,
-        industry=rng.choice(list(INDUSTRIES)),
+        industry=industry or rng.choice(list(INDUSTRIES)),
         confidential_category=category,
         confidential_share=float(share),
         formatting_noise=noise,
@@ -294,15 +302,26 @@ DOC_TYPE_HINTS: dict[str, str] = {
 }
 
 
-def render_attributes(attrs: DocAttributes) -> str:
-    """Render the drawn configuration as prompt text."""
-    return "\n".join(
-        [
-            f"DOCUMENT TYPE: {attrs.doc_type} - {DOC_TYPE_HINTS[attrs.doc_type]}",
-            f"AUTHOR: a {attrs.seniority} in {attrs.department}. {SENIORITY_HINTS[attrs.seniority]}",
-            f"TONE: {attrs.tone}. {TONE_HINTS[attrs.tone]}",
-            f"SECTOR CONTEXT: {attrs.industry}",
-            f"FORMATTING: {NOISE_HINTS[attrs.formatting_noise]}",
-            f"LENGTH: exactly {attrs.n_paragraphs} paragraphs, 40-110 words each.",
-        ]
-    )
+#: Document types whose hints assume a running document ("Slide N -", "question
+#: then answer") and so do not fit a batch of independent minimal pairs.
+PAIR_DOC_TYPES: tuple[str, ...] = ("email", "memo", "meeting_notes", "status_report")
+
+
+def render_attributes(attrs: DocAttributes, *, include_length: bool = True) -> str:
+    """Render the drawn configuration as prompt text.
+
+    `include_length` is off for minimal-pair batches, whose paragraph count is
+    set by the number of pairs rather than by the length band.
+    """
+    lines = [
+        f"DOCUMENT TYPE: {attrs.doc_type} - {DOC_TYPE_HINTS[attrs.doc_type]}",
+        f"AUTHOR: a {attrs.seniority} in {attrs.department}. {SENIORITY_HINTS[attrs.seniority]}",
+        f"TONE: {attrs.tone}. {TONE_HINTS[attrs.tone]}",
+        f"SECTOR CONTEXT: {attrs.industry}",
+        f"FORMATTING: {NOISE_HINTS[attrs.formatting_noise]}",
+    ]
+    if include_length:
+        lines.append(f"LENGTH: exactly {attrs.n_paragraphs} paragraphs, 40-110 words each.")
+    else:
+        lines.append("LENGTH: 40-110 words per paragraph.")
+    return "\n".join(lines)

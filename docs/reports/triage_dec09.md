@@ -60,7 +60,31 @@ between two LLM annotators at temperature 0 is not a reliability coefficient —
 there is no sampling variability for it to measure, so it reports divergence
 between two prompt configurations, not the reliability of the labelling
 process. `labelling_guideline.md` §5 currently commits to exactly that design.
-Fix: **50 paragraphs, two humans, independent, on the frozen guideline.** Then
+**Correction to an earlier version of this document:** the temperature-0
+argument above is *our own reasoning*, not a published finding, and must be
+presented that way. The conclusion is now better supported than that argument
+was: a Dec 2025 multi-dataset study measured human Fleiss κ of 0.784/0.510/0.501
+while an **LLM panel on the same items reached 0.045 / −0.032 / −0.010**, and
+states plainly that LLM labels are not substitute annotations. Separately, one
+benchmark had LLM–LLM κ at 0.679 while the LLM adjudicator against human gold
+was only 0.579 — model concordance is not correctness.
+
+Fix: **50 paragraphs, two humans, independent, on the frozen guideline.**
+
+**Calibration, so nobody misreads the result:** two trained professional
+reviewers on 447 double-labelled paragraphs in the closest published study
+reached **κ = 0.67**. So **0.6–0.7 is a good result on our core, and κ > 0.75
+should be treated as a red flag** for construct collapse — annotators
+converging on a surface cue rather than the construct. Put this in the
+guideline before the pilot so a 0.63 doesn't trigger a panic rewrite.
+
+**Do not widen the annotation unit if pilot agreement is low.** Evidence runs
+the other way: showing surrounding context *lowered* agreement in every study
+that measured it (0.53→0.38 subjectivity, 0.36→0.20 toxicity, 0.72→0.70 in the
+best-controlled experiment, where only 5.2% of labels changed at all). Low
+agreement on isolated paragraphs is not diagnostic of a too-small unit. Note
+this is a separate question from what the *model* sees, where local context
+helps — the project plan conflates the two. Then
 the report leads with human–human agreement as the reliability claim, and
 LLM–human agreement separately as evidence the annotators track the guideline.
 It cannot be reconstructed after the labelling round closes.
@@ -81,6 +105,55 @@ the internal test slice to born-digital exhibits). After the freeze, all that is
 left is a caveat. Same for a per-slice character-error-rate proxy. Both are well
 under an hour on data we will already have.
 *Owner: cs441-proj-13. Deadline: precondition of the freeze.*
+
+## 3b. The noise floor decides most of the cut list
+
+**At n ≈ 150–200 real paragraphs the 95% CI on F1 is about ±5 points.** That
+single number settles more of this plan than anything else in it: the encoder
+swap, late fusion and twin paragraphs are **individually unfalsifiable on our
+own test set even if they work**. Only two effects are large enough to clear
+the floor: **threshold calibration**, and **the synthetic-to-real gap itself**.
+
+Consequence — these are demoted, not deleted. Fusion and the encoder swap cost
+minutes now that the models exist, so run them and put them in the table, but
+**do not claim either is better**; print `minimum_detectable_difference()`
+beside the comparison and say in the report that the test set cannot resolve a
+difference this small. "We declined to run experiments our evaluation set
+cannot resolve" is a strength at this scale, not an omission, and it is the
+kind of judgement the Experiments rubric line rewards.
+
+**Restate the target.** Across ~40 published (P,R) pairs on the closest
+analogue — Baron, Oard et al. (ACM JOCCH 2021), paragraph-level classification
+of once-withheld FOIA Exemption 5 White House records, 3,023 annotated
+paragraphs, very nearly our exact task — **none reach R ≥ 0.90 at P ≥ 0.75.**
+Their best is P 80.2 / R 87.2 / F1 83.5, and only with reviewer *and* custodian
+held constant at ~51% prevalence; typical is P 62–70 / R 72–80, and
+cross-custodian precision collapses to **37.9–47.0**.
+
+Recommended: adopt **R ≥ 0.85 at P ≥ 0.60** as the working target, report the
+original 90/75 as the proposal's stated requirement, and analyse the gap.
+*This changes a stated requirement, so it is Sandeep's call (project plan
+Decision 5). The evidence says keep-and-miss is the only honest option.*
+
+**B4 — report the trivial all-positive baseline. Blocking.** In one of Baron et
+al.'s tables the all-positive baseline reaches **F1 79.3 and beats every
+trained classifier.** If that happens on our test set and we have not reported
+it, the result is indefensible and a grader will find it. Half an hour
+alongside the keyword baseline, which `shortcuts.py` already has.
+`tests/test_results_integrity.py` fails if a results table ships without it.
+
+**Retire an unsupported number before it reaches the report.** The project
+plan's claim that "adding 100 real examples to 1,000 synthetic raised F1 by 3
+to 16 points" traces to a survey that is inconsistent about its own source, and
+the paper it points to runs no such experiment. The real figure for
+real+synthetic over real-only is typically **0 to +3 macro-F1**. It is
+load-bearing for the "labelling real paragraphs is the critical path"
+argument — that conclusion still holds on other grounds, but this number
+cannot be cited.
+
+**Route scarce human labelling by LLM–LLM disagreement, not model confidence.**
+Uncertainty sampling falls *below random* at small budgets, and does so even
+with perfect uncertainty estimates. Active learning is rejected outright.
 
 ## 4. Freeze gate
 
@@ -106,6 +179,36 @@ is unlabelled.
    top of unstable segmentation would force a re-freeze and waste the one
    artifact that is supposed to be unrepeatable.**
 
+6. **Over-stripping is bounded by auditing the removals, not by changing what
+   annotators see.** Every probe in `shortcuts.py` looks for *leakage* — signal
+   that shouldn't be there. Over-stripping is the opposite failure, signal
+   destroyed, and nothing currently detects it. Marker stripping is worth ~12.7
+   points of inflation removal, so it stays; but an over-aggressive rule
+   silently deletes true positives.
+
+   The audit: `clean.py` logs every strip as a `Removal` with a preview.
+   Collect them corpus-wide, normalise and dedupe — litigation stamps are
+   highly repetitive, so 93 PDFs collapse to a few dozen distinct strings per
+   rule — then sort by word count descending. A stamp is a handful of words; a
+   removal carrying 25+ words is prose. That gives **complete coverage of what
+   each rule removes in minutes**, not a sampled estimate. `StripRule` makes
+   leave-one-out per-rule attribution cheap, so the output is *which* rule to
+   narrow. Prime suspects are the rules matching on phrases rather than on
+   structural furniture.
+
+   **Explicitly rejected: showing annotators `text_raw` instead of `text`.**
+   It was proposed so that over-stripping stays visible, and the underlying
+   observation is right — if a rule destroys the confidential content, the
+   cleaned paragraph discloses nothing, the annotator labels it 0, and it never
+   enters the positive set where a removal-fraction check would find it. But
+   the fix is worse than the disease. `labelling_guideline.md` §1 deliberately
+   shows stripped text so that stamps cannot drive the label, citing a study
+   where trusting the cue phrase alone gave only 57% precision. Showing
+   `text_raw` would contaminate every gold label with the stamp it is supposed
+   to be blind to — also unrecoverable, and more damaging than the problem it
+   solves. The removal audit above needs **no labels at all**, so it sidesteps
+   the whole dependency.
+
 The drift report now classifies what it sees rather than reporting every
 change as possible tampering: re-segmentation, relabelling, additions and
 removals each get a distinct message. A guard that cries wolf gets switched
@@ -127,11 +230,45 @@ labelling of the real test slice, per-slice reporting with prevalence.
 |---|---|---|
 | 1 | Held-out generator family for the synthetic test slice | Weakens a stress test that is not the headline |
 | 2 | Synthetic volume beyond ~1,000 examples | None — returns flatten past the knee |
-| 3 | Minimal-pair ("twin") share beyond a token set | Loses some ML-approach innovation credit |
+| 3 | ~~Minimal-pair ("twin") share~~ **— CUT, decided Dec 9** | See below; replaced by the per-category breakdown |
 | 4 | Gradio demo | Zero rubric points directly; only the optional +1 min of video |
 | 5 | SetFit / local-LLM zero-shot row | Loses a comparison row |
 | 6 | Encoder swap ablation | One line of code; cut only if the clock is gone |
 | 7 | Second and third exhibit collections | Only if one collection already yields ~150 positives |
+
+### Twins (counterfactually-augmented data) — cut, with the reasoning kept
+
+The twin-paragraph idea is **counterfactually-augmented data** (Kaushik, Hovy &
+Lipton, ICLR 2020, arXiv:1909.12434). It is not a new method, so it cannot be
+claimed as one; the novelty is only in applying it to confidentiality, where
+topic and label are unusually entangled (McDonald, ECIR 2017: sensitivity
+classification "is not a topic-oriented task").
+
+It is cut because of what it costs to make it *interpretable* rather than
+because generation is expensive (generation is ~$2). To report anything either
+way it needs a size-matched **unpaired** synthetic arm — otherwise pairing and
+extra data volume are confounded — plus 3–5 seeds with standard deviations,
+because published std devs reach ±4.6, larger than the effect. The realistic
+outcome is a **1–4 point in-distribution regression**, not a gain: Kaushik et
+al.'s own numbers show BERT 88.5 vs 90.2, and Joshi & He (ACL 2022) found CAD
+can worsen spurious correlations.
+
+**Keep the analysis, drop the experiment.** A paragraph in the report saying we
+considered CAD, citing Kaushik, Joshi & He and Huang et al., and explaining why
+the seed budget made it uninterpretable in the time available, reads as command
+of the literature and costs zero hours. It also pre-empts the obvious reviewer
+attack.
+
+**Replacement, same slot:** per-category precision and recall over the six
+confidential categories. It is the only major reportable cut not already
+implemented (`grep label_category src/safedoc/eval/` returns nothing), costs a
+`groupby` plus a loop over `evaluate_slice`, and cannot fail to produce a
+result. "We catch unreleased financials at 0.95 recall but personnel at 0.55"
+is the most interpretable sentence the report can contain. Report raw counts
+beside every rate (~25 per category at 150 positives), use the document
+bootstrap for intervals and expect them wide, and **do not Holm-correct across
+the six** — it is descriptive, not a pre-declared comparison, and folding it in
+would weaken the 4–5 comparisons that are.
 
 **Do not cut:** document-level bootstrap intervals or the randomization test.
 They are most of what makes Experiments score above average, and they are an

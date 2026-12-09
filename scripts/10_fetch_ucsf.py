@@ -52,6 +52,16 @@ SafeDocument is motivated by, while keeping enough long-form memos (docx) that
 document type can be reported as a slice rather than a confound."""
 
 
+def _say(message: str = "") -> None:
+    """Print and flush at once.
+
+    The run takes tens of minutes and is normally redirected to a log, where
+    Python's default block buffering would hide all progress until the process
+    exits -- which is exactly when progress stops being useful.
+    """
+    print(message, flush=True)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Fetch UCSF Industry Documents Library documents (train/val only).",
@@ -129,14 +139,14 @@ def main(argv: list[str] | None = None) -> int:
     metadata_cache = ucsf.load_metadata_cache()
     failures = {} if args.retry_failed else ucsf.load_failures()
 
-    print(f"seed={args.seed}  throttle={args.throttle}s/request/host")
-    print(f"targets: {targets}\n")
+    _say(f"seed={args.seed}  throttle={args.throttle}s/request/host")
+    _say(f"targets: {targets}\n")
 
     all_stats: list[ucsf.FetchStats] = []
     try:
         for key, target in targets.items():
             query = ucsf.QUERIES[key]
-            print(f"[{key}] q={query.solr_query!r} target={target}")
+            _say(f"[{key}] q={query.solr_query!r} target={target}")
             stats = ucsf.fetch_collection(
                 key,
                 target,
@@ -152,12 +162,12 @@ def main(argv: list[str] | None = None) -> int:
             )
             all_stats.append(stats)
             if stats.exhausted:
-                print(
+                _say(
                     f"[{key}] WARNING: only {stats.available} of {target} documents "
                     "could be fetched; candidate IDs were exhausted."
                 )
             if stats.failed_ids:
-                print(f"[{key}] unusable IDs: {', '.join(stats.failed_ids)}")
+                _say(f"[{key}] unusable IDs: {', '.join(stats.failed_ids)}")
     finally:
         # Persist whatever was fetched even if the run is interrupted: the caches
         # are the expensive artefact, and a half-finished run must still be
@@ -166,10 +176,10 @@ def main(argv: list[str] | None = None) -> int:
         ucsf.write_manifest(manifest)
         ucsf.save_failures(failures)
 
-    print("\n" + ucsf.format_summary(all_stats))
-    print(f"\nmanifest:  {ucsf.MANIFEST_PATH}  ({len(manifest)} documents)")
-    print(f"metadata:  {ucsf.METADATA_PATH}")
-    print(f"raw text:  {ucsf.RAW_UCSF}/<doc_id>.ocr")
+    _say("\n" + ucsf.format_summary(all_stats))
+    _say(f"\nmanifest:  {ucsf.MANIFEST_PATH}  ({len(manifest)} documents)")
+    _say(f"metadata:  {ucsf.METADATA_PATH}")
+    _say(f"raw text:  {ucsf.RAW_UCSF}/<doc_id>.ocr")
 
     return 1 if any(s.exhausted for s in all_stats) else 0
 

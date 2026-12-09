@@ -143,6 +143,47 @@ ablation, not an assumption.
 
 ---
 
+## EVIDENCE CORRECTIONS
+
+Claims inherited from the planning documents that did not survive checking.
+Recorded because the report must not repeat them.
+
+### E-1. "100 real examples added to 1,000 synthetic raises F1 by 3-16 points"
+**Does not check out.** It traces to a survey that is inconsistent about its
+own source, and the paper it cites runs no such experiment. The defensible
+figure for real-plus-synthetic over real-only is roughly **0 to +3 macro-F1**,
+median around +0.5 to +1.5, with a single +14 outlier where the real-only
+baseline was unusually weak.
+
+**Consequence:** hand-labelled real paragraphs are worth 6-10 human hours for
+**measurement**, not for a training gain. They are how we learn what the model
+does on real text. The labelling effort must not be justified, in the report or
+internally, as a performance intervention. Corrected in the `class_weights`
+docstring in `models/embed_mlp.py`.
+
+### E-2. The encoder swap is unmeasured
+No study compares MiniLM against bge-small, e5-small or gte-small with a frozen
+encoder plus trained head on a single binary task, and MTEB-to-new-task ranking
+correlation is only tau = 0.69. The 63.05 / 74.14 MTEB figures could not be
+confirmed from a primary source.
+
+**Consequence:** run it as a one-hour side experiment and report whatever
+happens. The report must not lean on it. See also U-3.
+
+### E-3. Class weighting is not additive with threshold tuning
+Measured: class-balanced plus tuned threshold (+0.055) is **worse** than tuned
+threshold alone (+0.059). SMOTE on TF-IDF + logistic regression is +0.005,
+indistinguishable from nothing.
+
+**Consequence:** threshold calibration on real validation data is the single
+best-evidenced intervention available to this project (+6.1 mean F1 over
+baseline across 30 datasets, beating SMOTE at +4.9 and class weights at +3.8),
+and its benefit peaks at an imbalance ratio of 1:15 to 1:40 (+0.120), which is
+close to our likely prevalence. Already implemented in `choose_threshold`.
+Class weighting stays as a default but is not reported as a separate win.
+
+---
+
 ## UNDER REVIEW
 
 ### U-1. Three confounds aligned with the train/test boundary
@@ -157,6 +198,49 @@ design can still change. Verified to separate noisy from clean text.
 
 **Still to decide:** whether to restrict the internal test slice to born-digital
 exhibits if the probe separates slices too easily.
+
+### U-3. Several planned variations are unfalsifiable at our sample size
+*Raised 2026-12-09.* At roughly 150-200 real test paragraphs the 95% interval
+on F1 is about +/-5 points, and clustering widens that further. The encoder
+swap, late fusion and release-status twins are each expected to move the metric
+by less than that, so **none of them can be shown to work on our own test set
+even if it does**.
+
+**Consequence for the report:** these are reported as exploratory rows with
+intervals and no significance claim. The two effects large enough to clear the
+noise floor are threshold calibration and the synthetic-to-real gap itself, and
+those are what the argument rests on.
+
+### U-4. Twins cut; per-category reporting takes the slot
+*2026-12-09.* Release-status minimal pairs are counterfactually-augmented data,
+a known method rather than a new one, and interpreting them needs a
+size-matched unpaired arm plus 3-5 seeds because published standard deviations
+reach +/-4.6 — larger than the expected effect. Generation is cheap; the seed
+budget is what makes it unaffordable in four days.
+
+**Replacement:** per-category precision and recall over the six confidential
+categories. Cannot fail to produce a result, is a groupby plus a loop, and
+nothing else reportable was unimplemented. Built in `eval/metrics.py`
+(`by_category`, `category_intervals`), with document-bootstrap intervals and
+raw counts beside every rate. Deliberately **not** Holm-corrected: it is
+descriptive, not a pre-declared comparison.
+
+A small number of twins may still be generated as training data, since the
+generator already supports them; they are simply not a reported experiment.
+
+### U-5. Context features — likely worth more than the encoder swap
+*Raised 2026-12-09.* Adding the section heading and the previous paragraph as
+context. The nearest published study to our task names **paragraph isolation as
+its principal limitation**, and in a related privacy-annotation task local
+context scored 90.65% against a paragraph-only ceiling of 67.75%.
+
+Note the asymmetry, which is easy to get backwards: context appears to **help
+the classifier and hurt human annotator agreement**. Those are two separate
+decisions, and our guideline deliberately keeps annotators on isolated
+paragraphs (rule 10) while the model may see more.
+
+**Blocked on:** synthetic training paragraphs having no headings, which would
+be a train/test mismatch. Decide after the core table exists.
 
 ### U-2. Where real validation paragraphs come from
 *Raised 2026-12-09.* Current plan uses UCSF, making the test a pure transfer

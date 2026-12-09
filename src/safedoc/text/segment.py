@@ -259,10 +259,12 @@ def to_paragraphs(
        is what heals a sentence that a page stamp split in two.
     5. Fragment and garbage filtering, then contiguous ``para_idx``.
 
-    A block that was nothing but a stamp cleans to the empty string and so
-    cannot carry its own flag. Its ``had_production_stamp`` is carried forward
-    to the next surviving paragraph (or back to the last one, at end of
-    document), so a stripped stamp is never silently lost from the audit.
+    Flags survive the filtering. A block that was nothing but a stamp cleans to
+    the empty string, and an author-typed marker line ("CONFIDENTIAL -- do not
+    forward") is too short to be a paragraph, so neither can carry its own
+    flag. Both are carried forward to the next surviving paragraph (or back to
+    the last one, at end of document), so a stripped stamp is never lost from
+    the audit and the marker ablation never loses a marked message.
 
     Args:
         text: Raw document text.

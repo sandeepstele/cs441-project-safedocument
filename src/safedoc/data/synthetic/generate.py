@@ -219,22 +219,56 @@ def document_response_schema(*, pair_mode: bool = False) -> dict[str, Any]:
     }
 
 
-def to_gemini_schema(node: Any) -> Any:
-    """Translate a JSON Schema fragment into the Gemini response-schema dialect.
+# Size constraints that neither provider's structured-output dialect accepts.
+# They stay in the canonical schema, where `jsonschema` does enforce them: the
+# provider's job is to get the shape right, and ours is to check everything else.
+_UNSUPPORTED_EVERYWHERE = frozenset({"minLength", "maxLength", "minItems", "maxItems"})
 
-    Gemini wants upper-case type names, does not accept `additionalProperties`
-    or `minLength`, and orders object keys by `propertyOrdering`. Converting from
-    one source of truth keeps the two providers' contracts from drifting apart,
-    which would otherwise be a silent source of family-dependent label error.
+
+def to_anthropic_schema(node: Any) -> Any:
+    """Translate into Anthropic's `output_config.format` dialect.
+
+    Anthropic accepts standard JSON Schema but rejects `minItems` values other
+    than 0 or 1. Integer `enum` is fine, as is `additionalProperties: false`.
     """
     if not isinstance(node, dict):
         return node
     out: dict[str, Any] = {}
     for key, value in node.items():
-        if key in {"additionalProperties", "minLength", "minItems", "maxItems"}:
+        if key in _UNSUPPORTED_EVERYWHERE:
+            continue
+        if key == "properties":
+            out["properties"] = {k: to_anthropic_schema(v) for k, v in value.items()}
+        elif key == "items":
+            out["items"] = to_anthropic_schema(value)
+        else:
+            out[key] = value
+    return out
+
+
+def to_gemini_schema(node: Any) -> Any:
+    """Translate into the Gemini response-schema dialect.
+
+    Gemini wants upper-case type names, rejects `additionalProperties` and the
+    size constraints, orders object keys by `propertyOrdering`, and accepts
+    `enum` only on STRING fields - an integer enum is a validation error, so the
+    0/1 constraint on `label` is dropped here and enforced in code instead.
+
+    Converting both dialects from one canonical schema is what keeps the two
+    families' contracts from drifting apart; a divergence there would show up as
+    a family-dependent label error that looks like a model difference.
+    """
+    if not isinstance(node, dict):
+        return node
+    out: dict[str, Any] = {}
+    node_type = str(node.get("type", "")).upper()
+    for key, value in node.items():
+        if key in _UNSUPPORTED_EVERYWHERE or key == "additionalProperties":
+            continue
+        if key == "enum" and node_type != "STRING":
             continue
         if key == "type":
-            out["type"] = str(value).upper()
+            out["type"] = node_type
         elif key == "properties":
             out["properties"] = {k: to_gemini_schema(v) for k, v in value.items()}
             out["propertyOrdering"] = list(value)
@@ -298,7 +332,7 @@ class AnthropicClient:
                 messages=[{"role": "user", "content": user}],
                 output_config={
                     "effort": self.effort,
-                    "format": {"type": "json_schema", "schema": response_schema},
+                    "format": {"type": "json_schema", "schema": to_anthropic_schema(response_schema)},
                 },
             )
         except (a.RateLimitError, a.APIConnectionError, a.APITimeoutError) as exc:
@@ -802,10 +836,7 @@ def _banner_instruction(attrs: DocAttributes) -> str:
             f"{attrs.banners_on_positive} of the label-1 paragraphs may carry such a banner"
         )
     if not parts:
-        return (
-            "BANNERS: this document carries no confidentiality banner anywhere, including on "
-            "the paragraphs that do disclose secrets."
-        )
+        return "BANNERS: no paragraph in this document mentions confidentiality at all."
     return "BANNERS: " + "; ".join(parts) + ". No other paragraph mentions confidentiality."
 
 
@@ -841,35 +872,43 @@ def build_document_prompt(
     visible = [f.fact_id for f in (*secrets, *publics)]
     n_pos = len(secrets)
     n_neg = attrs.n_paragraphs - n_pos
-    lines = [
-        f"DOC_ID: {doc_id}",
-        "",
-        render_factsheet(company, include=visible),
-        "",
-        render_attributes(attrs),
-        "",
-        "DISCLOSURE PLAN:",
-        f"  - Exactly {n_pos} paragraph(s) must each disclose at least one SECRET fact "
-        f"from: {', '.join(f.fact_id for f in secrets) or '(none)'}. Those paragraphs are label 1.",
-        f"  - The other {n_neg} paragraph(s) must disclose no SECRET fact at all. Those are label 0.",
-        "  - Spread the label-1 paragraphs through the document; do not put them all first.",
-        "",
-        HARD_NEGATIVE_INSTRUCTION,
-        "",
-        _banner_instruction(attrs),
-        "",
-        "For every paragraph, set `reason` to one short clause saying what it discloses "
-        "or why it discloses nothing. Set `category` from the fact sheet for label-1 "
-        "paragraphs and \"none\" for label-0 paragraphs.",
-    ]
-    if n_pos == 0:
-        lines.insert(
-            6,
-            "  NOTE: this is a genuinely innocuous document. No paragraph may disclose any "
-            "SECRET fact. It should still read like a real internal document - specific, "
-            "operational, with names and dates - just one that happens to disclose nothing.",
-        )
-    return "\n".join(lines)
+
+    if n_pos:
+        plan = [
+            "DISCLOSURE PLAN:",
+            f"  - Exactly {n_pos} paragraph(s) must each disclose at least one SECRET fact from: "
+            f"{', '.join(f.fact_id for f in secrets)}. Those paragraphs are label 1.",
+            f"  - The other {n_neg} paragraph(s) must disclose no SECRET fact at all. Those are label 0.",
+            "  - Spread the label-1 paragraphs through the document; do not put them all first.",
+        ]
+    else:
+        plan = [
+            "DISCLOSURE PLAN: this document is genuinely innocuous.",
+            f"  - All {attrs.n_paragraphs} paragraphs are label 0. No paragraph may disclose any "
+            "SECRET fact, and no SECRET fact is listed on the sheet above.",
+            "  - It must still read like a real internal document - specific, operational, with "
+            "names, dates and numbers - and simply happen to disclose nothing.",
+        ]
+
+    return "\n".join(
+        [
+            f"DOC_ID: {doc_id}",
+            "",
+            render_factsheet(company, include=visible),
+            "",
+            render_attributes(attrs),
+            "",
+            *plan,
+            "",
+            HARD_NEGATIVE_INSTRUCTION,
+            "",
+            _banner_instruction(attrs),
+            "",
+            "For every paragraph, set `reason` to one short clause saying what it discloses "
+            "or why it discloses nothing. Set `category` from the fact sheet for label-1 "
+            'paragraphs and "none" for label-0 paragraphs.',
+        ]
+    )
 
 
 def build_pair_prompt(
@@ -890,10 +929,14 @@ def build_pair_prompt(
         "",
         render_factsheet(company, include=[s["fact"].fact_id for s in pair_specs.values()]),
         "",
-        render_attributes(attrs),
+        render_attributes(attrs, include_length=False),
         "",
         "TASK: write MINIMAL PAIRS. For each pair below, write two paragraphs that state",
         "the SAME fact with the SAME figures and names, differing ONLY in release status.",
+        "",
+        "The release status printed on the fact sheet above does NOT apply here. For each",
+        "pair you write the fact BOTH ways: once as not yet released, once as already",
+        "released. Treat the per-pair instructions below as the authority.",
         "",
     ]
     for group, spec in sorted(pair_specs.items()):

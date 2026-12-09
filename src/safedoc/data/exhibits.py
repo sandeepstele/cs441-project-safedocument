@@ -304,6 +304,28 @@ class ExhibitRef:
 _FTC_ID_RE = re.compile(r"^((?:PX|RX)\d+[A-Z]?)", re.IGNORECASE)
 _DOJ_ID_RE = re.compile(r"^((?:UPXD|UPX|PTX|PSX|DXD|DX|JX)[\s\-]?\d+[A-Z]?)", re.IGNORECASE)
 
+#: A DOJ media link that stops at the numeric id, with or without a trailing
+#: slash. A handful of rows on the 2020 page are published this way, and such a
+#: URL serves the media *landing page* as HTML rather than the document. The
+#: ``/dl`` suffix is what returns the PDF, so it is appended when absent --
+#: without this, four exhibits (three of them email or correspondence) are
+#: silently lost as "did not return a PDF".
+_DOJ_MEDIA_PATH_RE = re.compile(r"(/(?:atr/)?media/\d+)/?$")
+
+
+def _normalise_doj_url(url: str) -> str:
+    """Canonicalise a DOJ exhibit URL to one that serves the document.
+
+    Drops the ``?inline`` query, which only asks the browser to render rather
+    than save and does not change the bytes, and appends the ``/dl`` suffix to
+    bare ``/media/<id>`` links so they return the PDF instead of a landing page.
+    """
+    url = url.split("?", 1)[0]
+    match = _DOJ_MEDIA_PATH_RE.search(url)
+    if match:
+        url = url[: match.end(1)] + "/dl"
+    return url
+
 
 def _slugify_exhibit_id(raw: str) -> str:
     """Make an exhibit label safe to use as a filename stem.
@@ -409,10 +431,7 @@ def discover_doj_google(
                 continue
             seen.add(exhibit_id)
 
-            # "?inline" asks the browser to render rather than save; the bytes
-            # are identical, and dropping it keeps the recorded URL canonical.
-            url = urllib.parse.urljoin(response.url, anchor["href"])
-            url = url.split("?", 1)[0]
+            url = _normalise_doj_url(urllib.parse.urljoin(response.url, anchor["href"]))
 
             refs.append(
                 ExhibitRef(

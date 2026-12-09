@@ -200,3 +200,110 @@ def document_level(
         "doc_specificity": float(tn / (tn + fp)) if (tn + fp) else float("nan"),
         "tp": int(tp), "fp": int(fp), "fn": int(fn), "tn": int(tn),
     }
+
+
+def by_category(
+    df: pd.DataFrame,
+    *,
+    threshold: float,
+    model: str,
+    score_col: str = "score",
+    label_col: str = "label",
+    category_col: str = "label_category",
+    doc_col: str = "doc_id",
+) -> pd.DataFrame:
+    """Recall and precision per confidential category.
+
+    Descriptive, not a pre-declared comparison: these six rows are NOT
+    Holm-corrected, and no significance claim is made from them.
+
+    Recall is the meaningful column. A category's precision is barely
+    interpretable, because a false positive has no true category to belong to
+    — a paragraph the model wrongly flags is counted against whichever
+    category it was nearest, which is not a real quantity. So precision here
+    is computed only over flagged paragraphs that are genuinely positive
+    somewhere, and the raw counts are printed beside every rate so a reader
+    can see how thin each cell is.
+
+    Expect small cells. With roughly 150 confidential test paragraphs spread
+    over six categories, a category with 12 positives has a recall interval
+    about 25 points wide, so these rows show where the model struggles, not
+    whether the difference between two categories is real.
+    """
+    from safedoc.config import CONFIDENTIAL_CATEGORIES
+
+    rows = []
+    flagged = df[score_col] >= threshold
+    is_positive = df[label_col].astype("Int8") == 1
+
+    for category in CONFIDENTIAL_CATEGORIES:
+        in_category = is_positive & (df[category_col] == category)
+        n_pos = int(in_category.sum())
+        if n_pos == 0:
+            rows.append({
+                "model": model, "category": category, "n_positive": 0,
+                "n_documents": 0, "n_recalled": 0, "recall": None,
+                "note": "no test paragraphs in this category",
+            })
+            continue
+        n_recalled = int((in_category & flagged).sum())
+        rows.append({
+            "model": model,
+            "category": category,
+            "n_positive": n_pos,
+            "n_documents": int(df.loc[in_category, doc_col].nunique()),
+            "n_recalled": n_recalled,
+            "recall": float(n_recalled / n_pos),
+            "note": "" if n_pos >= 20 else "few positives; interval will be wide",
+        })
+
+    out = pd.DataFrame(rows)
+    out["share_of_positives"] = out["n_positive"] / max(int(is_positive.sum()), 1)
+    return out
+
+
+def category_intervals(
+    df: pd.DataFrame,
+    *,
+    threshold: float,
+    model: str,
+    n_resamples: int = 10_000,
+    seed: int = 441,
+    **cols,
+) -> pd.DataFrame:
+    """Per-category recall with document-level bootstrap intervals.
+
+    Same resampling rule as everything else: whole documents, because
+    paragraphs of one category cluster heavily inside the documents that
+    discuss that subject.
+    """
+    from safedoc.config import CONFIDENTIAL_CATEGORIES
+    from safedoc.eval.bootstrap import document_bootstrap
+
+    score_col = cols.get("score_col", "score")
+    label_col = cols.get("label_col", "label")
+    category_col = cols.get("category_col", "label_category")
+    doc_col = cols.get("doc_col", "doc_id")
+
+    rows = []
+    for category in CONFIDENTIAL_CATEGORIES:
+        subset = df[(df[label_col].astype("Int8") == 1) & (df[category_col] == category)]
+        if len(subset) == 0:
+            rows.append({"model": model, "category": category, "n_positive": 0,
+                         "recall": None, "ci_low": None, "ci_high": None})
+            continue
+
+        def _recall(d: pd.DataFrame) -> float:
+            return float((d[score_col] >= threshold).mean()) if len(d) else float("nan")
+
+        result = document_bootstrap(subset, _recall, doc_col=doc_col,
+                                    n_resamples=n_resamples, seed=seed)
+        rows.append({
+            "model": model, "category": category,
+            "n_positive": int(len(subset)),
+            "n_documents": result["n_documents"],
+            "recall": result["point"],
+            "ci_low": result["low"], "ci_high": result["high"],
+            "ci_width": result["high"] - result["low"],
+        })
+    return pd.DataFrame(rows)

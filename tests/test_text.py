@@ -443,14 +443,21 @@ def test_hard_wrap_rejoining_reconstructs_paragraphs() -> None:
     ), "a wrapped line was not re-joined"
     assert "distribution agreements in the Midwest region." in rejoined
 
+    # Three prose paragraphs, each reconstructed from four or three wrapped
+    # lines, plus the two bullets which stay separate blocks.
     paragraphs = S.segment(rejoined, min_words=8)
-    # Three prose paragraphs; the two bullets are below the word threshold.
-    assert len(paragraphs) == 3, paragraphs
+    assert len(paragraphs) == 5, paragraphs
     assert paragraphs[0].startswith("The board has asked management")
     assert paragraphs[0].endswith("Midwest region.")
     assert "\n" not in paragraphs[0]
     assert paragraphs[1].startswith("Our preliminary read")
-    assert paragraphs[2].startswith("We recommend that the committee defer")
+    assert paragraphs[1].endswith("carried over from last year.")
+    assert paragraphs[2].startswith("- The first candidate")
+    assert paragraphs[3].startswith("- The third candidate")
+    assert paragraphs[4].startswith("We recommend that the committee defer")
+
+    # Raising the threshold drops the bullets and keeps the prose.
+    assert len(S.segment(rejoined, min_words=12)) == 3
 
 
 def test_hard_wrap_rejoining_does_not_merge_across_a_bullet() -> None:
@@ -693,13 +700,14 @@ def test_to_paragraphs_on_a_messy_email_end_to_end() -> None:
     """The worked example: header, thread, signature and stamps all handled."""
     paragraphs = S.to_paragraphs(MESSY_EMAIL, **DOC_KWARGS)
 
-    assert len(paragraphs) == 3, [p.text for p in paragraphs]
+    assert len(paragraphs) == 2, [p.text for p in paragraphs]
 
-    marker, body, briefing = paragraphs
+    body, briefing = paragraphs
 
-    # The author-typed line survives and is flagged.
-    assert marker.text == "CONFIDENTIAL -- do not forward"
-    assert marker.has_author_marker is True
+    # The author-typed "CONFIDENTIAL -- do not forward" line is five words, so
+    # it is not a paragraph in its own right, but its flag moves to the
+    # paragraph it governs rather than being lost.
+    assert body.has_author_marker is True
 
     # The body paragraph is re-joined from its wrapped lines.
     assert body.text.startswith("The board asked us to model a downside case")
@@ -739,18 +747,64 @@ def test_to_paragraphs_fields_and_identity() -> None:
         assert p.label_source is None
 
     # text_raw keeps what text lost: that is what makes stripping auditable.
-    briefing = paragraphs[2]
+    briefing = paragraphs[-1]
     assert "Redacted" in briefing.text_raw
     assert "Redacted" not in briefing.text
 
 
 def test_to_paragraphs_records_the_audit_trail_in_meta() -> None:
     paragraphs = S.to_paragraphs(MESSY_EMAIL, **DOC_KWARGS)
-    briefing = paragraphs[2]
+    briefing = paragraphs[-1]
     assert "redaction_token_title" in briefing.meta["clean_rules"]
     assert briefing.meta["near_dup_hash"] == S.near_duplicate_hash(briefing.text)
     assert "email_header_block" in briefing.meta["doc_structural_rules"]
     assert "lotus_notes_banner" in briefing.meta["doc_structural_rules"]
+
+
+def test_stand_alone_marker_line_flags_the_paragraph_it_governs() -> None:
+    """A marker line too short to be a paragraph still records its signal.
+
+    Dropping the line without carrying the flag would lose exactly the cases
+    the marker ablation exists to measure.
+    """
+    doc = f"CONFIDENTIAL -- do not forward\n\n{AUTHORED}\n"
+    paragraphs = S.to_paragraphs(doc, **{**DOC_KWARGS, "doc_type": "memo"})
+    assert len(paragraphs) == 1
+    assert paragraphs[0].text == AUTHORED
+    assert paragraphs[0].has_author_marker is True
+    assert paragraphs[0].had_production_stamp is False
+
+
+def test_stand_alone_stamp_line_flags_the_paragraph_it_governs() -> None:
+    """The mirror case: a stripped page stamp is attributed, not discarded."""
+    doc = f"HIGHLY CONFIDENTIAL\n\n{AUTHORED}\n"
+    paragraphs = S.to_paragraphs(doc, **{**DOC_KWARGS, "doc_type": "memo"})
+    assert len(paragraphs) == 1
+    assert paragraphs[0].text == AUTHORED
+    assert paragraphs[0].had_production_stamp is True
+    assert paragraphs[0].has_author_marker is False
+    assert "stamp_line_adjacent" in paragraphs[0].meta["clean_rules"]
+
+
+def test_trailing_stamp_is_attributed_to_the_last_paragraph() -> None:
+    """A footer stamp has no following paragraph, so it falls back to the last."""
+    doc = f"{AUTHORED}\n\nCONFIDENTIAL\n"
+    paragraphs = S.to_paragraphs(doc, **{**DOC_KWARGS, "doc_type": "memo"})
+    assert len(paragraphs) == 1
+    assert paragraphs[0].had_production_stamp is True
+
+
+def test_cleaning_is_idempotent() -> None:
+    """Re-cleaning changes nothing.
+
+    Every model consumes the same cleaned text, and loaders may clean at more
+    than one stage; a cleaner that keeps eating its own output would make the
+    model comparison depend on how many times it ran.
+    """
+    once = C.clean(MESSY_EMAIL)
+    twice = C.clean(once.text)
+    assert twice.text == once.text
+    assert twice.had_production_stamp is False, "nothing should be left to strip"
 
 
 def test_to_paragraphs_merges_extra_meta() -> None:
