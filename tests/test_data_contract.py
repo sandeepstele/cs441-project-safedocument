@@ -130,6 +130,16 @@ def test_no_group_straddles_two_slices():
     """
     df = _load_all()
     labelled = df.dropna(subset=["group_id", "slice"])
+
+    # `unsampled` is a parking slice, not a modelling slice: it holds
+    # paragraphs from test documents that the labelling budget never reached.
+    # Nothing is ever fitted on it and nothing is ever scored on it, so a
+    # document appearing in both it and the test slice is not leakage -- it is
+    # the same document, part labelled and part not. Including it here would
+    # fail the check for a condition that cannot cause leakage, and a harness
+    # that cries wolf stops being read.
+    labelled = labelled[labelled["slice"] != "unsampled"]
+
     per_group = labelled.groupby("group_id")["slice"].nunique()
     straddling = per_group[per_group > 1]
     if straddling.empty:

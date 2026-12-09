@@ -67,7 +67,12 @@ def main() -> int:
     summary = pd.DataFrame([
         {"slice": k, "paragraphs": v,
          "documents": int(df.loc[df["slice"] == k, "doc_id"].nunique()),
-         "labelled": int(df.loc[df["slice"] == k, "label"].notna().sum())}
+         "labelled": int(df.loc[df["slice"] == k, "label"].notna().sum()),
+         "n_positive": int((df.loc[df["slice"] == k, "label"] == 1).sum()),
+         "prevalence": (
+             float((df.loc[(df["slice"] == k) & df["label"].notna(), "label"] == 1).mean())
+             if df.loc[df["slice"] == k, "label"].notna().any() else None
+         )}
         for k, v in sorted(after.items())
     ])
     save_table(summary, "final_slices",
