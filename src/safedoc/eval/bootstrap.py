@@ -61,14 +61,25 @@ def document_bootstrap(
     rng = np.random.default_rng(seed)
     docs = df[doc_col].unique()
     n_docs = len(docs)
-    by_doc = {d: g for d, g in df.groupby(doc_col)}
+
+    # Resample by row INDEX, not by concatenating frames. The obvious
+    # implementation rebuilds a DataFrame on every draw, and at 10,000 draws
+    # over a few hundred documents that dominates the entire evaluation --
+    # measured at minutes per metric, and there are dozens of metrics. Taking
+    # one positional slice instead is the same computation without the
+    # per-draw allocation.
+    df = df.reset_index(drop=True)
+    positions = {d: g.to_numpy() for d, g in df.groupby(doc_col).groups.items()}
+    doc_order = list(positions)
+    index_of = {d: i for i, d in enumerate(doc_order)}
+    blocks = [positions[d] for d in doc_order]
 
     point = statistic(df)
     draws: list[float] = []
     for _ in range(n_resamples):
-        chosen = rng.choice(docs, size=n_docs, replace=True)
-        resample = pd.concat([by_doc[d] for d in chosen], ignore_index=True)
-        value = statistic(resample)
+        chosen = rng.integers(0, n_docs, size=n_docs)
+        take = np.concatenate([blocks[index_of[docs[i]]] for i in chosen])
+        value = statistic(df.take(take))
         if value is not None and np.isfinite(value):
             draws.append(float(value))
 
