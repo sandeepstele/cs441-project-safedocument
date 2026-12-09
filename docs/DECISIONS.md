@@ -114,6 +114,23 @@ Calibration is known to degrade under distribution shift, and the synthetic
 class ratio is an arbitrary design choice that carries no information about
 where to cut real text.
 
+**Amended 2026-12-09: the target that ran is 0.90, and that is now the right
+number.** The 0.94 was premised on a design that changed underneath it. When
+F-5 was written, validation was to come from UCSF (consulting and pharma)
+while the test slice was trial exhibits (technology), so the threshold had to
+survive a cross-industry transfer and the four points of margin paid for that
+risk. U-2 then resolved the other way: validation is carved out of the
+exhibits, stratified across the same three source cases as the test slice.
+There is no industry boundary left between calibration and reporting, so there
+is no transfer to buy margin for, and asking for 0.94 would now cost recall
+headroom to insure against a risk the design removed.
+
+The first clause of F-5 — never calibrate on synthetic paragraphs — stands
+unchanged and is the part that matters.
+
+*Also recorded: `rcps_threshold` returns a `certified` flag that every caller
+discards. It is not wrong, it is unused, and no table reports it.*
+
 ---
 
 ## PROVISIONAL
@@ -515,6 +532,17 @@ Still open and needing a decision or a re-run, in priority order:
   tables are not yet quotable.
 - RCPS target was declared at 0.94 (F-5) and run at 0.90; `certified` is
   computed and discarded.
+
+**Closed since:** the paywalled Giannella et al. 2024 (DOI 10.1145/3651226),
+flagged as the most likely location of a counterexample to the precision-ceiling
+claim, was read in full. No counterexample: best median MCC 0.526 across five
+splits, no reported operating point at recall 0.90. It supplies two things we
+could not produce ourselves — ChatGPT scoring lower F1 than word-count
+classifiers on the same corpus (via Baron, Rollings & Oard 2023), and a
+measurement that 26.1% of BERT's errors fall on paragraphs that are privileged
+only in document context while being only 15.5% of the corpus. The second is
+external, quantified evidence that the paragraph is the wrong unit to judge in
+isolation, which explains our precision better than label noise does.
 
 ### R-14. MEASURED: per-category recall, the U-4 replacement experiment
 *2026-12-09.* Best arm, frozen slice, document-level bootstrap intervals.

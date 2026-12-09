@@ -632,10 +632,56 @@ is mid-range, not best — Baron et al.'s BIO reaches 1.93x at recall 0.942. And
 **no published work on this task reports average precision**, so our AP 0.720
 has no comparator and is not presented as best-in-class.
 
-One unclosed risk: Giannella et al. 2024, "Improving Automated Detection of
-FOIA Deliberative Process Privilege Content" (ACM 10.1145/3651226) is
-paywalled and unread. It is explicitly about improving the numbers above on the
-same corpus and is the most likely location of a counterexample.
+**That risk is now closed.** Giannella et al. 2024, "Improving Automated
+Detection of FOIA Deliberative Process Privilege Content" (*Digit. Gov. Res.
+Pract.* 5(2), Article 15, DOI 10.1145/3651226) was the most likely location of
+a counterexample: MITRE and Maryland, same Clinton Library corpus, explicitly
+aimed at improving the Baron et al. numbers. It was read in full on
+2026-12-09. **It contains no counterexample.** It adds a fourth method
+generation — word-count SVM/LR, then the same classifiers with 24 linguistic
+features (modals, subjectivity, aspect, named-entity substitution), then a
+fine-tuned BERT — across five leave-one-batch-out splits. Best median MCC is
+0.526 and the rest fall between 0.206 and 0.371. No reported operating point
+reaches recall 0.90; the highest recall in their Figure 1 is about 0.82 at
+roughly 0.57 precision, and at their best precision (about 0.82, BERT on split
+K2) recall is about 0.67. Precision and recall are published **only as a bar
+chart**, so exact values are not recoverable — cite the shape of the result,
+never a decimal. Note also that they removed "easy" and "trivial" non-exempt
+paragraphs from the corpus first, which raises prevalence and should make
+precision easier, not harder.
+
+Two findings in that paper support this report's framing directly, and both
+are better evidence than anything we could produce ourselves.
+
+**An LLM lost to word-count classifiers on the nearest published task.** Their
+section 1.1 records that Baron, Rollings & Oard (2023, CEUR Vol-3423) prompted
+ChatGPT per paragraph with "Would the following be protected under FOIA
+exemption 5?" and that its F1 scores were **lower** than the classical
+classifiers of Baron et al. 2022. That sits beside Larooij & Graus 2026 (best
+LLM recall 0.808 at precision 0.554) and our own result, where untuned
+TF-IDF+LR beat the proposed embedding model. Three independent demonstrations
+that model capacity is not the binding constraint on this task.
+
+**The unit of analysis is the binding constraint, and they measured it.** They
+define *not-always-deliberative* (NAD) paragraphs: paragraphs that are
+privileged only when read in the context of the whole document, and that are
+strictly factual read alone. **26.1% of BERT's errors fall on NAD paragraphs**
+(ranging 8.4% to 53.8% across splits), although NAD paragraphs are only 15.5%
+of the corpus. Removing them raises median MCC significantly on four of five
+splits (for example 0.346 to 0.458 on K3, 0.371 to 0.471 on K1). Their own
+conclusion is that this is evidence about the cause of the error, not a
+recipe — and that is exactly our position. It is published, quantified support
+for the claim that a large share of irreducible error at paragraph granularity
+comes from the paragraph being the wrong unit to judge in isolation, rather
+than from a weak classifier. It is a better explanation of our precision of
+0.475 than label noise is, and it is independently measured on a different
+corpus by a different group.
+
+It also bears directly on our own limitation 11: our annotators flagged 23.3%
+of test paragraphs `uncertain`, several rationales saying explicitly that the
+paragraph "cannot be judged confidential without surrounding context". That is
+our corpus's version of NAD, and it is unreviewed because 154 of those
+paragraphs were agreed and so bypassed adjudication.
 
 ### Further limitations the audit established
 
