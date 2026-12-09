@@ -86,8 +86,11 @@ answers from Monte Carlo noise alone. Recorded as decision F-4 in
 # caller overrides it downwards for runtime -- scripts/50_train_evaluate.py
 # passes 2000, scripts/55_training_mix.py passes 5000, and rcps_threshold
 # defaults to 2000 because it bootstraps once per candidate threshold. The
-# R-9 headline table is therefore a 5,000-resample interval, as its caption
-# states. Quote the caller's number, never this one.
+# SUPERSEDED: the R-9 headline table was a 5,000-resample interval until
+# document_bootstrap was rewritten to resample row indices rather than rebuild
+# a frame per draw (10,000 resamples in 2.6s, verified identical at a fixed
+# seed). 55_training_mix.py now passes N_RESAMPLES, so the headline intervals
+# are 10,000-resample intervals. Quote the caller's number, never this one.
 """
 
 

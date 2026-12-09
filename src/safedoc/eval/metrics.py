@@ -447,7 +447,9 @@ def document_level(
     # depend on how many flags a model needs before it speaks up.
     #
     # why: the percentages in the paragraph above assume INDEPENDENT paragraph
-    # errors, which R-10 measured to be false (ICC 0.631). Real clustering
+    # errors, which R-10 measured to be false (ICC 0.278; the 0.631 once
+    # quoted here is SUPERSEDED and described a constant predictor). Real
+    # clustering
     # makes document-level false alarms concentrate in fewer documents than
     # the independent arithmetic predicts, so treat those figures as the
     # worst-case illustration they were written as, not as predictions.

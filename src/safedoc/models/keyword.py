@@ -173,9 +173,12 @@ class KeywordRule(ClassifierMixin, BaseEstimator):
             P(confidential)] to match `classes_`.
 
         Note:
-            These are not calibrated probabilities. The reported operating
-            point comes from RCPS threshold selection on real validation
-            paragraphs in `scripts/50_train_evaluate.py`, applied to column 1.
+            These are not calibrated probabilities, and -- unlike the trained
+            arms -- the reported operating point is NOT from RCPS. It is the
+            hand-set `ANY_MARKER_THRESHOLD`, meaning "at least one marker
+            present". See that constant for why calibrating this rule would
+            collapse it into `AllPositive`. (This note claimed RCPS until
+            2026-12-09; the harness never did that.)
         """
         counts = self.decision_function(X)
         # why: dividing by 3 and clipping is monotone in the count only up to
@@ -224,10 +227,32 @@ FIXED_THRESHOLD_MODELS = ("all-positive", "all-negative")
 # AllPositive returns exactly 1.0 and AllNegative exactly 0.0 — so any value
 # strictly inside (0, 1) would give identical predictions. Written as 0.5 for
 # readability; do not treat it as an operating point that could be tuned.
-# why: KeywordRule is deliberately NOT in FIXED_THRESHOLD_MODELS above. It has
-# a real score range, so it goes through the same RCPS threshold selection on
-# real validation paragraphs as the trained arms (DECISIONS.md F-5).
 FIXED_THRESHOLD = 0.5
+
+# why: KeywordRule's operating point is HAND-SET and deliberately NOT
+# calibrated, which is the opposite of what this comment said until
+# 2026-12-09. The old text claimed the rule "goes through the same RCPS
+# threshold selection on real validation paragraphs as the trained arms"; the
+# harness never did that, and the claim was false in a way that mattered.
+#
+# why: it is hand-set because RCPS cannot be applied to this rule without
+# destroying it. The rule matches 3.4% of validation paragraphs, so its
+# maximum achievable recall there is 0.208 against an RCPS target of 0.90.
+# Asked for 0.90, `rcps_threshold` takes its documented fall-back, returns
+# tau = 0.0, and the rule flags every paragraph -- becoming a bit-for-bit
+# duplicate of AllPositive (recall 1.000, precision 0.342). Calibrating it
+# does not make it a better baseline; it deletes it as a baseline.
+#
+# why: the declared operating point is "ANY MARKER PRESENT", which is what a
+# keyword rule IS -- the thing a user would actually do. Scores are hit counts
+# divided by SATURATION (3.0) and clipped, so the smallest non-zero score is
+# 1/3; any sentinel strictly inside (0, 1/3) selects "at least one marker".
+#
+# Consequence for the report, and it must be stated: the keyword row's
+# operating point is chosen by hand while every trained arm's is calibrated,
+# so an F2 comparison between them carries that difference inside it. The
+# threshold-free comparison (average precision) is the one that does not.
+ANY_MARKER_THRESHOLD = 0.0001
 
 
 class AllPositive(ClassifierMixin, BaseEstimator):

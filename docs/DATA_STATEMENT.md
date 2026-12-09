@@ -116,10 +116,22 @@ Litigation production artifacts are stripped before any model sees the text:
 Bates numbers, exhibit stickers, page identifiers, confidentiality page
 stamps, redaction notices, email headers and quoted reply chains.
 
-This is not cosmetic. Measured against annotator labels, paragraphs still
-carrying a Bates number were 88.9% confidential against 15.3% without, and a
-comparable published corpus measured 99.0% accuracy with inline classification
-codes present and 86.26% with them stripped.
+This is not cosmetic, and the residual is worse than an earlier version of
+this paragraph claimed. On the **frozen test slice**, 27 of 1,100 paragraphs
+(2.5%) still carry a production ID that survived cleaning, and they are
+**96.3% confidential against 32.6% for the rest** — a higher-precision rule
+than any model reported in this project. A comparable published corpus
+measured 99.0% accuracy with inline classification codes present and 86.26%
+with them stripped.
+
+*Corrected 2026-12-09. The previous figures — "88.9% confidential against
+15.3% without" — are SUPERSEDED; they came from prose with no table behind
+them and understated the leak. The failure mechanism is OCR corruption
+defeating literal-prefix patterns: `G00G` with zeros for letters, `GOO,G` with
+an interpolated comma, `GOOG--DOJ` with a doubled hyphen. The cleaner's
+patterns are not fuzz-tolerant, and the over-stripping audit checks the
+opposite direction (that cleaning removed too much), so it could not have
+caught this.*
 
 Author-typed confidentiality language is **kept** and flagged separately,
 because a real user's document does contain it; the report includes an

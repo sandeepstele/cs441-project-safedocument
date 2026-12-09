@@ -54,9 +54,15 @@ Decisions baked into this package
 * **The threshold is frozen on real validation paragraphs and then applied
   once** (F-5). Anything read off a test curve is an oracle diagnostic and is
   labelled as one (``metrics.oracle_threshold``).
-* **The headline is a measurement, not a certification.** R-10 measured an
-  intra-document correlation of 0.631 and an effective n of 187 of 280, at
-  which certifying recall >= 0.90 would require a measured 0.941. The report
+* **The headline is a measurement, not a certification.** SUPERSEDED figures
+  struck: the ICC of 0.631 and effective n of 187 of 280 described a constant
+  all-positive predictor, because the arm selector picked by threshold and the
+  trivial baselines carry FIXED_THRESHOLD = 0.5. Measured on the frozen slice
+  with the arm selected by AP: ICC **0.278** over 376 positives. R-16 further
+  records that the design effect uses an arithmetic rather than a Kish mean --
+  the Kish mean is 7.53 against 2.17, so variance inflation is 2.81 and
+  effective n is about 134, not 283.5. Certifying recall >= 0.90 needs roughly
+  0.94. The report
   must state the point estimate with its interval and say the slice cannot
   establish the floor.
 

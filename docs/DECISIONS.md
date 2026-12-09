@@ -742,7 +742,7 @@ and the trade has to be stated.
 |---|---|---|
 | Median paragraph length | 28 words | **55 words** |
 | Positive rate | — | **34.2%** |
-| (validation slice, for contrast) | 27 words | 10.2% |
+| (validation slice, for contrast) | 27 words | **14.3%** |
 
 The mechanism: documents yielding one or two paragraphs tend to yield long
 ones, while documents yielding many tend to yield short ones. Sampling
@@ -760,9 +760,13 @@ prevalence runs above the slice's.
   the slice as a whole. Every precision figure is therefore printed with the
   sample prevalence beside it, and the report says which population it
   describes.
-- **Cross-slice precision comparisons are invalid.** Validation sits at 10.2%
-  positive and the test sample at 34.2%, so their precisions are not
-  comparable. This is the same reason slices are never pooled.
+- **Cross-slice precision comparisons are invalid.** Validation sits at
+  **14.3%** positive (125 of 873, `final_slices.csv`) and the test sample at
+  34.2%, so their precisions are not comparable. This is the same reason
+  slices are never pooled. *Corrected: this previously read 10.2%, which is
+  annotator A's raw positive RATE on validation, not the adjudicated slice
+  prevalence — comparing one annotator's rate against the adjudicated rate
+  overstated the gap.*
 
 **Why keep the design.** The alternative, a paragraph-random sample, would be
 representative but would concentrate labels in a few large documents, pushing
@@ -864,8 +868,20 @@ disappears. The 95% half-width on recall is **+/-4.4 points instead of the
 This is the cheapest improvement to the measurement found anywhere in the
 project: it costs nothing, and it buys back most of what clustering would
 otherwise have taken. It does NOT change the conclusion in U-3 — the slice
-still cannot certify 0.90, which needs a measured 0.947 — but it materially
-tightens every interval in the report.
+still cannot certify 0.90 — but it materially tightens every interval in the
+report.
+
+*SUPERSEDED figure struck here (2026-12-09): this paragraph previously gave
+0.947 as the measured recall needed to certify. That was planning arithmetic
+for an expected ~150 positives, not a measurement on the frozen slice. R-10
+later computed 0.933 from 376 actual positives, and R-16 records that R-10's
+design effect itself uses an arithmetic rather than a Kish mean. Measured on
+the frozen slice: positives per positive-bearing document have an arithmetic
+mean of 2.17 but a **Kish mean of 7.53** (376 positives across 173 documents,
+maximum 25 in one), so at ICC 0.278 the variance inflation is **2.81, not
+1.326**, and effective n is **134, not 283.5**. The required recall rises to
+roughly 0.94. The conclusion — this slice measures but cannot certify — is
+unchanged and is strengthened.*
 
 ### R-2. MEASURED: the synthetic slice is separable by writing style alone
 *2026-12-09.* TF-IDF + logistic regression reaches **average precision 1.000**

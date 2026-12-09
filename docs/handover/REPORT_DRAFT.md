@@ -541,11 +541,17 @@ would be a red flag** for construct collapse.
    it is separable by the generator's writing style alone.
 8. **Labels on the real slices are LLM-adjudicated, not human-adjudicated.**
    Two annotators from different families, with a stronger model ruling on all
-   268 test disagreements. The two disagreed on the *base rate* — 10.2% versus
-   33.7% positive, κ 0.353 — so the adjudication is doing substantive work,
-   and the tie-breaker sided with the conservative annotator 65.7% of the
-   time on test. A human-human blind sample is the only thing that can
-   calibrate this and it is still outstanding.
+   268 test disagreements. On the test slice the two disagreed on the *base
+   rate* — **26.4% versus 48.9% positive, κ 0.508** — so the adjudication is
+   doing substantive work, and the tie-breaker sided with the stricter
+   annotator on 65.7% of them. *Corrected: this previously quoted 10.2% /
+   33.7% / κ 0.353, which are the `val_real` figures, inside a sentence about
+   the test slice; they understate agreement on the headline slice.* See
+   section 5b: 96.3% of those disagreements run one direction and the κ
+   reached is 93.3% of the maximum attainable given the annotators' marginals,
+   so this is a threshold difference rather than item-level noise. A
+   human-human blind sample is still the only thing that can calibrate where
+   the threshold should sit, and it is still outstanding.
 9. **Entity masking is partial.** It catches organisations, products, emails
    and URLs but leaves person names such as `ravi` and `arnie`, so the 0.009
    AUC that masking removes is what *this masker* removes, not the total

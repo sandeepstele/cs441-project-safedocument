@@ -490,9 +490,17 @@ def intraclass_correlation(df: pd.DataFrame, *, doc_col: str = "doc_id",
     # two clusters" and "negative estimate". Check the cluster count
     # separately.
     #
-    # why: R-10 measured 0.631 on the frozen slice using this function, which
-    # is high -- documents really do succeed and fail together. That number
-    # is what the effective-n arithmetic in the report rests on.
+    # why: SUPERSEDED -- 0.631 came from a selector bug that always returned
+    # the all-positive baseline, so it described a constant predictor's
+    # correctness pattern. The current measurement is ICC 0.278. Documents do
+    # succeed and fail together, but less strongly than that figure implied.
+    #
+    # why: R-16 flags a second problem this function cannot fix from inside.
+    # The caller computes this ICC over overall correctness on all 1,100
+    # paragraphs, then combines it with a cluster size and an n counted in
+    # POSITIVES. Three units in one formula. For inflating the variance of
+    # RECALL the quantity needed is the ICC of the recall indicator among the
+    # positives only. Unresolved; do not quote the effective n as exact.
     """
     groups = [g[outcome_col].astype(float).to_numpy() for _, g in df.groupby(doc_col)]
     groups = [g for g in groups if len(g) > 0]
@@ -550,10 +558,21 @@ def effective_sample_size(n: int, *, mean_cluster_size: float, icc: float) -> fl
         `mean_cluster_size` and `icc` are floored at their no-effect values,
         so a negative ICC or a sub-1 cluster size cannot inflate n above `n`.
 
-    # why: R-10 measured this at 1.78 positives per document, giving a VIF of
-    # 1.49 and effective n of 187 from 280 positives -- noticeably better than
-    # the 2.2 in the illustration above. The reason is a design choice, not
-    # luck: the round-robin labelling rule (R-3) spread the budget across
+    # why: SUPERSEDED (1.78 positives per document, VIF 1.49, effective n 187
+    # from 280). Current measurement on the frozen slice: 376 positives across
+    # 173 positive-bearing documents.
+    #
+    # why: this function takes an ARITHMETIC mean cluster size, which is wrong
+    # for unequal clusters -- the design effect needs the Kish mean
+    # sum(m^2)/sum(m). Positives per document are heavily skewed here (max 25),
+    # so the two differ by a factor of 3.5: arithmetic 2.17 against Kish 7.53,
+    # giving VIF 1.33 against 2.81 and effective n 283.5 against 134. The
+    # published figures use the arithmetic mean and therefore UNDERSTATE the
+    # clustering penalty. Corroborated independently by the project's own
+    # bootstrap, whose recall half-width implies a design effect near 2.2
+    # against the 1.33 reported. R-16; not yet re-run.
+    #
+    # why: the round-robin labelling rule (R-3) spread the budget across
     # documents instead of labelling a few long ones exhaustively, which kept
     # positives per document low. Concentrating the sample would have cost
     # about 60 effective positives.
