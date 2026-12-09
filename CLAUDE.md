@@ -87,5 +87,19 @@ figure that a later session quotes as current*. Prioritise accordingly.
 - The frozen test set and the human-human reliability CSVs are not to be read,
   re-run or regenerated. The reliability sample is unreconstructable once model
   labels have been seen.
+  **"Read" has no size threshold.** It covers counting, aggregating, computing
+  a correlation, and running a regex over the text — anything that puts a
+  number derived from those rows in front of you or into a decision. If a
+  script touches those rows for any purpose, it needs an explicit flag that
+  records the fact in its manifest.
+  # why: breached TWICE on 2026-12-09, by two sessions independently, three
+  # hours apart, in the identical form: "this read is cheap and aggregate, so
+  # the rule cannot mean this." R-26 has both. Neither session was stopped by
+  # knowing the rule — each was caught by a third party. One read informed a
+  # training-data decision; the other produced a PII estimate that pooling the
+  # frozen slice made 20x WORSE than the permitted measurement, so the breach
+  # cost accuracy rather than buying it. This clause is a clarification, not a
+  # tightening: it spells out what "read" always meant, because two readers
+  # inferred a threshold that was never there.
 - Human-human agreement is kept rigidly separate from LLM-annotator agreement.
   Only the former supports the reliability claim.
