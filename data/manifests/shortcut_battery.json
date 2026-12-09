@@ -1,0 +1,74 @@
+{
+  "run_at": "2026-12-09T13:18:44-06:00",
+  "git_commit": "88dea3acd566ff0f1d8ccd2cf78805006f331e2b",
+  "script": "scripts/56_shortcut_battery.py",
+  "inputs": {
+    "exhibits": "/Users/sandeep/Sandeep/Projects/cs441-proj/cs441-project-safedocument/data/processed/paragraphs_exhibits.parquet",
+    "ucsf": "/Users/sandeep/Sandeep/Projects/cs441-proj/cs441-project-safedocument/data/processed/paragraphs_ucsf.parquet",
+    "synthetic": "/Users/sandeep/Sandeep/Projects/cs441-proj/cs441-project-safedocument/data/processed/synthetic_train.parquet"
+  },
+  "slice": "val_real",
+  "n_paragraphs": 873,
+  "n_documents": 81,
+  "n_positive": 125,
+  "seed": 441,
+  "rcps": {
+    "threshold": 0.23926508630118076,
+    "certified": true,
+    "target_recall": 0.9,
+    "delta": 0.025,
+    "validation_recall": 0.96,
+    "validation_recall_lower": 0.9052631578947369,
+    "validation_recall_upper": 0.9904317612212349,
+    "n_validation_positives": 125,
+    "n_validation_documents": 81,
+    "method": "RCPS (document-level bootstrap bound)",
+    "note": "RCPS: largest threshold whose 98% lower bound on recall >= 0.9",
+    "scan": "     threshold  recall  recall_lower\n0     0.894995   0.008      0.000000\n1     0.840416   0.016      0.000000\n2     0.811661   0.040      0.000000\n3     0.788415   0.072      0.000000\n4     0.779895   0.080      0.009257\n..         ...     ...           ...\n175   0.257544   0.944      0.871767\n176   0.252064   0.952      0.891566\n177   0.247604   0.952      0.891566\n178   0.245181   0.952      0.891566\n179   0.239265   0.960      0.905263\n\n[180 rows x 3 columns]"
+  },
+  "source_probe": [
+    {
+      "probe": "source_probe_exhibit_vs_ucsf",
+      "arm": "raw text",
+      "auc": 0.9691745678315441,
+      "top_exhibit_features": "and, google, of, google com, ad, revenue, adx, ravi",
+      "top_ucsf_features": "mckinsey, purdue, pharma, you, tomorrow, mckinsey company, opioid, arnie"
+    },
+    {
+      "probe": "source_probe_exhibit_vs_ucsf",
+      "arm": "entities masked",
+      "auc": 0.9597005745984954,
+      "top_exhibit_features": "and, of, ad, revenue, ravi, search, in, competition",
+      "top_ucsf_features": "org company, you, opioid, tomorrow, pharma, arnie, rob, meeting"
+    }
+  ],
+  "n_probe_paragraphs": 4191,
+  "probes": [
+    {
+      "probe": "length_only",
+      "asks": "does length alone predict the label",
+      "auc": 0.609572192513369
+    },
+    {
+      "probe": "keyword_only",
+      "asks": "how far obvious vocabulary gets alone",
+      "auc": 0.6013903743315507,
+      "coverage": 0.03436426116838488
+    },
+    {
+      "probe": "label_shuffle_control",
+      "asks": "does the harness leak (must be ~0.5)",
+      "auc": 0.47304812834224597,
+      "passes": true,
+      "note": "AUC must sit near 0.5; anything higher means the harness leaks"
+    }
+  ],
+  "marker_ablation": {
+    "model": "tfidf+lr trained on synthetic+ucsf",
+    "threshold": 0.23926508630118076,
+    "recall_with_markers": 0.96,
+    "recall_markers_masked": 0.96,
+    "recall_drop": 0.0,
+    "n_paragraphs_affected": 30
+  }
+}

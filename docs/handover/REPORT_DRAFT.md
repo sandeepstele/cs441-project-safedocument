@@ -189,38 +189,113 @@ before any model was fitted.
 
 ## 4. Experiments and analysis (40 points)
 
+### What the target was worth, before any of our numbers
+
+The project's stated goal was recall >= 0.90 at precision >= 0.75, on
+paragraphs. **No published result on real hand-labelled paragraphs reaches
+that pair.** The nearest work to this task — deliberative-process paragraphs
+from a government email corpus — peaks at **P 0.802 / R 0.872**, and that is
+its best case: one custodian, two reviewers labelling in consensus, in-batch
+cross-validation, and roughly half the paragraphs positive. Its ordinary
+in-domain figures are F1 near 0.70 (SVM P 0.672 / R 0.722; LR P 0.632 /
+R 0.799). Train on one custodian and test on another and F1 falls to
+0.51-0.57, for example **P 0.437 / R 0.832**
+([Baron, Sayed & Oard 2020](https://arxiv.org/pdf/2011.07203)).
+
+Related tasks agree. Monsanto golden sentences reach F1 38-62.5
+([Timmer et al. 2022](https://ar5iv.labs.arxiv.org/html/2203.06793));
+deliberative-process sentences give BERT P 0.73 / R 0.71
+([Larooij & Graus 2026](https://arxiv.org/pdf/2605.10211v1)); TREC 2010
+privilege peaks at F1 0.408 and reaches recall 0.715 only at precision 0.264
+([TREC 2010 Legal Track](https://trec.nist.gov/pubs/trec19/papers/LEGAL10.OVERVIEW.pdf)).
+The results that do clear 0.90 on both axes are on synthetic benchmarks
+(TorchSight: P 0.909 / R 1.000 on 100 generated documents, falling to 90.8%
+accuracy on a manually adjudicated subset) or on documents pre-filtered to
+contain an explicit "confidential" cue (Park 2010: P 0.906 / R 0.860, where
+simply trusting the cue gives R 1.000 at P 0.572).
+
+**So the floor-pair was never calibrated to this task.** It is a reasonable
+product requirement and an unmet research target, and saying so is not an
+excuse — it is the frame the results should be read in. What this project can
+contribute is not another score in the nineties on generated text. It is a
+measurement of **where the precision ceiling actually sits at recall near
+0.90, on real once-confidential business documents**, with document-level
+intervals, a declared threshold rule, and the labelling agreement reported
+beside it. Published work measures this on synthetic data, on a single
+custodian, or not at all.
+
+### Primary metric, declared before the results
+
+**Average precision is the primary metric.** The reason is the deliverable,
+not the numbers: the system puts paragraphs into a human-review queue and
+reports a proportion, so what a user consumes is the **ordering** of
+paragraphs. Average precision scores that ordering across all thresholds; F2
+at one operating point does not. R-11 shows the two come apart — the training
+mix separates on average precision and not on F2 at the threshold.
+
+The floor-pair is still reported against every arm, as the original target.
+
 ### Headline result
 
 Frozen test slice: **1,100 paragraphs, 242 documents, 376 positive
 (prevalence 34.2%)**, digest `c7aa27d9b906`. Thresholds fixed on real
-validation paragraphs by RCPS. Intervals are document-level bootstraps.
+validation paragraphs by RCPS. Intervals are document-level bootstraps over
+10,000 resamples.
 (`results/tables/training_mix_{results,intervals}.md`.)
 
 | Model | Recall | Precision | AP |
 |---|---|---|---|
 | all-positive (floor) | 1.000 | 0.342 [0.273, 0.424] | 0.342 |
 | all-negative (floor) | 0.000 | — | 0.342 |
-| keyword rule | 0.231 [0.129, 0.348] | **0.731** [0.545, 0.869] | 0.439 |
-| tfidf+lr, synthetic-only | 0.981 [0.967, 0.994] | 0.367 [0.295, 0.451] | 0.496 [0.381, 0.626] |
-| embed+mlp, synthetic-only | 0.949 [0.921, 0.973] | 0.358 [0.285, 0.445] | 0.456 [0.347, 0.579] |
-| tfidf+lr, mixed | 0.928 [0.894, 0.957] | 0.417 [0.340, 0.504] | 0.708 [0.615, 0.796] |
-| embed+mlp, mixed | 0.918 [0.886, 0.946] | 0.423 [0.343, 0.515] | 0.656 [0.541, 0.771] |
-| **tfidf+lr, real-only** | 0.894 [0.845, 0.939] | **0.475** [0.389, 0.573] | **0.720** [0.639, 0.800] |
-| embed+mlp, real-only | **0.989** [0.976, 1.000] | 0.375 [0.304, 0.459] | 0.696 [0.599, 0.800] |
+| keyword rule | 0.231 [0.129, 0.346] | **0.731** [0.540, 0.867] | 0.439 |
+| tfidf+lr, synthetic-only | 0.981 [0.967, 0.994] | 0.367 [0.295, 0.451] | 0.496 [0.379, 0.626] |
+| embed+mlp, synthetic-only | 0.949 [0.920, 0.973] | 0.358 [0.284, 0.445] | 0.456 [0.345, 0.579] |
+| tfidf+lr, mixed | 0.928 [0.894, 0.957] | 0.417 [0.339, 0.505] | 0.708 [0.614, 0.796] |
+| embed+mlp, mixed | 0.918 [0.886, 0.946] | 0.423 [0.342, 0.516] | 0.656 [0.537, 0.770] |
+| **tfidf+lr, real-only** | 0.894 [0.846, 0.939] | **0.475** [0.388, 0.571] | **0.720** [0.638, 0.801] |
+| embed+mlp, real-only | **0.989** [0.976, 1.000] | 0.375 [0.303, 0.458] | 0.696 [0.599, 0.801] |
 
-**Against the target of recall >= 0.90 at precision >= 0.75: five of six
-trained arms meet the recall. None meets the precision.** The best is 0.475.
-The only configuration near 0.75 is the keyword rule at 0.731, which gets
-there by flagging almost nothing (recall 0.231).
+**On average precision, the primary metric, `tfidf+lr real-only` leads at
+0.720 — and it is not distinguishable from `embed+mlp real-only` at 0.696.**
+Their intervals overlap almost entirely ([0.638, 0.801] against
+[0.599, 0.801]) and the pre-declared test puts the model-family difference at
+p = 0.43. Reporting the higher point estimate is not a claim that it won, and
+the report should not make one.
+
+**Two operating points, because they answer different questions.** For the
+best-ordered review queue: `tfidf+lr real-only`, AP 0.720, precision 0.475 at
+recall 0.894. For the highest recall: `embed+mlp real-only`, recall 0.989,
+paying for it in precision (0.375). Presenting one and hiding the other would
+be selection by hindsight.
+
+Note the phrasing on the primary arm's recall: its interval is
+[0.846, 0.939], which **contains 0.90**. It is *not distinguishable from* the
+0.90 floor — neither "meets" nor "misses" it, and the report should not say
+either.
+
+**Against the original target of recall >= 0.90 at precision >= 0.75: five of
+six trained arms reach the recall. None reaches the precision.** The best is
+0.475. The only configuration near 0.75 is the keyword rule at 0.731, which
+gets there by flagging almost nothing (recall 0.231) — and the trained model
+beats it decisively on F2, the one pre-declared comparison that survives Holm
+correction (adjusted p = 0.0005).
 
 **The headline sentence of the report.** No configuration is usable as an
 automatic filter. At an operating point that catches ~90% of confidential
 paragraphs, roughly one flag in two is a false alarm. That is the honest
 answer to "does this work?", and it is why the demo flags paragraphs for a
-human and reports a proportion rather than returning a verdict. State this as
-the result, not as a shortfall: the planning research inferred precision of
-0.4-0.65 at recall near 0.90 from neighbouring published tasks before any of
-our own data was labelled, and the measurement landed inside it.
+human and reports a proportion rather than returning a verdict.
+
+**Corroboration, claimed narrowly.** The planning research inferred, before
+any of our data was labelled, that recall near 0.90 on real documents would
+come with precision between 0.4 and 0.65. The measurement landed inside that.
+Claimed as corroboration only, not as a successful prediction: a 25-point band
+is wide enough that little would have falsified it. The sharper comparison is
+the one above — our P 0.475 / R 0.894, across three cases at 34% prevalence,
+sits just above the published **cross-custodian transfer** regime of
+P 0.437 / R 0.832, and well below the best same-custodian consensus-labelled
+figure of P 0.802 / R 0.872. That is where this task's ceiling is, and it is
+the comparison worth defending.
 
 **Lower than the provisional figures, and the reason is reportable.** An
 earlier run scored only the 832 paragraphs both annotators agreed on and put
@@ -240,7 +315,7 @@ To claim recall ≥ 0.90 at one-sided 95% on 150 positives requires a measured
 about 68 and the requirement rises to 0.971. Across the plausible range of ρ
 this slice cannot certify the target under any design.
 
-So, with the measured values: *"recall 0.894, 95% CI [0.845, 0.939] from a
+So, with the measured values: *"recall 0.894, 95% CI [0.846, 0.939] from a
 document-level bootstrap over 242 documents; the slice is too small to
 establish the 0.90 floor at conventional confidence."*
 
@@ -251,11 +326,25 @@ Certification would require a measured 0.933; the best arm measures 0.894.
 
 ### Statistical protocol
 
-Document-level bootstrap for every headline interval: **5,000 resamples** for
-the training-mix tables this section quotes (`scripts/55_training_mix.py`) and
-2,000 for the single-arm run (`scripts/50_train_evaluate.py`). RCPS thresholds
-use 600 resamples per candidate threshold. (`bootstrap.N_RESAMPLES = 10_000`
-is the module default and no run calls it; quote the caller, not the default.)
+Document-level bootstrap for every headline interval: **10,000 resamples** for
+the training-mix and per-category tables this section quotes
+(`scripts/55_training_mix.py`), and 2,000 for the single-arm run
+(`scripts/50_train_evaluate.py`).
+
+*The 10,000 is now the figure that actually ran. It was 5,000 until
+2026-12-09, because the declared count was out of reach while
+`document_bootstrap` rebuilt a DataFrame per draw; rewriting it to resample row
+indices took 10,000 draws from minutes to 2.6 seconds (verified bit-identical
+at a fixed seed), so the declared protocol is honoured rather than amended.*
+
+**RCPS threshold selection uses 600 resamples per candidate threshold**, and
+this one is stated as a limitation rather than a detail: RCPS runs one
+bootstrap per candidate it scans, up to 201 of them, so its cost is
+multiplicative where the headline intervals' is not. At 600 draws the lower
+bound that picks the threshold carries Monte Carlo noise of about +/-0.01 —
+small against the +/-0.05 recall interval reported, but the threshold is this
+project's claimed intervention, so it is described as approximate.
+
 Document-level randomization test (9,999 permutations) as the primary
 comparison; McNemar secondary with its assumption stated. Holm correction
 over exactly five pre-declared comparisons, one metric (F2), one slice.
@@ -352,8 +441,8 @@ rate. Descriptive and deliberately **not** Holm-corrected.
 | deal_terms | 66 | 0.970 | [0.921, 1.000] | 17.6% |
 | unreleased_financials | 53 | 0.925 | [0.833, 0.984] | 14.1% |
 | legal | 26 | 0.923 | [0.800, 1.000] | 6.9% |
-| strategy_ma | 120 | 0.900 | [0.839, 0.959] | 31.9% |
-| product_ip | 104 | 0.808 | [0.714, 0.898] | 27.7% |
+| strategy_ma | 120 | 0.900 | [0.839, 0.960] | 31.9% |
+| product_ip | 104 | 0.808 | [0.712, 0.900] | 27.7% |
 | personnel | 7 | 1.000 | [1.000, 1.000] | 1.9% |
 
 `product_ip` is the weakest category and the second largest — 104 of 376

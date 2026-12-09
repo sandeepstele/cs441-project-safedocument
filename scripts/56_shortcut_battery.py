@@ -4,7 +4,7 @@ Produces:
     results/tables/source_probe.{csv,md}       raw and entity-masked separability
     results/tables/shortcut_battery.{csv,md}   one row per probe
     results/tables/marker_ablation.{csv,md}    recall with and without markers
-    results/logs/shortcut_battery.json         provenance for both
+    data/manifests/shortcut_battery.json      provenance for both
 
 Reads:
     data/processed/paragraphs_exhibits.parquet  (val_real, labelled)
@@ -41,7 +41,7 @@ sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1]
 from freeze_lib import git_commit  # noqa: E402
 
 from safedoc import schema  # noqa: E402
-from safedoc.config import LOGS, PROCESSED, SEED  # noqa: E402
+from safedoc.config import MANIFESTS, PROCESSED, SEED  # noqa: E402
 from safedoc.eval import shortcuts  # noqa: E402
 from safedoc.eval.metrics import rcps_threshold  # noqa: E402
 from safedoc.eval.report import save_table  # noqa: E402
@@ -178,8 +178,8 @@ def main() -> int:
     print()
     print(ablation.to_string(index=False))
 
-    LOGS.mkdir(parents=True, exist_ok=True)
-    (LOGS / "shortcut_battery.json").write_text(json.dumps({
+    MANIFESTS.mkdir(parents=True, exist_ok=True)
+    (MANIFESTS / "shortcut_battery.json").write_text(json.dumps({
         "run_at": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
         "git_commit": git_commit(),
         "script": "scripts/56_shortcut_battery.py",
@@ -195,7 +195,7 @@ def main() -> int:
         "probes": rows,
         "marker_ablation": ablation.to_dict(orient="records")[0],
     }, indent=2, default=str) + "\n")
-    print(f"\nprovenance -> {LOGS / 'shortcut_battery.json'}")
+    print(f"\nprovenance -> {MANIFESTS / 'shortcut_battery.json'}")
     return 0
 
 

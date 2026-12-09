@@ -31,6 +31,7 @@ import pandas as pd
 from safedoc import schema
 from safedoc.config import PROCESSED, SEED
 from safedoc.eval import bootstrap as bs
+from safedoc.eval.bootstrap import N_RESAMPLES
 from safedoc.eval.metrics import (
     by_category,
     fbeta,
@@ -73,6 +74,16 @@ def labelled_slice(df: pd.DataFrame, slice_name: str) -> pd.DataFrame:
     block = df[(df["slice"] == slice_name) & df["label"].notna()].copy()
     block["label"] = block["label"].astype("Int8")
     return block
+
+
+# why: RCPS runs ONE document bootstrap per candidate threshold it scans, up to
+# 201 of them, so its cost is multiplicative where the headline intervals'
+# is not. 600 draws keeps a six-arm calibration sweep to minutes. The
+# consequence is stated in the report rather than hidden: the lower bound that
+# selects the threshold carries Monte Carlo noise of roughly +/-0.01, which is
+# small against the reported recall interval of +/-0.05 but is not nothing,
+# and it is why the threshold is described as approximate.
+RCPS_RESAMPLES = 600
 
 
 def main() -> int:
@@ -162,7 +173,7 @@ def main() -> int:
 
             tau = rcps_threshold(calib.assign(score=score(calib)),
                                  target_recall=args.target_recall,
-                                 n_resamples=600)["threshold"]
+                                 n_resamples=RCPS_RESAMPLES)["threshold"]
             s = score(test)
             thresholds[name] = tau
             metrics.append(evaluate_slice(test["label"].astype(int).to_numpy(), s,
@@ -182,9 +193,9 @@ def main() -> int:
     rows = []
     for name, frame in scored_frames.items():
         tau = thresholds[name]
-        r = bs.document_bootstrap(frame, bs.make_recall(tau), n_resamples=5000)
-        p = bs.document_bootstrap(frame, bs.make_precision(tau), n_resamples=5000)
-        ap = bs.document_bootstrap(frame, bs.make_average_precision(), n_resamples=5000)
+        r = bs.document_bootstrap(frame, bs.make_recall(tau), n_resamples=N_RESAMPLES)
+        p = bs.document_bootstrap(frame, bs.make_precision(tau), n_resamples=N_RESAMPLES)
+        ap = bs.document_bootstrap(frame, bs.make_average_precision(), n_resamples=N_RESAMPLES)
         rows.append({"model": name,
                      "recall": f"{r['point']:.3f} [{r['low']:.3f}, {r['high']:.3f}]",
                      "precision": f"{p['point']:.3f} [{p['low']:.3f}, {p['high']:.3f}]",
@@ -210,7 +221,7 @@ def main() -> int:
     print(cats.to_string(index=False))
 
     cat_ci = category_intervals(scored_frames[best], threshold=thresholds[best],
-                                model=best, n_resamples=5000)
+                                model=best, n_resamples=N_RESAMPLES)
     save_table(cat_ci, "per_category_intervals",
                caption=f"Per-category recall with document-level bootstrap "
                        f"intervals, {best}")

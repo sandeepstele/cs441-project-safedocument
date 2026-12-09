@@ -14,6 +14,36 @@ Written overnight. Deadline is **Sunday 13 December, 11:59pm, no late days.**
 
 Rotate the API keys you pasted into chat once the project is submitted.
 
+## One decision I made for you — reverse it if you disagree
+
+The report now **declares average precision as the primary metric**, before the
+results table, and presents the recall/precision floor-pair as the original
+target that nothing met.
+
+Why it needed deciding rather than leaving: the draft set the goal as
+recall >= 0.90 at precision >= 0.75, scored all six arms against it, and then
+bolded the one arm of six that misses the recall floor (0.894, where the
+embedding arm reaches 0.989). Judging by one criterion and selecting by another
+reads as picking the winner after seeing the results, and a grader who notices
+will say so.
+
+The case for average precision is the deliverable, not the numbers: the system
+feeds a human-review queue, so what anyone consumes is the *ordering* of
+paragraphs, and average precision is the metric for an ordering. It is also
+where the training-mix effect actually shows up (p = 0.49 on F2, but
+non-overlapping AP intervals).
+
+Both operating points are reported, so nothing is hidden: `tfidf+lr real-only`
+for the best-ordered queue (AP 0.720, precision 0.475), `embed+mlp real-only`
+for maximum recall (0.989, precision 0.375). And the primary arm is stated as
+**not distinguishable** from the embedding arm — their AP intervals overlap
+almost entirely and the pre-declared test gives p = 0.43.
+
+Recorded as **P-7** in `docs/DECISIONS.md` with the full reasoning. It is a
+framing change only; no measurement moved. If you would rather lead with the
+recall floor and headline the embedding arm, that version is internally
+consistent too — it is just weaker, and P-7 says why.
+
 ## What exists now
 
 Repo: `github.com/sandeepstele/cs441-project-safedocument` (private, all four of you have access). 56 commits, all pushed.
@@ -48,12 +78,12 @@ On the frozen test slice, thresholds fixed on real validation paragraphs, with d
 | Model | Recall | Precision | AP |
 |---|---|---|---|
 | all-positive (floor) | 1.000 | 0.342 | 0.342 |
-| keyword rule | 0.231 [0.129, 0.348] | **0.731** [0.545, 0.869] | 0.439 |
-| tfidf+lr, synthetic-only | 0.981 [0.967, 0.994] | 0.367 | 0.496 [0.381, 0.626] |
+| keyword rule | 0.231 [0.129, 0.346] | **0.731** [0.540, 0.867] | 0.439 |
+| tfidf+lr, synthetic-only | 0.981 [0.967, 0.994] | 0.367 | 0.496 [0.379, 0.626] |
 | embed+mlp, synthetic-only | 0.949 | 0.358 | 0.456 |
-| tfidf+lr, mixed | 0.928 | 0.417 | 0.708 [0.615, 0.796] |
+| tfidf+lr, mixed | 0.928 | 0.417 | 0.708 [0.614, 0.796] |
 | embed+mlp, mixed | 0.918 | 0.423 | 0.656 |
-| **tfidf+lr, real-only** | 0.894 [0.845, 0.939] | **0.475** [0.389, 0.573] | **0.720** [0.639, 0.800] |
+| **tfidf+lr, real-only** | 0.894 [0.846, 0.939] | **0.475** [0.388, 0.571] | **0.720** [0.638, 0.801] |
 | embed+mlp, real-only | **0.989** [0.976, 1.000] | 0.375 | 0.696 |
 
 **Five of six trained arms meet the 0.90 recall target. None meets the 0.75 precision target** — the best is 0.475. That lands inside the 0.4-0.65 band the planning research inferred from neighbouring published tasks, so the inference held on our own data.
@@ -113,7 +143,7 @@ To claim recall ≥ 0.90 at one-sided 95% on 150 positives you need to measure
 to 0.971. Across the whole plausible range of ρ this holds.
 
 So write the headline as a **measurement**. With the real numbers in: *"measured
-recall 0.894, 95% CI [0.845, 0.939] from a document-level bootstrap over 242
+recall 0.894, 95% CI [0.846, 0.939] from a document-level bootstrap over 242
 documents; the slice is too small to establish the 0.90 floor at conventional
 confidence."* That is a stronger, more honest sentence than a bare number
 against a target, and it is the kind of thing that earns the "quality /

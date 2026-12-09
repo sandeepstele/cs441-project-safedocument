@@ -5,7 +5,7 @@ Produces:
     results/tables/strip_audit_marker_rules.{csv,md}   per-rule totals
     results/tables/strip_audit_candidates.{csv,md}     longest removals
     results/tables/strip_audit_leave_one_out.{csv,md}  each rule disabled in turn
-    results/logs/strip_audit.json                      verdict + provenance
+    data/manifests/strip_audit.json                    verdict + provenance
 
 Reads the RAW document text named in:
     data/manifests/exhibit_documents.jsonl  (`local_txt`, usable rows only)
@@ -40,7 +40,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
 
 from freeze_lib import git_commit  # noqa: E402
 
-from safedoc.config import LOGS, MANIFESTS, RAW  # noqa: E402
+from safedoc.config import MANIFESTS, RAW  # noqa: E402
 from safedoc.eval import strip_audit as sa  # noqa: E402
 from safedoc.eval.report import save_table  # noqa: E402
 
@@ -108,8 +108,8 @@ def main() -> int:
     for k, v in verdict.items():
         print(f"  {k}: {v}")
 
-    LOGS.mkdir(parents=True, exist_ok=True)
-    (LOGS / "strip_audit.json").write_text(json.dumps({
+    MANIFESTS.mkdir(parents=True, exist_ok=True)
+    (MANIFESTS / "strip_audit.json").write_text(json.dumps({
         "run_at": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
         "git_commit": git_commit(),
         "script": "scripts/57_strip_audit.py",
@@ -120,7 +120,7 @@ def main() -> int:
         "prose_word_threshold": sa.PROSE_WORD_THRESHOLD,
         "verdict": verdict,
     }, indent=2, default=str) + "\n")
-    print(f"\nprovenance -> {LOGS / 'strip_audit.json'}")
+    print(f"\nprovenance -> {MANIFESTS / 'strip_audit.json'}")
     return 0
 
 

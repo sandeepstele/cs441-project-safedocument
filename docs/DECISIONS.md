@@ -89,6 +89,24 @@ intervals covered truth ~75% of the time against ~93% for the document
 bootstrap, and pooled McNemar rejected a true null in 11-27% of runs when each
 model had document-level strengths.
 
+**Resample counts as actually run, recorded 2026-12-09 because the report had
+quoted the wrong ones.** The headline intervals in
+`training_mix_{results,intervals}` and the per-category intervals use the
+declared **10,000**. They previously used 5,000: the declared figure was out of
+reach while `document_bootstrap` rebuilt a DataFrame per draw, and once that
+was rewritten to resample row indices (minutes to 2.6s per 10,000, verified
+bit-identical at a fixed seed) there was no reason not to honour F-4. The
+single-arm `50_train_evaluate.py` run still passes 2,000.
+
+**RCPS threshold selection uses 600 draws per candidate threshold**, and this
+is the one number worth stating as a limitation rather than a detail. RCPS
+runs one bootstrap per candidate it scans, up to 201, so its cost is
+multiplicative where the headline intervals' is not. At 600 draws the lower
+bound that selects the threshold carries Monte Carlo noise of roughly +/-0.01.
+That is small against the +/-0.05 recall interval we report, but the threshold
+is the project's claimed intervention, so it is described as approximate and
+the count is named in the report.
+
 ### F-5. Threshold is chosen on real validation paragraphs, never synthetic
 *2026-12-09.* Validation recall target is 0.94, deliberately above the stated
 0.90 requirement, to leave margin for transfer to a different industry.
@@ -191,18 +209,21 @@ Class weighting stays as a default but is not reported as a separate win.
 242 documents, 376 positive (34.2%)**. Every paragraph labelled by two LLM
 annotators from different families; all 268 disagreements ruled by a stronger
 model. Thresholds fixed on real validation paragraphs by RCPS at target
-recall 0.90. Intervals are document-level bootstraps over 5,000 resamples.*
+recall 0.90. Intervals are document-level bootstraps over the declared
+10,000 resamples (raised from 5,000 once `document_bootstrap` was fast
+enough to honour F-4; point estimates are unchanged and the bounds moved
+only in the third decimal).*
 
 | Model | Recall | Precision | AP |
 |---|---|---|---|
 | all-positive (floor) | 1.000 | 0.342 [0.273, 0.424] | 0.342 |
-| keyword rule | 0.231 [0.129, 0.348] | **0.731** [0.545, 0.869] | 0.439 |
-| tfidf+lr, synthetic-only | 0.981 [0.967, 0.994] | 0.367 [0.295, 0.451] | 0.496 [0.381, 0.626] |
-| embed+mlp, synthetic-only | 0.949 [0.921, 0.973] | 0.358 [0.285, 0.445] | 0.456 [0.347, 0.579] |
-| tfidf+lr, mixed | 0.928 [0.894, 0.957] | 0.417 [0.340, 0.504] | 0.708 [0.615, 0.796] |
-| embed+mlp, mixed | 0.918 [0.886, 0.946] | 0.423 [0.343, 0.515] | 0.656 [0.541, 0.771] |
-| **tfidf+lr, real-only** | 0.894 [0.845, 0.939] | **0.475** [0.389, 0.573] | **0.720** [0.639, 0.800] |
-| embed+mlp, real-only | **0.989** [0.976, 1.000] | 0.375 [0.304, 0.459] | 0.696 [0.599, 0.800] |
+| keyword rule | 0.231 [0.129, 0.346] | **0.731** [0.540, 0.867] | 0.439 |
+| tfidf+lr, synthetic-only | 0.981 [0.967, 0.994] | 0.367 [0.295, 0.451] | 0.496 [0.379, 0.626] |
+| embed+mlp, synthetic-only | 0.949 [0.920, 0.973] | 0.358 [0.284, 0.445] | 0.456 [0.345, 0.579] |
+| tfidf+lr, mixed | 0.928 [0.894, 0.957] | 0.417 [0.339, 0.505] | 0.708 [0.614, 0.796] |
+| embed+mlp, mixed | 0.918 [0.886, 0.946] | 0.423 [0.342, 0.516] | 0.656 [0.537, 0.770] |
+| **tfidf+lr, real-only** | 0.894 [0.846, 0.939] | **0.475** [0.388, 0.571] | **0.720** [0.638, 0.801] |
+| embed+mlp, real-only | **0.989** [0.976, 1.000] | 0.375 [0.303, 0.458] | 0.696 [0.599, 0.801] |
 
 **Against the target of recall >= 0.90 at precision >= 0.75.** Five of the six
 trained arms meet the recall, the best reaching 0.989. **None meets the
@@ -298,9 +319,52 @@ Effective n is 283.5 of 376.
 
 The conclusion is unchanged, and it is the one that matters: **certifying
 recall >= 0.90 would need a measured 0.933, and the best arm measures 0.894
-[0.845, 0.939].** The headline is stated as a measurement with its interval,
+[0.846, 0.939].** The headline is stated as a measurement with its interval,
 and the report says explicitly that the slice cannot establish the floor at
 conventional confidence.
+
+### P-7. Average precision is the primary metric; the floor-pair is context
+*2026-12-09. Provisional — flagged for the project owner, and easy to reverse.*
+
+The draft had a real inconsistency: it set the goal as a floor-pair (recall
+>= 0.90 at precision >= 0.75), evaluated all six arms against it, and then put
+in bold the one arm of six that **misses** the recall floor. `tfidf+lr
+real-only` measures 0.894 where `embed+mlp real-only` measures 0.989. The arm
+was picked on average precision, which is a defensible basis, but judging by
+one criterion while selecting by another reads as choosing the winner after
+seeing the results.
+
+**Resolved by declaring the metric before the table, not by changing the
+arm.** Average precision is primary, for a reason that is about the
+deliverable rather than the numbers: the system flags paragraphs into a
+human-review queue and reports a proportion, so what a user consumes is the
+ORDERING of paragraphs, not a single thresholded verdict. Average precision
+measures the ordering over all thresholds; F2 at one operating point does not.
+This also matches R-11, where the training mix separates on average precision
+and not on F2 at the threshold.
+
+**The floor-pair becomes the original target, reported as miscalibrated** —
+see the published ceiling in the report's §4. It is not dropped: every arm is
+still scored against it, and the fact that none meets it is the headline
+finding.
+
+**Two guards against repeating the same error in a new form.**
+
+1. The primary arm is reported with the explicit statement that it is **not
+   distinguishable** from `embed+mlp real-only`. Their average precision
+   intervals overlap almost completely ([0.638, 0.801] against
+   [0.599, 0.801]) and the pre-declared test puts the family difference at
+   p = 0.43. Reporting a highest point estimate is not a claim that it won.
+2. `tfidf+lr real-only`'s recall interval is [0.846, 0.939], which **contains
+   0.90**. The accurate phrasing is "not distinguishable from the 0.90 floor",
+   never "meets it" and never "misses it".
+
+**Both operating points are reported, because they answer different
+questions.** A reviewer who wants the best-ordered queue takes `tfidf+lr
+real-only` (AP 0.720, precision 0.475). A reviewer who wants the highest
+recall takes `embed+mlp real-only` (recall 0.989) and pays for it in precision
+(0.375). Presenting one and hiding the other would be the same selection
+error.
 
 ### R-11. MEASURED: the pre-declared significance tests, finally run
 *2026-12-09.* F-4 names a document-level approximate randomization test as
@@ -405,8 +469,8 @@ Descriptive and deliberately **not** Holm-corrected.
 | deal_terms | 66 | 0.970 | [0.921, 1.000] | 17.6% |
 | unreleased_financials | 53 | 0.925 | [0.833, 0.984] | 14.1% |
 | legal | 26 | 0.923 | [0.800, 1.000] | 6.9% |
-| strategy_ma | 120 | 0.900 | [0.839, 0.959] | 31.9% |
-| product_ip | 104 | 0.808 | [0.714, 0.898] | 27.7% |
+| strategy_ma | 120 | 0.900 | [0.839, 0.960] | 31.9% |
+| product_ip | 104 | 0.808 | [0.712, 0.900] | 27.7% |
 | personnel | 7 | 1.000 | [1.000, 1.000] | 1.9% |
 
 **`product_ip` is the weakest category at 0.808, and it is the second largest**

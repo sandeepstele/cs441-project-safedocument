@@ -1,0 +1,19 @@
+{
+  "run_at": "2026-12-09T13:19:54-06:00",
+  "git_commit": "88dea3acd566ff0f1d8ccd2cf78805006f331e2b",
+  "script": "scripts/57_strip_audit.py",
+  "inputs": {
+    "exhibit_manifest": "/Users/sandeep/Sandeep/Projects/cs441-proj/cs441-project-safedocument/data/manifests/exhibit_documents.jsonl",
+    "ucsf_raw": "/Users/sandeep/Sandeep/Projects/cs441-proj/cs441-project-safedocument/data/raw/ucsf"
+  },
+  "n_documents": 779,
+  "n_removals": 6892,
+  "prose_word_threshold": 12,
+  "verdict": {
+    "marker_rules_audited": 8,
+    "distinct_marker_removals": 4564,
+    "longest_marker_removal_words": 7,
+    "marker_removals_reaching_prose_length": 0,
+    "status": "PASS - no marker rule removed prose"
+  }
+}
