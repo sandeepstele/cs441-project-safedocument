@@ -112,7 +112,7 @@ class TestIO:
         schema.write(pd.DataFrame([_minimal()]), p)
         out = schema.read(p)
         schema.validate(out)
-        assert int(out["n_words"].iloc[0]) == 10
+        assert int(out["n_words"].iloc[0]) == 11  # fixture text has 11 tokens
         assert out["label"].dtype == pd.Int8Dtype()
 
     def test_jsonl_round_trip(self, tmp_path):
