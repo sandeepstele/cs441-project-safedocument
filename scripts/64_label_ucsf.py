@@ -76,13 +76,28 @@ Decisions baked in
   entirely, and they carry gold labels -- which makes the plumbing test also
   a fidelity check on the two annotators against known answers. See
   `report_fidelity`.
-* **``--redact`` exists and is OFF by default.** It strips email addresses and
-  phone numbers before the text is sent. It is off because silently changing
-  the text an annotator sees, relative to the text stored in the corpus, would
-  make the labels describe a document the project does not have. It is
-  offered because 6.8% of UCSF paragraphs contain an email address and 13.0%
-  a phone number (measured 2026-12-09), and redaction is the mitigation that
-  may make the ruling easy. Whether it was used is recorded in the manifest.
+* **``--redact`` exists, is OFF by default, and is RECOMMENDED ON for this
+  corpus.** It replaces email addresses and phone numbers with placeholders
+  before the text is sent. The default stays off because silently changing the
+  text an annotator sees, relative to the text the corpus stores, would make
+  the labels describe a document the project does not have — so a human types
+  the flag rather than inheriting it. Whether it ran is in the manifest.
+
+  It is recommended on here because of what the marginal exposure actually
+  looks like (measured 2026-12-09, local, no API). Against the 1,973 exhibit
+  paragraphs already sent to both vendors, UCSF's 648 add +5.0% more words,
+  +7.4% more email addresses and +6.5% more name-like token pairs — the
+  paragraph count is a third more but the text volume is a twentieth, because
+  these paragraphs average 52 tokens against the exhibits' 260. The single
+  exception is phone numbers: 120 occurrences against 64 already sent,
+  **+187.5%**, the one dimension where this corpus is a material increase.
+  `--redact` eliminates exactly that dimension.
+  # why: and it costs the labels nothing. A phone number cannot legitimately
+  # decide a label here: the six categories are business-confidentiality
+  # categories, and `config.CONFIDENTIAL_CATEGORIES` excludes personal data
+  # on purpose because existing PII tooling covers it. Redaction does NOT
+  # touch names, which remain the largest share of the exposure at 687
+  # occurrences and are not removable without destroying the prose.
 * **No write-back, by design.** See above.
 """
 
