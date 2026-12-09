@@ -198,29 +198,110 @@ def paired_document_bootstrap_difference(
     }
 
 
-def minimum_detectable_difference(n_positives: int) -> dict:
-    """What this test set can and cannot show, printed before anyone over-reads it.
+def intraclass_correlation(df: pd.DataFrame, *, doc_col: str = "doc_id",
+                           outcome_col: str = "correct") -> float:
+    """One-way ANOVA estimate of the intra-document correlation of outcomes.
 
-    A 95% Wilson half-width of +/-5 points at an observed recall of 0.90 needs
-    about 141 confidential paragraphs if they were independent; 100 give about
-    +/-6 and 50 about +/-8.5. Clustering widens all of these: at three
-    positives per document and an intra-document correlation of 0.2, 150
-    positives carry the information of about 107.
+    Measured from the data rather than assumed. It is the quantity that
+    decides how much smaller the effective sample size is than the paragraph
+    count, so guessing it would undermine every interval in the report.
+    """
+    groups = [g[outcome_col].astype(float).to_numpy() for _, g in df.groupby(doc_col)]
+    groups = [g for g in groups if len(g) > 0]
+    k = len(groups)
+    if k < 2:
+        return 0.0
 
-    Demonstrating the 0.90 target is harder than estimating it. The Wilson
-    lower bound reaches 0.90 only when observed recall is at least 143 of 150.
-    A point estimate of 0.90-0.92 supports "consistent with the target", not
-    "target met".
+    n_total = sum(len(g) for g in groups)
+    grand_mean = float(np.concatenate(groups).mean())
+
+    ss_between = sum(len(g) * (g.mean() - grand_mean) ** 2 for g in groups)
+    ss_within = sum(((g - g.mean()) ** 2).sum() for g in groups)
+
+    df_between, df_within = k - 1, n_total - k
+    if df_between <= 0 or df_within <= 0:
+        return 0.0
+
+    ms_between = ss_between / df_between
+    ms_within = ss_within / df_within
+    if ms_within <= 0:
+        return 0.0
+
+    # n0 corrects for unequal cluster sizes.
+    sizes = np.array([len(g) for g in groups], dtype=float)
+    n0 = (n_total - (sizes**2).sum() / n_total) / (k - 1)
+    icc = (ms_between - ms_within) / (ms_between + (n0 - 1) * ms_within)
+    return float(np.clip(icc, 0.0, 1.0))
+
+
+def effective_sample_size(n: int, *, mean_cluster_size: float, icc: float) -> float:
+    """Shrink n by the design effect from clustering.
+
+    VIF = 1 + (m - 1) * rho, the standard design effect for clustered
+    proportions. At five positives per document and rho = 0.3 the variance
+    inflation factor is 2.2, so 150 positives carry the information of about
+    68 independent ones.
+    """
+    vif = 1.0 + max(mean_cluster_size - 1.0, 0.0) * max(icc, 0.0)
+    return float(n / vif) if vif > 0 else float(n)
+
+
+def minimum_detectable_difference(
+    n_positives: int,
+    *,
+    mean_cluster_size: float = 1.0,
+    icc: float = 0.0,
+    target: float = 0.90,
+) -> dict:
+    """What this test set can and cannot show, before anyone over-reads it.
+
+    Call this with the MEASURED clustering, not the raw positive count.
+    Paragraphs of one document succeed and fail together, so the raw count
+    overstates the information available and every comparison in the results
+    table would otherwise understate its own floor.
+
+    The arithmetic is one-way. To claim recall >= `target` at one-sided 95%
+    confidence on 150 independent positives you need 142 of them, a measured
+    recall of 0.947. At five positives per document with rho = 0.3 the
+    effective n falls to about 68 and the requirement rises to 0.971. Across
+    the whole plausible range of rho, a slice of this size cannot certify
+    0.90: it can detect a major failure, but it cannot confirm success.
+
+    The reportable consequence is that the headline is a MEASUREMENT, not a
+    certification, and should be written as one.
     """
     from safedoc.eval.bootstrap import wilson_interval
 
-    low, high = wilson_interval(int(round(0.90 * n_positives)), n_positives)
-    need = int(np.ceil(0.90 * n_positives))
-    lower_at_need = wilson_interval(need, n_positives)[0]
+    n_eff = effective_sample_size(n_positives, mean_cluster_size=mean_cluster_size, icc=icc)
+    n_eff_int = max(int(round(n_eff)), 1)
+
+    low, high = wilson_interval(int(round(target * n_eff_int)), n_eff_int)
+    half_width = (high - low) / 2
+
+    # Smallest observed recall whose one-sided lower bound clears the target.
+    required = None
+    for k in range(n_eff_int, -1, -1):
+        if wilson_interval(k, n_eff_int, confidence=0.90)[0] >= target:
+            required = k
+        else:
+            break
+
     return {
         "n_positives": int(n_positives),
-        "wilson_half_width_at_recall_0.90": float((high - low) / 2),
-        "wilson_lower_bound_at_recall_0.90": float(low),
-        "can_demonstrate_0.90_target": bool(lower_at_need >= 0.90),
-        "note": "clustering reduces effective n; treat these as optimistic",
+        "mean_cluster_size": float(mean_cluster_size),
+        "icc": float(icc),
+        "variance_inflation_factor": float(
+            1.0 + max(mean_cluster_size - 1.0, 0.0) * max(icc, 0.0)
+        ),
+        "effective_n": round(n_eff, 1),
+        "wilson_half_width_at_target": float(half_width),
+        "required_recall_to_certify": (
+            float(required / n_eff_int) if required is not None else None
+        ),
+        "can_certify_target": bool(required is not None and required / n_eff_int <= target),
+        "interpretation": (
+            "MEASUREMENT, not certification: report the point estimate with its "
+            "document-level interval and say the slice cannot establish the "
+            f"{target:g} floor at conventional confidence."
+        ),
     }
