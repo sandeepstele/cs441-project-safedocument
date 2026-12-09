@@ -137,6 +137,47 @@ def build_ucsf(*, min_words: int) -> pd.DataFrame:
     return schema.to_frame(paragraphs)
 
 
+def split_val_test(df: pd.DataFrame, *, val_fraction: float = 0.25,
+                   seed: int = 441) -> pd.DataFrame:
+    """Carve a real validation slice out of the exhibits, before any labelling.
+
+    The threshold must be chosen on REAL validation paragraphs, and it must be
+    chosen on paragraphs that resemble the test paragraphs. Using UCSF for
+    this instead would mean calibrating on consulting and pharma memos and
+    applying the result to tech-company email -- a shift in industry, era and
+    text quality at once.
+
+    Two things this deliberately does NOT do.
+
+    It does not split by company. Company here is confounded with era and with
+    text quality (the Microsoft exhibits are older and far more often
+    rasterised), so a Microsoft-versus-Google split would hard-code the exact
+    confound the evaluation is trying to break, and with two companies it
+    offers one degree of freedom for estimating transfer error.
+
+    It does not split by paragraph. The unit is `group_id`, which already
+    links documents sharing text, so a thread cannot straddle the boundary.
+
+    Instead it stratifies across the source cases, so both appear on both
+    sides, and leaves a case-to-case transfer check available as a separate
+    diagnostic.
+    """
+    from sklearn.model_selection import GroupShuffleSplit
+
+    groups = df[["group_id", "source"]].drop_duplicates("group_id")
+    val_groups: set[str] = set()
+    for source, block in groups.groupby("source"):
+        if len(block) < 2:
+            continue
+        splitter = GroupShuffleSplit(n_splits=1, test_size=val_fraction, random_state=seed)
+        _, val_idx = next(splitter.split(block, groups=block["group_id"]))
+        val_groups.update(block.iloc[val_idx]["group_id"])
+
+    out = df.copy()
+    out.loc[out["group_id"].isin(val_groups), "slice"] = "val_real"
+    return out
+
+
 def deduplicate(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Drop repeated paragraphs, keeping the first occurrence.
 
@@ -204,11 +245,24 @@ def main() -> int:
             continue
         deduped, dup_report = deduplicate(frame)
         deduped = assign_groups(deduped)
+        if name == "exhibits":
+            deduped = split_val_test(deduped)
         schema.validate(deduped)
 
         out = PROCESSED / f"paragraphs_{name}.parquet"
         schema.write(deduped, out)
 
+        for slice_name, block in deduped.groupby("slice"):
+            summary_rows.append({
+                "source_set": f"{name} [{slice_name}]",
+                "documents": int(block["doc_id"].nunique()),
+                "groups": int(block["group_id"].nunique()),
+                "paragraphs_before_dedup": pd.NA,
+                "paragraphs": int(len(block)),
+                "duplicates_removed": pd.NA,
+                "median_words": int(block["n_words"].median()),
+                "paragraphs_per_doc": round(len(block) / max(block["doc_id"].nunique(), 1), 1),
+            })
         summary_rows.append({
             "source_set": name,
             "documents": int(deduped["doc_id"].nunique()),

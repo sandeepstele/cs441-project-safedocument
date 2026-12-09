@@ -56,9 +56,22 @@ collection family, not three.**
 | doj_google_2020 | 220 | 1,727 | **97%** |
 | ftc_microsoft (stratified 33) | 33 | 250 | **27%** |
 
-**Yield:** 17 internal Google exhibits gave 267 usable ≥40-word paragraphs,
-mean 15.7 each — so **~10 exhibits reach 150 positives**, against a ceiling of
-~5,000. **Use 2023 as primary** (median 1,477 chars/page vs 815 — longer-form,
+**Yield — measured over the full local corpus, superseding all earlier
+estimates:** doj_google_2023 gives **2,455** usable ≥40-word paragraphs from
+3,426 pages (0.717/page); doj_google_2020 gives **1,108** (0.642/page), or 892
+excluding `UPXD` demonstratives. **Combined ~3,563.** The earlier transferred
+figure of 1.5 paragraphs/page was ~2× optimistic and is retired; 2020 alone
+still yields ~7× the 150 target, so cut #7 holds on measured numbers, and 2023
+is primary on yield as well as density.
+
+**Yield is extremely concentrated:** median 3 paragraphs per file against a
+mean of 8.5, with 22 files in 2023 and 14 in 2020 yielding zero, and the top 12
+files of 2023 carrying ~744 of the 2,455. **Rank files by text volume and work
+down; do not sample exhibits at random.**
+
+**≥40 words is a proxy for "classifier input", not for "confidential".** Expect
+a further 20–40% attrition at labelling, so 150 confidential paragraphs needs
+appreciably more than 150 usable ones. Headroom is ~23×, not ~30×. **Use 2023 as primary** (median 1,477 chars/page vs 815 — longer-form,
 fewer decks), 2020 as secondary. Time to first 100 clean paragraphs: **1–2
 hours of engineering**, after which human labelling dominates.
 
@@ -283,6 +296,19 @@ because it shows we know what our own sample can and cannot support. It also
 settles §3b: **print `minimum_detectable_difference()` against the clustered
 effective n, not the raw positive count**, or every comparison in the results
 table understates its own floor.
+
+**Freeze precondition #8 — and it is pre-*labelling*, not pre-freeze: a
+`val_real` slice must exist.** As of 09:10 Dec 9, extraction has put all 2,154
+exhibit paragraphs across 130 documents into `test_real_internal`, and
+`val_real` is empty. The design fixes the threshold on **real** validation
+paragraphs, and the plan is explicit that a threshold tuned on synthetic text
+does not transfer. With every real internal document in the test slice there is
+nothing real to calibrate on.
+
+This cannot be repaired after labelling: carving a validation set out of
+documents already labelled as test means fitting the threshold on test data.
+Split the 130 documents group-aware by `doc_id` **before the labelling round**,
+putting large documents on both sides since yield is so concentrated.
 
 **Freeze precondition #7: effective n must be known before the freeze.**
 De-duplicate within the positive set first — duplicate exhibits are common in

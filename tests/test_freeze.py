@@ -37,6 +37,13 @@ def _require_test_slices():
 
 def test_a_test_slice_that_exists_has_been_frozen():
     digests = _require_test_slices()
+    pending = sum(d["n_unlabelled"] for d in digests.values())
+    if pending:
+        total = sum(d["n"] for d in digests.values())
+        pytest.skip(
+            f"labelling in progress: {total - pending}/{total} labelled; "
+            "a slice cannot be frozen until it is complete"
+        )
     frozen = load_freeze()
     if frozen is None:
         raise AssertionError(

@@ -142,12 +142,27 @@ def test_no_exact_duplicate_text_across_train_and_test():
 # --- test slices must be fully, legally labelled -------------------------------
 
 
+def _freeze_declared() -> bool:
+    """The freeze is the declaration that labelling is finished.
+
+    Before it, a part-labelled test slice is work in progress and reporting it
+    as a failure every run would train everyone to ignore this suite. After it,
+    the same state is a real defect.
+    """
+    return (config.MANIFESTS / "test_freeze.json").exists()
+
+
 def test_test_slices_are_fully_labelled():
     df = _load_all()
     test = df[df["slice"].fillna("").str.startswith("test")]
     if test.empty:
         pytest.skip("no test slice on disk yet")
     unlabelled = test[test["label"].isna()]
+    if not _freeze_declared():
+        pytest.skip(
+            f"labelling in progress: {len(test) - len(unlabelled)}/{len(test)} "
+            "test paragraphs labelled (arms at freeze)"
+        )
     assert unlabelled.empty, (
         f"{len(unlabelled)} test paragraph(s) carry no label; a test slice is scored "
         "once and must be complete before that run"
@@ -188,6 +203,8 @@ def test_real_internal_slice_has_enough_positives_for_the_claimed_interval():
     slice_ = df[df["slice"] == "test_real_internal"]
     if slice_.empty:
         pytest.skip("real-internal test slice not built yet")
+    if not _freeze_declared():
+        pytest.skip("labelling in progress; positive count arms at freeze")
     positives = int((slice_["label"] == 1).sum())
     assert positives >= 100, (
         f"only {positives} confidential paragraphs in the headline slice. "
@@ -243,3 +260,38 @@ def test_document_manifests_record_a_checksum_and_a_retrievable_url():
         if not url_cols:
             problems.append(f"{p.name}: no *_url column — the document cannot be re-fetched")
     assert not problems, "document manifests are not reproducible:\n" + "\n".join(problems)
+
+
+# --- the threshold needs a real validation slice, and it must exist pre-labelling
+
+def test_a_real_validation_slice_exists_once_real_test_paragraphs_do():
+    """The plan fixes the threshold on *real* validation paragraphs.
+
+    If every real internal document is assigned to `test_real_internal`, there
+    is nothing real left to calibrate on and the threshold has to come from
+    synthetic or training text — which the plan says explicitly does not
+    transfer. The split must happen *before* labelling: carving a validation
+    set out of documents already labelled as test is not a repair.
+    """
+    df = _load_all()
+    real_test = df[df["slice"] == "test_real_internal"]
+    if real_test.empty:
+        pytest.skip("no real internal test slice yet")
+    val = df[df["slice"] == "val_real"]
+    assert not val.empty, (
+        f"{len(real_test)} paragraphs across {real_test['doc_id'].nunique()} documents "
+        "are assigned to test_real_internal and `val_real` is empty. The threshold "
+        "must be frozen on real validation paragraphs; split documents into "
+        "val_real and test_real_internal BEFORE labelling, not after."
+    )
+
+
+def test_validation_and_test_documents_do_not_overlap():
+    df = _load_all()
+    val = set(df.loc[df["slice"] == "val_real", "doc_id"].dropna())
+    test = set(df.loc[df["slice"].fillna("").str.startswith("test"), "doc_id"].dropna())
+    overlap = val & test
+    assert not overlap, (
+        f"{len(overlap)} document(s) appear in both val_real and a test slice, "
+        f"e.g. {sorted(overlap)[:3]} — the threshold would be fitted on test data"
+    )
