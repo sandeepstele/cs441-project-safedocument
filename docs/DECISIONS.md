@@ -802,6 +802,62 @@ sample size (R-11, p = 0.43), so hyperparameter tuning would move the metric
 well inside the noise floor while adding a selection step that needs its own
 held-out data. Tuning is the wrong place to spend the remaining time.
 
+### O-7. UCSF is collected and never trained on. Design, not code.
+*2026-12-09.* Raised by an audit and verified here. The plan calls the UCSF
+corpus "assumed negatives" and every document describes it as a training
+slice. **No model in this project has ever seen a UCSF paragraph.**
+
+All 648 UCSF paragraphs carry a null label; nothing fills it with 0; every
+fitting path filters `label.notna()`. So they are dropped before any model is
+fitted. `scripts/55_training_mix.py`, which produces the headline, does not
+reference UCSF at all -- its three arms are synthetic, real, and their union.
+UCSF reaches the results only through the source probe (R-1) and the
+text-quality proxy. 648 paragraphs across 247 documents were fetched, cleaned
+and segmented for two diagnostics.
+
+**One caption overstated its training set and is corrected**: the marker
+ablation was labelled "trained on synthetic+ucsf" while the UCSF frame it
+concatenated was discarded by the very next line. The concat is removed rather
+than the caption alone — a frame that is always filtered away documents an
+intent the code does not carry out.
+
+**The assumption was not implemented, and the report should not quietly adopt
+it either.** Labelling 648 paragraphs of internal McKinsey and Mallinckrodt
+documents "not confidential" asserts something about material that plausibly
+contains strategy, deal terms and unreleased financials — the exact categories
+this project detects. Internal consulting output is not public by default; it
+is unstamped, which is a different thing.
+
+Measured, because the argument deserved a number rather than an intuition.
+Confidentiality-marker hit rate:
+
+| Paragraphs | Marker hit rate |
+|---|---|
+| UCSF (the would-be assumed negatives) | 0.006 |
+| Exhibit paragraphs labelled NEGATIVE | 0.025 |
+| Exhibit paragraphs labelled POSITIVE | 0.226 |
+
+**This is a null that does not settle the question, and it is reported as
+one.** UCSF looks *more* negative than the exhibit negatives by this proxy, so
+the measurement finds no evidence against the assumption. But the proxy is
+weak: the keyword rule reaches only 22.6% of known positives, so an absence of
+markers is close to uninformative about whether a paragraph is confidential.
+It cannot license the assumption and it does not condemn it.
+
+**Decision: leave the training design as the code has it.** Adding 648
+paragraphs of unverified negatives would change every number in a frozen
+evaluation for a gain nothing here can measure, and it would import a labelling
+assumption the project has no evidence for. The honest description is the one
+now in the data statement and the report: **UCSF is collected, published as
+IDs and positions, used for the source probe and the text-quality proxy, and
+not used to train anything.**
+
+The gap worth naming: the project never built the public-negative training
+corpus it planned. EDGAR would have supplied genuine negatives (O-2, still
+blocked on `SEC_IDENTITY`), and UCSF was the stand-in. Neither materialised,
+so every negative the models trained on is either generator-written or a real
+exhibit paragraph a model adjudicated as negative.
+
 ### O-5. ANSWERED: why FTC Microsoft and DOJ 2020 are in the frozen slices
 *2026-12-09.* Asked because the extractor verdict was summarised as "GO on DOJ
 Google 2023, CUT on FTC Microsoft", yet FTC Microsoft contributes 464 labelled

@@ -8,7 +8,8 @@ Produces:
 
 Reads:
     data/processed/paragraphs_exhibits.parquet  (val_real, labelled)
-    data/processed/paragraphs_ucsf.parquet      (train negatives)
+    data/processed/paragraphs_ucsf.parquet      (source probe only; NOT training
+                                               -- all 648 are unlabelled)
     data/processed/synthetic_train.parquet      (train)
 
 Called from the command line; nothing imports it.
@@ -159,8 +160,15 @@ def main() -> int:
     # which makes the absolute recall optimistic -- it is chosen on the rows it
     # scores -- but the quantity of interest is the DROP when markers are
     # masked, and both arms share that one threshold.
-    train = pd.concat([schema.read(INPUTS["synthetic"]), schema.read(INPUTS["ucsf"])],
-                      ignore_index=True)
+    # why: SYNTHETIC ONLY, and the UCSF concat that used to be here is gone
+    # because it contributed nothing. All 648 UCSF paragraphs are unlabelled,
+    # every fitting path filters `label.notna()`, so the filter dropped all of
+    # them and the model was synthetic-only while the caption said
+    # "synthetic+ucsf". Concatenating a frame that is always discarded is
+    # worse than not concatenating it: it documents an intent the code does
+    # not carry out. See O-7 in docs/DECISIONS.md for why UCSF is not used as
+    # assumed negatives.
+    train = schema.read(INPUTS["synthetic"])
     train = train[train["label"].notna()]
     model = build_model(seed=SEED).fit(
         train["text"].astype(str).tolist(), train["label"].astype(int).to_numpy())
@@ -169,7 +177,7 @@ def main() -> int:
     rcps = rcps_threshold(scored, target_recall=0.90)
     tau = float(rcps["threshold"])
     ablation = pd.DataFrame([
-        {"model": "tfidf+lr trained on synthetic+ucsf", "threshold": tau,
+        {"model": "tfidf+lr trained on synthetic only", "threshold": tau,
          **shortcuts.marker_ablation(val, model, threshold=tau)}
     ])
     save_table(ablation, "marker_ablation",

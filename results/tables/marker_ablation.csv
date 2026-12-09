@@ -1,2 +1,2 @@
 model,threshold,recall_with_markers,recall_markers_masked,recall_drop,n_paragraphs_affected
-tfidf+lr trained on synthetic+ucsf,0.23926508630118076,0.96,0.96,0.0,30
+tfidf+lr trained on synthetic only,0.23926508630118076,0.96,0.96,0.0,30

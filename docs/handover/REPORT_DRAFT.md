@@ -118,7 +118,7 @@ sounding more rigorous.
 | Slice | Source | Documents | Paragraphs | Positive |
 |---|---|---|---|---|
 | Train | LLM-generated, attribute grid + per-company fact sheets | 410 (40 companies) | 4,053 | labelled by generator |
-| Train | UCSF Industry Documents (McKinsey, Mallinckrodt) | 247 | 648 | unlabelled, negatives |
+| *(not training)* | UCSF Industry Documents (McKinsey, Mallinckrodt) | 247 | 648 | unlabelled; **used for diagnostics only** |
 | Train | SEC EDGAR filing text | — | — | **not collected** |
 | Validation | Held-out trial exhibits | 81 | 873 | 125 (14.3%) |
 | **Test — real internal** | **Antitrust trial exhibits** | **242** | **1,100** | **376 (34.2%)** |
@@ -139,7 +139,26 @@ FTC v. Microsoft), not one. Per-source behaviour is reported in §4 because
 their prevalence differs by a factor of seven.
 
 All downloaded by script from public endpoints; no login, polite rate limits.
-The UCSF opioid archive is **training only**, because it entered an ML
+**The UCSF corpus trains nothing, and the report must not imply otherwise.**
+The plan called it "assumed negatives" and that assumption was never
+implemented: all 648 paragraphs carry a null label, every fitting path filters
+`label.notna()`, and `scripts/55_training_mix.py` does not reference UCSF at
+all. It reaches the results only through the source probe and the OCR-noise
+proxy. Leaving it that way is deliberate (O-7): calling 648 paragraphs of
+internal consulting and pharma documents "not confidential" asserts something
+about material that plausibly contains strategy, deal terms and unreleased
+financials. A marker-hit-rate check finds no evidence against the assumption
+(UCSF 0.006 against 0.025 for labelled negatives) but the proxy reaches only
+22.6% of known positives, so it cannot license it either.
+
+The consequence belongs in the limitations: **the project never built the
+public-negative training corpus it planned.** EDGAR would have supplied
+genuine negatives and is blocked on a contact address; UCSF was the stand-in
+and was never wired up. So every negative the models trained on is either
+generator-written or a real exhibit paragraph that a model adjudicated as
+negative.
+
+The UCSF opioid archive would in any case have been **training only**, because it entered an ML
 benchmark (OIDA-QA) in November 2025.
 
 ### Synthetic generation
@@ -638,11 +657,17 @@ would be a red flag** for construct collapse.
    so this is a threshold difference rather than item-level noise. A
    human-human blind sample is still the only thing that can calibrate where
    the threshold should sit, and it is still outstanding.
-9. **Entity masking is partial.** It catches organisations, products, emails
+9. **No public-negative training corpus was ever built.** The plan had two
+   sources of genuine negatives and used neither: EDGAR is blocked on a contact
+   address, and the UCSF corpus was collected but never wired into training
+   (O-7). Every negative the models saw is generator-written or a real exhibit
+   paragraph a model adjudicated negative. This is also why there is no
+   false-alarm slice.
+10. **Entity masking is partial.** It catches organisations, products, emails
    and URLs but leaves person names such as `ravi` and `arnie`, so the 0.009
    AUC that masking removes is what *this masker* removes, not the total
    identity signal in the corpora.
-10. **Only one of five pre-declared comparisons is significant**, and two of
+11. **Only one of five pre-declared comparisons is significant**, and two of
    the five were never run because their arms were cut. The single surviving
    result is that the trained model beats the keyword rule.
 

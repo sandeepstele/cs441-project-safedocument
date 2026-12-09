@@ -71,7 +71,7 @@ the report does not currently have it.
 |---|---|---|---|---|
 | `test_real_internal` (headline, **frozen**) | 242 | 1,100 | 376 | 0.342 |
 | `val_real` (threshold calibration) | 81 | 873 | 125 | 0.143 |
-| `train` (UCSF) | 247 | 648 | — | unlabelled, negatives |
+| UCSF — **not training** | 247 | 648 | — | unlabelled; diagnostics only (O-7) |
 | `test_synthetic` | 45 (10 companies) | 434 | 138 | held out |
 | unsampled remainder | — | 1,570 | — | not labelled |
 
