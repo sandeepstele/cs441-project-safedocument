@@ -389,6 +389,7 @@ def rcps_threshold(
     final = document_bootstrap(work, make_recall(chosen), n_resamples=n_resamples, seed=seed)
     return {
         "threshold": chosen,
+        "certified": chosen is not None and "fell back" not in note,
         "target_recall": float(target_recall),
         "delta": float(delta),
         "validation_recall": final["point"],

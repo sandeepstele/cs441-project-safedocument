@@ -99,3 +99,43 @@ def add_masked_column(df, *, source_col: str = "text", target_col: str = "text_m
     out = df.copy()
     out[target_col] = out[source_col].astype(str).map(mask_entities)
     return out
+
+
+#: Phrases naming the channel through which a fact was released.
+#:
+#: These are the synthetic corpus's single largest shortcut, measured rather
+#: than suspected. In 4,053 generated training paragraphs, "press release"
+#: appears in 8.1% of negatives and 0.0% of positives; "Form 8-K" 3.8% against
+#: 0.0%; "as we announced" 2.3% against 0.0%; "as disclosed" 1.3% against
+#: 0.0%. A lexical model therefore reaches average precision 1.000 on the
+#: held-out synthetic slice by learning "cites a release channel, therefore
+#: already public".
+#:
+#: The cue is an artifact of how the data was generated. A real internal
+#: document does not usually cite the press release that made a fact public;
+#: it simply discusses the fact. So a model leaning on this cue has learned
+#: something that will not transfer, and masking these phrases is how we find
+#: out how much of the synthetic score depended on it.
+RELEASE_CHANNELS: tuple[str, ...] = (
+    "press release", "news release", "trade-press briefing", "trade press briefing",
+    "form 8-k", "form 10-k", "form 10-q", "8-k", "10-k", "10-q",
+    "annual report", "quarterly report", "earnings release", "earnings call",
+    "as we announced", "as announced", "as disclosed", "as released",
+    "previously released", "previously announced", "already public",
+    "publicly filed", "public filing", "per our", "blog post", "published on",
+    "release dated", "dated",
+)
+
+_RELEASE_RE = _alternation(RELEASE_CHANNELS)
+
+
+def mask_release_channels(text: str, placeholder: str = "[RELEASE]") -> str:
+    """Mask phrases naming how a fact became public.
+
+    Used for a declared ablation, never as a silent default: in real
+    deployment the phrase "as we announced last Tuesday" IS legitimate
+    evidence that a paragraph is not confidential, and the labelling guideline
+    says so (rule 1). The ablation separates "the model learned release
+    status" from "the model learned our generator's citation habit".
+    """
+    return _RELEASE_RE.sub(placeholder, str(text))

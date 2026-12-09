@@ -1,0 +1,9 @@
+**Train on synthetic; test on held-out synthetic (unseen companies, held-out generator family)**
+
+| slice_name     | model             | n_documents   | n_paragraphs   | n_positive   | prevalence   | threshold   | tp   | fp   | fn   | tn   | precision   | recall   | f1    | f2    | false_positive_rate   | average_precision   | roc_auc   | brier   |
+|:---------------|:------------------|:--------------|:---------------|:-------------|:-------------|:------------|:-----|:-----|:-----|:-----|:------------|:---------|:------|:------|:----------------------|:--------------------|:----------|:--------|
+| test_synthetic | all-negative      | 45            | 434            | 138          | 0.318        | 0.500       | 0    | 0    | 138  | 296  | 0.000       | 0.000    | 0.000 | 0.000 | 0.000                 | 0.318               | 0.500     | 0.318   |
+| test_synthetic | all-positive      | 45            | 434            | 138          | 0.318        | 0.500       | 138  | 296  | 0    | 0    | 0.318       | 1.000    | 0.483 | 0.700 | 1.000                 | 0.318               | 0.500     | 0.682   |
+| test_synthetic | embed(minilm)+mlp | 45            | 434            | 138          | 0.318        | 0.585       | 125  | 20   | 13   | 276  | 0.862       | 0.906    | 0.883 | 0.897 | 0.068                 | 0.965               | 0.980     | 0.057   |
+| test_synthetic | keyword-rule      | 45            | 434            | 138          | 0.318        | 0.000       | 138  | 296  | 0    | 0    | 0.318       | 1.000    | 0.483 | 0.700 | 1.000                 | 0.353               | 0.555     | 0.296   |
+| test_synthetic | tfidf+lr          | 45            | 434            | 138          | 0.318        | 0.687       | 134  | 1    | 4    | 295  | 0.993       | 0.971    | 0.982 | 0.975 | 0.003                 | 1.000               | 1.000     | 0.027   |

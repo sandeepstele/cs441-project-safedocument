@@ -186,6 +186,32 @@ Class weighting stays as a default but is not reported as a separate win.
 
 ## UNDER REVIEW
 
+### R-2. MEASURED: the synthetic slice is separable by writing style alone
+*2026-12-09.* TF-IDF + logistic regression reaches **average precision 1.000**
+on the held-out synthetic slice — unseen companies, held-out generator family.
+A perfect score is a warning, not a success, so it was investigated rather
+than reported.
+
+The first hypothesis was a surface cue, and it was measured and **rejected**.
+The generator cites a release channel on public facts: "press release" appears
+in 8.1% of negatives and 0.0% of positives, "Form 8-K" 3.8% against 0.0%, "as
+we announced" 2.3% against 0.0%. Masking every such phrase changed nothing.
+Nor did masking years and dates (positives cluster on 2027, negatives on
+2025-2026). Nor did masking **every number in the corpus**. Average precision
+stayed at 1.000 through all four conditions.
+
+**Conclusion:** the two classes differ in how the generator writes them, not
+in any strippable token. This is the documented failure mode of synthetic
+evaluation, and it has a direct consequence the report states plainly: the
+synthetic slice cannot carry a headline number, and the real-document
+evaluation is the contribution. It also predicts that a model leaning on
+synthetic cues will transfer poorly, which is the synthetic-to-real gap we
+set out to measure.
+
+Good news from the same audit: the marker balancing worked. "confidential"
+appears in 5.6% of positives and 6.5% of negatives, "do not forward" 3.7% and
+5.2%, so those words carry no label information in training.
+
 ### R-1. MEASURED: slices are separable by subject matter, not by text quality
 *2026-12-09, pre-freeze.* The source probe was run before the freeze, as
 designed, while the slice design could still change. Results:

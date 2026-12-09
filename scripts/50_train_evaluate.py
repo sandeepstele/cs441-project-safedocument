@@ -33,7 +33,13 @@ from safedoc.eval.metrics import (
 )
 from safedoc.eval.report import save_table
 from safedoc.models.embed_mlp import SeedAveragedMLP, class_weights, encode
-from safedoc.models.keyword import AllNegative, AllPositive, KeywordRule
+from safedoc.models.keyword import (
+    FIXED_THRESHOLD,
+    FIXED_THRESHOLD_MODELS,
+    AllNegative,
+    AllPositive,
+    KeywordRule,
+)
 from safedoc.models.splits import assert_disjoint, freeze_hash
 from safedoc.models.tfidf_lr import build_model, top_features
 
@@ -142,6 +148,15 @@ def main() -> int:
     print("\nchoosing thresholds on real validation paragraphs (RCPS)")
     thresholds, calib_rows = {}, []
     for name, model in models.items():
+        if name in FIXED_THRESHOLD_MODELS:
+            # A constant predictor has no operating point to choose. Running
+            # a threshold search on one produces a meaningless result: the
+            # all-negative model scores 0 everywhere, so a fallback to the
+            # minimum candidate flags everything and reports recall 1.000 for
+            # the model that predicts nothing.
+            thresholds[name] = FIXED_THRESHOLD
+            print(f"  {name:22s} fixed threshold {FIXED_THRESHOLD} (constant predictor)")
+            continue
         v = val.assign(score=score(model, val))
         try:
             r = rcps_threshold(v, target_recall=args.target_recall, n_resamples=600)
