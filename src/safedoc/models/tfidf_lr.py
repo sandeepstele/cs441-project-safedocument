@@ -1,0 +1,275 @@
+"""TF-IDF + logistic regression: the lexical baseline, and the best arm.
+
+Produces the vectorise-then-classify pipeline (`build_model`), its feature
+union (`build_vectorizer`), the grid it is searched over (`PARAM_GRID`) and
+the coefficient inspection the cleaning step is audited with
+(`top_features`). Reads nothing but the paragraph strings handed to it;
+writes no artifact.
+
+Called by `scripts/50_train_evaluate.py` (the headline run, which also prints
+`top_features`), `scripts/55_training_mix.py` and
+`scripts/56_shortcut_battery.py`.
+
+# why: THIS MODULE PRODUCED THE PROJECT'S HEADLINE NUMBER. Trained real-only
+# and thresholded on real validation paragraphs, it reached recall 0.894
+# [0.845, 0.939], precision 0.475 and AP 0.720 [0.639, 0.800] on the frozen
+# test set (1,100 paragraphs, 242 documents, digest c7aa27d9b906 —
+# DECISIONS.md R-9). It beat the proposed frozen-embedding model on AP. Any
+# change to the defaults in this file invalidates that figure; the result is
+# frozen and the arithmetic behind the report depends on it.
+# why: so the "baseline" framing below is now historical. It was written as
+# the model to beat and ended up the model that won — which is itself the
+# reportable finding, since the literature argues a linear baseline should be
+# run beside every transformer.
+
+Worth running properly rather than as a straw man. On a 26-dataset vendor
+benchmark at 1,000 training examples, TF-IDF with logistic regression reached
+72.9 weighted F1 against 77.1 for a fully fine-tuned MiniLM, and the
+literature argues for reporting such a linear baseline beside every
+transformer.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import FeatureUnion, Pipeline
+
+from safedoc.config import SEED
+
+MONEY_AWARE_TOKEN_PATTERN = r"(?u)[$€£]\d[\d,.]*|\d[\d,.]*%|\b\w\w+\b"
+"""Keep currency amounts and percentages as tokens.
+
+scikit-learn's default ``token_pattern`` of ``\\b\\w\\w+\\b`` turns
+"Revenue of $4.5 million, up 12% in Q3" into
+``['revenue','of','million','up','12','in','q3']`` — the dollar amount
+disappears entirely and the percent sign is dropped. For a task whose whole
+subject is unreleased figures, that is throwing away the evidence. With this
+pattern the same string yields ``['revenue','of','$4.5','million','up','12%',
+'in','q3']``. Whether it helps on real text is an ablation, not an assumption.
+"""
+
+
+def build_vectorizer(*, use_char_ngrams: bool = True, min_df: int = 2) -> FeatureUnion | TfidfVectorizer:
+    """Word 1-2 grams, optionally unioned with character 3-5 grams.
+
+    Character n-grams over word boundaries give robustness to the OCR noise in
+    the exhibit text ("Windovvs", "goog1e.com"), which word features cannot see
+    past.
+
+    Args:
+        use_char_ngrams: If False, return the word vectoriser alone — the
+            "word-only" ablation arm.
+        min_df: Minimum document frequency, applied to BOTH the word and the
+            character vectoriser.
+
+    Returns:
+        A `FeatureUnion` of the word and character vectorisers, or the bare
+        word `TfidfVectorizer` when `use_char_ngrams` is False.
+
+    Note:
+        Returns an unfitted transformer. It must be fitted inside the Pipeline
+        from `build_model`, never on train+test, or the vocabulary and IDF
+        leak across folds.
+    """
+    word = TfidfVectorizer(
+        # why: word 1-2 grams. Bigrams are what carry the markers and the
+        # multi-word cues this task turns on ("internal only", "not for
+        # distribution", "fiscal 2027"); unigrams alone cannot represent them.
+        # Trigrams are deliberately absent — Wang and Manning found bigrams
+        # consistently help while trigrams slightly hurt.
+        ngram_range=(1, 2),
+        token_pattern=MONEY_AWARE_TOKEN_PATTERN,
+        # why: sublinear_tf replaces raw term frequency with 1 + log(tf), so a
+        # paragraph that repeats "confidential" six times does not score six
+        # times as confidential. Paragraphs here are short and repetition is
+        # mostly boilerplate.
+        sublinear_tf=True,
+        # why: min_df=2 drops terms seen in one paragraph only. On this corpus
+        # those singletons are disproportionately OCR garbage, Bates numbers
+        # and one-off proper nouns — exactly the litigation artifacts
+        # `top_features` exists to catch. It is also the one feature knob in
+        # PARAM_GRID, searched over [1, 2, 5].
+        min_df=min_df,
+        # why: lowercase=True is scikit-learn's default, restated because it
+        # has a real cost here: "CONFIDENTIAL" in a header and "confidential"
+        # mid-sentence become one feature, and the capitalised-token ratio
+        # that the research note lists as a candidate cue is destroyed. The
+        # character n-grams below do not recover it either, since they see the
+        # same lowercased text.
+        lowercase=True,
+    )
+    if not use_char_ngrams:
+        return word
+    char = TfidfVectorizer(
+        # why: char_wb, not char — it builds n-grams only inside word
+        # boundaries, padding word edges with spaces, so the features are
+        # fragments of words rather than fragments spanning word gaps. That
+        # keeps the block interpretable in `top_features` and avoids modelling
+        # whitespace patterns, which on PDF-extracted text are extraction
+        # artifacts.
+        analyzer="char_wb",
+        # why: 3-5 characters is the band that spans a morpheme to a short
+        # word, which is what makes "Windovvs" ~ "Windows" and "goog1e" ~
+        # "google" share features. Below 3 is near-noise; above 5 the
+        # vocabulary explodes without catching more OCR variants.
+        ngram_range=(3, 5),
+        sublinear_tf=True,
+        min_df=min_df,
+        lowercase=True,
+    )
+    # why: FeatureUnion concatenates the two sparse blocks, so the character
+    # block contributes far more columns than the word block and is NOT
+    # down-weighted. The L2 row normalisation inside each vectoriser means
+    # each block arrives unit-norm, which bounds but does not equalise the
+    # imbalance. The word-only arm (`use_char_ngrams=False`) is the ablation
+    # that shows what the character block is actually worth.
+    return FeatureUnion([("word", word), ("char", char)])
+
+
+def build_model(
+    *,
+    C: float = 1.0,
+    class_weight: str | None = "balanced",
+    use_char_ngrams: bool = True,
+    min_df: int = 2,
+    seed: int = SEED,
+) -> Pipeline:
+    """The full vectorise-then-classify pipeline.
+
+    Everything fitted lives inside the Pipeline so that cross-validation
+    cannot leak the vocabulary across folds.
+
+    Note the absence of ``penalty=``: it was deprecated in scikit-learn 1.8 and
+    is removed in 1.10. ``l1_ratio=0`` selects the same L2 penalty.
+
+    Args:
+        C: Inverse L2 regularisation strength.
+        class_weight: Passed to `LogisticRegression`; "balanced" or None.
+        use_char_ngrams: Forwarded to `build_vectorizer`.
+        min_df: Forwarded to `build_vectorizer` (both sub-vectorisers).
+        seed: `random_state`. Defaults to `config.SEED`.
+
+    Returns:
+        An unfitted two-step `Pipeline`: step "features" (the vectoriser or
+        FeatureUnion) and step "clf" (the logistic regression). The step names
+        are load-bearing — `PARAM_GRID` and `top_features` both address them
+        by name.
+    """
+    # why: the defaults below are what `scripts/50_train_evaluate.py` calls
+    # with (it passes only `seed=SEED`), so these values — not any grid
+    # search — are what produced the headline recall 0.894 / AP 0.720.
+    # PARAM_GRID exists but no script in the repo runs a search with it.
+    # why: C=1.0 is scikit-learn's default and is NOT tuned here.
+    # why: UNDOCUMENTED - whether C=1.0 was ever compared against the
+    # PARAM_GRID values [0.01, 0.1, 10, 100] on real validation paragraphs.
+    # Nothing in docs/DECISIONS.md or results/tables/ records a grid search
+    # for this arm. A reader needs to know whether the headline model is a
+    # tuned model or an untuned default, because the report's framing differs.
+    # why: class_weight="balanced" by default, but DECISIONS.md E-3 measured
+    # it as NOT additive with threshold tuning — balanced plus tuned threshold
+    # (+0.055) came out worse than tuned threshold alone (+0.059). It stays as
+    # a default for consistency across arms and is never reported as a
+    # separate win. Threshold calibration on real validation data is the
+    # intervention the project claims.
+    return Pipeline(
+        [
+            ("features", build_vectorizer(use_char_ngrams=use_char_ngrams, min_df=min_df)),
+            (
+                "clf",
+                LogisticRegression(
+                    C=C,
+                    # why: l1_ratio=0 is how L2 is requested from scikit-learn
+                    # 1.8 onwards. Passing penalty="l2" instead emits a
+                    # FutureWarning on 1.9.1 and stops working in 1.10.
+                    l1_ratio=0,
+                    # why: 2000, up from the documented default of 100,
+                    # because the feature matrix here is high-dimensional
+                    # (word 1-2 grams unioned with char 3-5 grams) and lbfgs
+                    # routinely hits 100 on such problems and returns a
+                    # non-converged model with a warning. A non-converged fit
+                    # would make the headline number depend on where the
+                    # optimiser happened to stop. This is practical
+                    # experience, not a cited figure.
+                    max_iter=2000,
+                    class_weight=class_weight,
+                    random_state=seed,
+                ),
+            ),
+        ]
+    )
+
+
+# why: declared but UNUSED — no script or test in the repo passes this to a
+# GridSearchCV. The headline model is `build_model()`'s defaults (C=1.0,
+# class_weight="balanced", min_df=2), which lie inside this grid but were not
+# selected from it. Do not describe the reported arm as grid-searched.
+# why: if it is ever run, it must be with `splits.grouped_folds` as the cv —
+# scikit-learn's default folds ignore groups, which would put near-duplicate
+# paragraphs from one document on both sides of every fold and inflate every
+# cell of the grid.
+# why: the C values span four orders of magnitude (0.01 to 100) rather than a
+# fine grid, because with a few thousand paragraphs and tens of thousands of
+# features only the order of magnitude is identifiable.
+# why: "features__word__min_df" addresses the word vectoriser inside the
+# FeatureUnion by its step name, so this grid is only valid when
+# `use_char_ngrams=True`. With the word-only vectoriser the key must be
+# "features__min_df" and a search would raise.
+PARAM_GRID = {
+    "clf__C": [0.01, 0.1, 1.0, 10.0, 100.0],
+    "clf__class_weight": [None, "balanced"],
+    "features__word__min_df": [1, 2, 5],
+}
+"""Searched with ``average_precision`` under group-aware folds.
+
+``average_precision`` rather than accuracy because the positive class is rare
+and the operating point is chosen later, on real validation data.
+"""
+
+
+def top_features(pipeline: Pipeline, n: int = 30) -> list[tuple[str, float]]:
+    """Return the most positively-weighted features.
+
+    Read these before trusting any result. If Bates prefixes, the word
+    "redacted", custodian names or company names appear near the top, the
+    model is reading litigation artifacts rather than confidentiality and the
+    cleaning step has failed.
+
+    Args:
+        pipeline: A FITTED pipeline from `build_model`.
+        n: How many features to return.
+
+    Returns:
+        Up to `n` (feature_name, coefficient) pairs, most positive first.
+        Names are placeholders ("f0", "f1", ...) if the feature step cannot
+        report names.
+
+    Raises:
+        AttributeError: If the pipeline has not been fitted (no `coef_`).
+
+    Note:
+        `scripts/50_train_evaluate.py` prints the top 10 of these on every
+        run. That printout is the cleaning-step audit; read it, do not skip
+        past it.
+    """
+    # why: only the POSITIVE tail is returned. The negative tail would show
+    # what marks a paragraph as releasable, which is interesting but is not
+    # what this function is for — the audit question is whether the model
+    # flags confidentiality for the wrong reasons.
+    # why: n=30 is a reading-budget default, not a cut-off with any meaning. A
+    # clean top 30 does not prove the artifact features are gone, only that
+    # they are not the strongest signal.
+    features = pipeline.named_steps["features"]
+    names = (
+        features.get_feature_names_out()
+        if hasattr(features, "get_feature_names_out")
+        else np.array([f"f{i}" for i in range(pipeline.named_steps["clf"].coef_.shape[1])])
+    )
+    # why: .ravel() because LogisticRegression stores coef_ as (1, n_features)
+    # for a binary problem; the single row is the coefficient vector for
+    # class 1. This breaks silently if the pipeline is ever fitted on more
+    # than two classes — the ravel would interleave classes.
+    coefs = pipeline.named_steps["clf"].coef_.ravel()
+    order = np.argsort(coefs)[::-1][:n]
+    return [(str(names[i]), float(coefs[i])) for i in order]

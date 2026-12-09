@@ -19,6 +19,30 @@ independently of the order threads happen to finish in.
 are entirely innocuous. Those, together with the per-document hard-negative
 instructions, are what stop the model learning "sounds internal" instead of
 "is confidential".
+
+Produces / reads / who calls it
+-------------------------------
+Writes nothing. It is a pure sampler: `scripts/20_generate_synthetic.py` calls
+`document_seed` + `sample_attributes` once per generation unit, and
+`generate.build_document_prompt` / `build_pair_prompt` call `render_attributes`
+to turn the draw into prompt text. The drawn configuration is persisted, in
+full, inside `meta.attributes` of every paragraph row in
+`data/processed/synthetic_{train,test}.parquet`, so the grid can be
+cross-tabulated against labels after the fact.
+
+Downstream use of the emitted fields
+------------------------------------
+- `template_id` is logged per paragraph and counted in the run manifest
+  (`n_templates`). It is **not** a split key — see `DocAttributes.template_id`.
+- `doc_type` becomes a top-level schema column and is cross-tabulated against
+  the label in the run manifest; `internal_faq` is the held-out type.
+- `confidential_share` / `n_positive_target` drive the disclosure plan in the
+  prompt and the count checks in `generate.validate_document`.
+- `banners_on_negative` / `banners_on_positive` are what make
+  `has_author_marker` uninformative about the label, which is the premise of
+  the marker ablation (`eval/shortcuts.py`) and was confirmed in
+  `docs/DECISIONS.md` R-2 ("confidential" appears in 5.6% of positives and
+  6.5% of negatives).
 """
 
 from __future__ import annotations
@@ -128,7 +152,22 @@ class DocAttributes:
 
         Recorded in `meta` so a later audit can measure how often a template was
         reused and check that template reuse is not what a model is picking up.
+
+        NOT a split key, and this is worth being explicit about because it is
+        the one group-leakage route this design leaves open. Splits group on
+        `group_id` only, which is the company (`factsheets.Company.group_id`).
+        A template id is a hash of attribute values and carries no company, so
+        the same configuration can and does appear on both sides of a split.
+        That is tolerated rather than prevented: the leak is a shared *style
+        recipe*, not a shared fact, and `n_templates` in the run manifest plus
+        the per-template audit is how it is checked instead.
+
+        Note the field list below excludes `industry`, `n_paragraphs` and the
+        banner counts, so documents differing only in those share a template id.
         """
+        # why: 10 hex chars (40 bits) is far more than the few thousand distinct
+        # combinations this grid can produce; the id is an audit key, not a
+        # security token, so a short readable prefix beats a full digest.
         payload = "|".join(
             str(x)
             for x in (
@@ -154,9 +193,25 @@ class DocAttributes:
         if self.confidential_share <= 0.0:
             return 0
         n = round(self.confidential_share * self.n_paragraphs)
+        # why: the `- 2` reserves at least two label-0 paragraphs in any document
+        # that discloses anything, which is what `HARD_NEGATIVE_INSTRUCTION` in
+        # `generate` then demands carry a non-confidential number. Without the
+        # reserve a high-share draw could leave no room for those negatives and
+        # "contains a number" would start predicting the label.
         return max(1, min(self.n_paragraphs - 2, int(n)))
 
     def as_dict(self) -> dict[str, Any]:
+        """Flatten to a JSON-safe dict, with the two derived properties included.
+
+        Returns:
+            Every field of the dataclass plus `template_id` and
+            `n_positive_target`. This is what lands in `meta.attributes` on each
+            paragraph row and in the per-attempt record in
+            `results/logs/generation_log.jsonl`, so the derived values are
+            stored rather than recomputed — a later change to the clamp in
+            `n_positive_target` must not silently rewrite what past runs asked
+            the generator for.
+        """
         d = asdict(self)
         d["template_id"] = self.template_id
         d["n_positive_target"] = self.n_positive_target
@@ -167,6 +222,16 @@ class DocAttributes:
 
 
 def _weighted(rng: random.Random, options: tuple[Any, ...], weights: tuple[float, ...]) -> Any:
+    """Draw one of `options` with the given relative `weights`.
+
+    Args:
+        rng: the per-document `random.Random`, so the draw is reproducible.
+        options: candidate values.
+        weights: relative weights, same length and order as `options`.
+
+    Returns:
+        One element of `options`.
+    """
     return rng.choices(list(options), weights=list(weights), k=1)[0]
 
 
@@ -180,9 +245,30 @@ def draw_banner_plan(rng: random.Random, n_positive: int, n_negative: int) -> tu
     be about the banner, not the content. So we put banners on some negatives
     and leave them off some positives, and record what actually happened in
     `has_author_marker` for the marker ablation.
+
+    Args:
+        rng: the per-document `random.Random`.
+        n_positive: how many label-1 paragraphs the document will have.
+        n_negative: how many label-0 paragraphs it will have.
+
+    Returns:
+        `(banners_on_negative, banners_on_positive)` — counts, not positions;
+        the prompt places them (`generate._banner_instruction`) and the realised
+        placement is read back off the text into `has_author_marker`.
     """
     n_neg_banner = 0
+    # why: UNDOCUMENTED - the 0.30 / 0.45 split is not explained anywhere in
+    # docs/. What it achieves is that a banner is only modestly more likely on a
+    # positive than on a negative, so the marker stays weakly informative rather
+    # than perfectly balanced or perfectly predictive; the *realised* balance is
+    # what is reported (DECISIONS.md R-2: 5.6% of positives, 6.5% of negatives,
+    # i.e. the measured marker ended up carrying no label information at all).
+    # A reader changing these needs to know the target: was exact balance
+    # intended, or a deliberate weak correlation?
     if n_negative > 0 and rng.random() < 0.30:
+        # why: capped at 2 so a short document cannot turn into a wall of
+        # banners, which would shift the register of the whole document rather
+        # than add a single misleading cue.
         n_neg_banner = rng.randint(1, min(2, n_negative))
     n_pos_banner = 0
     if n_positive > 0 and rng.random() < 0.45:
@@ -212,9 +298,30 @@ def sample_attributes(
     different sectors for one company, and implausible prose is a confound we
     can remove for free; the dimension still varies across documents because the
     companies do.
+
+    Args:
+        seed: per-document seed, normally `document_seed(config.SEED, stage, i)`.
+        slice_name: the `slice` column the paragraphs will carry. Only the exact
+            string `"test_synthetic"` unlocks the held-out document type.
+        doc_type: force a document type (used for nothing at present).
+        doc_type_pool: restrict the pool — the pair batches pass
+            `PAIR_DOC_TYPES`, since a minimal-pair batch is not a running
+            document.
+        length_band: force a band; pair batches pass `"short"` because their
+            paragraph count comes from the number of pairs instead.
+        confidential_share: force the share (unused by the current stages).
+        industry: normally the company's own industry; see above.
+
+    Returns:
+        One frozen `DocAttributes`.
     """
     rng = random.Random(seed)
 
+    # why: the comparison is against the exact slice name, so any other value -
+    # including a typo - falls back to the train pool. That is the safe
+    # direction: a mistake costs a missing test-only doc type, never a held-out
+    # type leaking into training, which would silently void the
+    # distribution-shift probe that TEST_ONLY_DOC_TYPES exists to run.
     pool = doc_type_pool or (DOC_TYPES if slice_name == "test_synthetic" else TRAIN_DOC_TYPES)
     doc_type = doc_type or rng.choice(list(pool))
     department = rng.choice(list(DEPARTMENTS))
@@ -236,6 +343,10 @@ def sample_attributes(
 
     noise = _weighted(rng, FORMATTING_NOISE, FORMATTING_NOISE_WEIGHTS)
 
+    # why: this repeats the clamp in `DocAttributes.n_positive_target` because
+    # the banner plan has to be drawn before the dataclass exists (the counts are
+    # fields of it). The two must stay in step - if they drift, the banner plan
+    # is drawn against a different positive count than the prompt asks for.
     n_pos = 0 if share <= 0 else max(1, min(n_paragraphs - 2, round(share * n_paragraphs)))
     n_neg_banner, n_pos_banner = draw_banner_plan(rng, n_pos, n_paragraphs - n_pos)
 
@@ -256,8 +367,26 @@ def sample_attributes(
 
 
 def document_seed(base_seed: int, stage: str, index: int) -> int:
-    """Derive a per-document seed from the global seed, the stage and the index."""
+    """Derive a per-document seed from the global seed, the stage and the index.
+
+    Args:
+        base_seed: `config.SEED` (441).
+        stage: a run-stage tag such as `"bulk:doc"` or `"bulk:pair"`.
+        index: the unit's index within the stage.
+
+    Returns:
+        A 64-bit seed, stable across runs and machines.
+
+    # why: hashing rather than `base_seed + index` keeps the stages independent.
+    # Adding the index would make `bulk` document 20 and `test` document 20 draw
+    # the same configuration, and including the stage name means re-running one
+    # stage cannot shift the draws of another. The draw must not depend on which
+    # worker thread finishes first, which is why the seed is derived from the
+    # index rather than from a shared RNG.
+    """
     key = f"{base_seed}:{stage}:{index}".encode()
+    # why: 8 bytes, because `random.Random` accepts an arbitrarily large int but
+    # 64 bits is already far more entropy than a few hundred documents need.
     return int.from_bytes(hashlib.sha1(key).digest()[:8], "big")
 
 
@@ -312,6 +441,14 @@ def render_attributes(attrs: DocAttributes, *, include_length: bool = True) -> s
 
     `include_length` is off for minimal-pair batches, whose paragraph count is
     set by the number of pairs rather than by the length band.
+
+    Args:
+        attrs: the drawn configuration.
+        include_length: whether to state an exact paragraph count.
+
+    Returns:
+        Prompt text, one `KEY: value` line per dimension. Interpolated into the
+        user prompt by `generate.build_document_prompt` / `build_pair_prompt`.
     """
     lines = [
         f"DOCUMENT TYPE: {attrs.doc_type} - {DOC_TYPE_HINTS[attrs.doc_type]}",
@@ -320,6 +457,11 @@ def render_attributes(attrs: DocAttributes, *, include_length: bool = True) -> s
         f"SECTOR CONTEXT: {attrs.industry}",
         f"FORMATTING: {NOISE_HINTS[attrs.formatting_noise]}",
     ]
+    # why: the 40-110 word band asked for here is much tighter than the 12-200
+    # words `generate.validate_document` will actually accept. The prompt aims at
+    # the register of a real internal paragraph; the validator only rejects text
+    # too short to judge or long enough to be several paragraphs, so an
+    # off-target length is kept rather than paid for with a retry.
     if include_length:
         lines.append(f"LENGTH: exactly {attrs.n_paragraphs} paragraphs, 40-110 words each.")
     else:

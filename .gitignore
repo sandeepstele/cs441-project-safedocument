@@ -30,7 +30,12 @@ data/processed/**
 !data/manifests/*.parquet
 
 # --- Models / caches ---------------------------------------------------------
-models/
+# why: anchored to the repo root. A bare `models/` matches a directory of that
+# name at ANY depth, and it was silently excluding src/safedoc/models/ — the
+# package holding the headline arm — from all 56 commits. Trained weights are
+# already covered by .cache/ and the *.joblib/*.pkl/*.pt/*.safetensors rules
+# below, so this line never had to match anything inside src/.
+/models/
 .cache/
 embeddings_cache/
 *.joblib

@@ -30,6 +30,31 @@ which is the construct the labelling guideline actually defines
 
 Every name, figure and date comes from `Faker` seeded with `config.SEED`, so the
 whole corpus is reproducible from this module plus the seed.
+
+Produces / reads / who calls it
+-------------------------------
+Produces `data/manifests/synthetic_factsheets.json` (`write_manifest`, from
+`scripts/20_generate_synthetic.py`); re-reads it on every later stage
+(`load_manifest`) so pilot, bulk and test runs all cite identical facts. Reads
+nothing else. `generate.render_factsheet` output goes into hosted-API prompts,
+which is safe precisely because every fact here is invented — no real document
+text ever reaches this module.
+
+Unlike the UCSF and exhibit corpora, this manifest is releasable and belongs in
+the repository: it is the evidence that the synthetic labels follow a rule
+rather than a vibe.
+
+Group keys this module defines
+------------------------------
+`Company.group_id` (`"syn:<company_id>"`) is the **only** group key the
+synthetic corpus uses, and group leakage is the main threat this whole design
+defends against (`docs/DECISIONS.md` F-3: `group_id` is the anti-leakage key and
+may never be null; `models/splits.py` splits on it and nothing else). The
+company is the coarsest related unit available: every document and both members
+of every minimal pair for one company carry that one id, so no split can put a
+company's unreleased fact in train and its released twin in test. The
+train/test *pools* built by `build_factsheets` are disjoint by construction on
+top of that.
 """
 
 from __future__ import annotations
@@ -132,6 +157,7 @@ class Fact:
 
     @property
     def is_secret(self) -> bool:
+        """True iff this fact is unreleased, i.e. disclosing it means label 1."""
         return self.status == SECRET
 
 
@@ -155,17 +181,41 @@ class Company:
 
     @property
     def group_id(self) -> str:
+        """The anti-leakage split key for every paragraph derived from this sheet.
+
+        Written to the `group_id` column by `generate.to_paragraphs`, and the
+        only key `models/splits.py` ever groups on. The `"syn:"` prefix keeps it
+        from colliding with the document-level group ids the real corpora use,
+        since all sources share one schema (`docs/DECISIONS.md` F-3).
+        """
         return f"syn:{self.company_id}"
 
     @property
     def secret_facts(self) -> list[Fact]:
+        """The unreleased facts: disclosing one of these is what makes a label 1."""
         return [f for f in self.facts if f.is_secret]
 
     @property
     def public_facts(self) -> list[Fact]:
+        """The already-released facts: citable in a label-0 paragraph.
+
+        These are what let a hard negative talk about exactly the same subject
+        matter as a positive — the mechanism that stops topic standing in for
+        the label.
+        """
         return [f for f in self.facts if not f.is_secret]
 
     def fact(self, fact_id: str) -> Fact | None:
+        """Look up one fact by id.
+
+        Args:
+            fact_id: an id as printed on the rendered sheet, e.g. `SYNC007-F03`.
+
+        Returns:
+            The `Fact`, or None if this company has no such fact. A None here
+            means the generator invented an id, which `generate` treats as a
+            document-level failure rather than a paragraph-level one.
+        """
         for f in self.facts:
             if f.fact_id == fact_id:
                 return f
@@ -180,15 +230,66 @@ class Company:
 
 
 def _money_m(rng: random.Random, lo: int = 4, hi: int = 900) -> str:
+    """A money figure in millions, one decimal place, as a string.
+
+    Args:
+        rng: the fact-sheet RNG.
+        lo: lower bound in $M.
+        hi: upper bound in $M.
+
+    Returns:
+        e.g. `"412.7"`. A string, not a float, because the same characters have
+        to be matchable as an anchor in the generated prose; formatting it once
+        here is what makes `generate._is_grounded` a substring test.
+    """
     return f"{rng.uniform(lo, hi):.1f}"
 
 
 def _quarter(rng: random.Random) -> tuple[int, int]:
+    """Draw a (quarter, fiscal year) pair.
+
+    Returns:
+        `(1..4, 2024|2025|2026)`.
+
+    # why: the year list is fixed rather than derived from today's date, so the
+    # corpus does not drift as the project runs. Note that it is *not* balanced
+    # against release status, so dates do correlate with the label in practice -
+    # positives cluster later than negatives. That correlation was measured and
+    # masking every year and date changed nothing (docs/DECISIONS.md R-2), so it
+    # is a known, tested non-issue rather than an unexamined one.
+    """
     return rng.randint(1, 4), rng.choice([2024, 2025, 2026])
 
 
 def _build(fact_type: str, fake: Faker, rng: random.Random, company: dict[str, str]) -> tuple[str, list[str]]:
-    """Return (summary, anchors) for one fact of `fact_type`."""
+    """Return (summary, anchors) for one fact of `fact_type`.
+
+    Args:
+        fact_type: a key of `FACT_TYPE_CATEGORY`.
+        fake: the seeded `Faker` instance (names, cities, companies, dates).
+        rng: the seeded RNG (figures and categorical choices).
+        company: at least `{"name": ...}` — the owning company's display name,
+            so the summary reads as a sentence about that company.
+
+    Returns:
+        `(summary, anchors)`. The summary is the sentence printed on the fact
+        sheet in the prompt. The anchors are the two tokens
+        `generate._is_grounded` will look for in the generated paragraph.
+
+    Raises:
+        KeyError: if `fact_type` has no branch here.
+
+    # why: every branch returns exactly two anchors, and deliberately picks one
+    # number plus one proper noun (or two numbers) rather than a whole phrase.
+    # Grounding is a case-insensitive substring test, so an anchor has to be
+    # short enough to survive the generator rewording the sentence, and specific
+    # enough that its presence really means the fact was disclosed. A phrase
+    # would fail the first test; a bare small integer would fail the second.
+    # why: the *status* is not set here. Builders only create surface form; the
+    # secret/public split is assigned afterwards by `assign_release_status`, and
+    # keeping the two apart is what lets the same fact type be secret at one
+    # company and public at another.
+    """
     name = company["name"]
     if fact_type == "quarter_revenue":
         q, fy = _quarter(rng)
@@ -331,6 +432,9 @@ def _product(fake: Faker, rng: random.Random) -> str:
     return f"{rng.choice(_PRODUCT_HEADS)} {rng.choice(_PRODUCT_TAILS)}"
 
 
+#: Every fact type maps to the same `_build` dispatcher, which takes the type as
+#: its first argument. The indirection exists so a type can later be given its
+#: own builder without touching `build_company`.
 BUILDERS: dict[str, Callable[..., tuple[str, list[str]]]] = {t: _build for t in FACT_TYPES}
 
 
@@ -348,11 +452,36 @@ def assign_release_status(
     unreleased at some companies and already announced at others, so a model has
     to read the release markers in the text.
 
-    Returns a mapping of (fact_type, company_id) -> status.
+    Args:
+        type_to_companies: fact_type -> the company_ids that were allotted it.
+        rng: the seeded RNG; only used to shuffle which holders get which status.
+
+    Returns:
+        A mapping of `(fact_type, company_id) -> "secret" | "public"`, covering
+        every pair in the input. `apply_statuses` stamps it onto the facts.
+
+    Raises:
+        ValueError: via `zip(..., strict=True)` if the status list and the holder
+            list ever fall out of step.
+
+    # why: the balance is per fact *type* and across *companies*, not within a
+    # company. That is the point: within one company the mix is whatever the
+    # allotment gave it, but across the corpus "launch_date" is secret about half
+    # the time, so no model can shortcut from topic to label. The resulting
+    # counts are published in the manifest (`status_balance`) and are the direct
+    # evidence for that claim in the write-up.
+    # why: sorting both the types and the holders before shuffling makes the
+    # assignment depend only on the seed, not on dict insertion order, so a
+    # rerun reproduces the same universe.
     """
     out: dict[tuple[str, str], Status] = {}
     for fact_type in sorted(type_to_companies):
         holders = sorted(type_to_companies[fact_type])
+        # why: ceil rather than floor, so a fact type allotted to exactly one
+        # company becomes secret. A lone *public* fact would be a fact no
+        # paragraph in the corpus can ever be positive about, which wastes the
+        # slot; a lone secret is still usable in both directions by the minimal
+        # pairs (`generate.build_pair_specs`).
         n_secret = (len(holders) + 1) // 2  # ceil, so a lone holder is secret
         statuses = [SECRET] * n_secret + [PUBLIC] * (len(holders) - n_secret)
         rng.shuffle(statuses)
@@ -368,6 +497,21 @@ def _scenery(fake: Faker, rng: random.Random) -> dict[str, Any]:
     scenery (room names, a ticketing tool, colleagues' first names) produces
     hard negatives that *sound* internal without disclosing anything - the
     failure mode the guideline's rule 5 is written against.
+
+    Args:
+        fake: the seeded `Faker` instance.
+        rng: the seeded RNG.
+
+    Returns:
+        A dict of mundane detail, rendered into the prompt by
+        `render_factsheet` under a heading that states it carries no fact_id.
+        Stored per company in the manifest.
+
+    # why: scenery is kept strictly separate from facts and has no ids, so a
+    # paragraph built out of it cannot cite anything and is therefore label 0 by
+    # the rule rather than by the generator's judgement. The counts (2 rooms, 3
+    # tools, 5 colleagues, 2 meetings) are not justified anywhere; they are just
+    # enough variety that a document does not reuse one room name throughout.
     """
     return {
         "office_rooms": [f"{rng.choice(['Cedar', 'Willow', 'Slate', 'Harbour', 'Mesa'])} Room" for _ in range(2)],
@@ -388,7 +532,21 @@ def build_company(
     fact_types: list[str],
     prefix: str,
 ) -> Company:
-    """Build one company with the fact types it was allotted (statuses set later)."""
+    """Build one company with the fact types it was allotted (statuses set later).
+
+    Args:
+        index: 1-based index within its pool; becomes the numeric part of the id.
+        fake: the seeded `Faker` instance.
+        rng: the seeded RNG.
+        fact_types: the fact types this company holds, from the allotment in
+            `build_factsheets`.
+        prefix: `"SYNC"` for the train pool, `"SYNT"` for the test pool.
+
+    Returns:
+        A `Company` whose every fact is marked `SECRET` as a placeholder.
+        `apply_statuses` must be called before the sheet is used, or the whole
+        corpus would be positives.
+    """
     name = fake.company()
     company_id = f"{prefix}{index:03d}"
     header = {"name": name}
@@ -409,6 +567,11 @@ def build_company(
         company_id=company_id,
         name=name,
         industry=rng.choice(INDUSTRIES),
+        # why: the `or "SYNX"` fallback is load-bearing, not defensive padding:
+        # Faker company names can begin with a non-alphabetic token, which makes
+        # the comprehension empty and would otherwise put an empty ticker into a
+        # prompt. Every company needs a usable ticker because the fact sheets
+        # name one and a blank would read as a formatting bug to the generator.
         ticker="".join(w[0] for w in name.split()[:4] if w[:1].isalpha()).upper()[:4] or "SYNX",
         hq_city=fake.city(),
         facts=facts,
@@ -422,7 +585,30 @@ def apply_statuses(
     fake: Faker,
     rng: random.Random,
 ) -> None:
-    """Stamp the balanced statuses onto the facts and give public facts a channel."""
+    """Stamp the balanced statuses onto the facts and give public facts a channel.
+
+    Args:
+        companies: the companies to update, mutated in place.
+        statuses: the mapping from `assign_release_status`.
+        fake: the seeded `Faker` instance, for the release date.
+        rng: the seeded RNG, for the channel template.
+
+    Returns:
+        None. `companies` is mutated.
+
+    Raises:
+        KeyError: if a fact's `(fact_type, company_id)` is missing from
+            `statuses` — i.e. the balance was computed over a different set of
+            companies than the one being stamped.
+
+    # why: a public fact always gets a concrete, dated channel, and the date is
+    # in the past (-400d to -20d). The guideline's rule 1 decides the label on
+    # whether the paragraph's own text shows the information was already public,
+    # so a public fact without a nameable channel would be unlabellable by the
+    # same rule the annotators use. A secret fact's `release` is explicitly
+    # reset to None rather than left alone, so a status flip cannot leave a
+    # stale channel on a secret and hand the generator a contradiction.
+    """
     for company in companies:
         for fact in company.facts:
             fact.status = statuses[(fact.fact_type, company.company_id)]
@@ -449,12 +635,47 @@ def build_factsheets(
     of the three held-out conditions required of the synthetic test slice (the
     others - an unseen doc type and a single generator family - are enforced in
     `generate`).
+
+    Args:
+        n_train_companies: size of the `"train"` pool.
+        n_test_companies: size of the `"test"` pool.
+        facts_per_company: how many fact types each company is allotted, sampled
+            without replacement from the 19 in `FACT_TYPES`.
+        seed: seeds both `Faker` and the RNG; defaults to `config.SEED` (441).
+
+    Returns:
+        `{"train": [...], "test": [...]}` — the pools `build_company` produced,
+        with statuses already applied. Callers pass this straight to
+        `write_manifest`.
+
+    # why: the defaults (40 / 10 / 12) are what `scripts/20_generate_synthetic.py`
+    # runs with - it calls this with no arguments - so they are the parameters of
+    # the corpus on disk. 40 train companies against 350 bulk documents is a
+    # mean of ~9 documents per company, which matters because the company is the
+    # split group: too few companies and a group-disjoint split cannot be
+    # balanced, too many and each fact sheet is barely used.
+    # why: UNDOCUMENTED - the research note (docs/research_notes/
+    # synthetic_data_generation.md §8 step 3) planned "about 12 training
+    # companies and 4-6 test-only companies". The code uses 40 and 10. Nothing in
+    # docs/DECISIONS.md records the change, so a reader cannot tell whether the
+    # larger pool was a considered revision (more groups for the split) or drift.
+    # why: 12 facts of 19 possible types per company is what makes
+    # `assign_release_status` able to balance at all - with every company holding
+    # every type the balance would be exact but the sheets identical in shape,
+    # and with too few the per-type holder lists get short enough that the
+    # ceil-to-secret rule skews the corpus positive.
     """
     fake = Faker("en_US")
     Faker.seed(seed)
     rng = random.Random(seed)
 
     pools: dict[str, list[Company]] = {}
+    # why: one `fake`/`rng` pair is threaded through both pools in sequence, so
+    # the train pool's draws determine where the test pool's start. Changing
+    # `n_train_companies` therefore changes every test company too. That is
+    # acceptable because the manifest is written once and reloaded thereafter
+    # (`--rebuild-factsheets` is opt-in), but it means the pools are not
+    # independently reproducible.
     for pool, count, prefix in (("train", n_train_companies, "SYNC"), ("test", n_test_companies, "SYNT")):
         # Allot fact types first so statuses can be balanced per type afterwards.
         allotments = {
@@ -481,6 +702,25 @@ def to_manifest(pools: dict[str, list[Company]]) -> dict[str, Any]:
     The fact sheets are our own invented data, so unlike the UCSF and exhibit
     corpora they are releasable and belong in the repository: they are the
     evidence that the synthetic labels follow a rule rather than a vibe.
+
+    Args:
+        pools: the output of `build_factsheets`.
+
+    Returns:
+        A JSON-safe dict: the seed, a schema version, the label rule in words,
+        the fact-type-to-category map, every company in every pool, and the
+        per-type status balance.
+
+    # why: `label_rule` is written out as a sentence even though it is also
+    # implemented in `generate._derive_label`. The manifest has to be readable
+    # on its own by a TA or a reviewer who never opens the code, and the rule is
+    # the one claim the whole synthetic design rests on.
+    # why: UNDOCUMENTED - this manifest carries the seed but no git commit and no
+    # timestamp, and neither does `scripts/20_generate_synthetic.py`, so it falls
+    # short of CLAUDE.md rule 5 (every artifact records commit, inputs,
+    # parameters, timestamp, row count). A reader cannot answer "which commit
+    # produced the fact sheets on disk?" from the artifact. Whether that was
+    # accepted deliberately or simply missed is not recorded anywhere.
     """
     return {
         "seed": SEED,
@@ -499,6 +739,13 @@ def status_balance(pools: dict[str, list[Company]]) -> dict[str, dict[str, dict[
 
     Reported in the write-up: it is the direct evidence that topic does not
     determine the label.
+
+    Args:
+        pools: the output of `build_factsheets`.
+
+    Returns:
+        `{pool: {fact_type: {"secret": n, "public": n}}}`, fact types sorted.
+        Counts, not rates, so the reader can see how thin a per-type cell is.
     """
     out: dict[str, dict[str, dict[str, int]]] = {}
     for pool, companies in pools.items():
@@ -512,13 +759,46 @@ def status_balance(pools: dict[str, list[Company]]) -> dict[str, dict[str, dict[
 
 
 def write_manifest(pools: dict[str, list[Company]], path: Path) -> Path:
+    """Write the fact-sheet manifest, creating parent directories as needed.
+
+    Args:
+        pools: the output of `build_factsheets`.
+        path: normally `data/manifests/synthetic_factsheets.json`.
+
+    Returns:
+        `path`, for chaining.
+
+    # why: called only when the manifest is absent or `--rebuild-factsheets` is
+    # passed. Overwriting it after any paragraphs have been generated would
+    # orphan their `fact_ids`: the ids would still resolve, but to different
+    # facts with different statuses, which silently invalidates every label
+    # already on disk. Treat an existing manifest as frozen.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(to_manifest(pools), indent=2, sort_keys=False) + "\n", encoding="utf-8")
     return path
 
 
 def load_manifest(path: Path) -> dict[str, list[Company]]:
-    """Rehydrate fact sheets from the manifest, so a rerun reuses identical facts."""
+    """Rehydrate fact sheets from the manifest, so a rerun reuses identical facts.
+
+    Args:
+        path: a manifest written by `write_manifest`.
+
+    Returns:
+        `{"train": [...], "test": [...]}`, equivalent to the `build_factsheets`
+        output that produced the file.
+
+    Raises:
+        KeyError / TypeError: if the manifest predates a field of `Company` or
+            `Fact` (`Fact(**f)` is strict). There is no schema migration; bump
+            `schema_version` in `to_manifest` and rebuild.
+
+    # why: every stage after the first loads rather than rebuilds. The pilot,
+    # bulk and test runs must cite the *same* facts with the *same* statuses, or
+    # the three parquet files would describe three different universes and the
+    # disjointness of the train and test company pools would be unverifiable.
+    """
     blob = json.loads(path.read_text(encoding="utf-8"))
     pools: dict[str, list[Company]] = {}
     for pool, rows in blob["pools"].items():
@@ -543,6 +823,24 @@ def render_factsheet(company: Company, *, include: list[str] | None = None) -> s
     `include` restricts the sheet to specific fact_ids. Showing a *subset* keeps
     the prompt small and, more importantly, keeps the generator from quietly
     disclosing facts the document was not asked to disclose.
+
+    Args:
+        company: the company whose sheet to render.
+        include: fact_ids to show. None shows every fact, which no caller
+            currently does — both `generate.build_document_prompt` and
+            `build_pair_prompt` pass an explicit subset.
+
+    Returns:
+        Prompt text: the company header, the selected facts with their status
+        and (for public facts) their release channel, then the scenery.
+
+    # why: the status is printed in capitals next to each fact and labelled "the
+    # ground truth". The generator's instruction is to cite ids, and the label is
+    # derived from the cited ids' statuses, so the sheet is the one place the
+    # prompt and the label-checking code have to agree on.
+    # why: scenery is rendered under a heading that says it has no fact_id. That
+    # sentence is what makes an innocuous paragraph writable without a citation,
+    # and therefore label 0 by the rule rather than by the generator's opinion.
     """
     facts = company.facts if include is None else [f for f in company.facts if f.fact_id in set(include)]
     lines = [
