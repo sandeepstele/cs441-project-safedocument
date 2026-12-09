@@ -1,9 +1,14 @@
 """Over-stripping audit: did the cleaner remove anything that was prose?
 
 Produces:
-    results/tables/strip_audit_inventory.{csv,md}      every removal recorded
+    results/tables/strip_audit_inventory.{csv,md}      every removal, NO text
     results/tables/strip_audit_marker_rules.{csv,md}   per-rule totals
-    results/tables/strip_audit_candidates.{csv,md}     longest removals
+    results/tables/strip_audit_candidates.{csv,md}     longest removals, NO text
+    data/interim/strip_audit_*_with_text.csv           the same, WITH the removed
+                                                       text; gitignored, because
+                                                       it is verbatim document
+                                                       text including names and
+                                                       email addresses
     results/tables/strip_audit_leave_one_out.{csv,md}  each rule disabled in turn
     data/manifests/strip_audit.json                    verdict + provenance
 
@@ -40,7 +45,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
 
 from freeze_lib import git_commit  # noqa: E402
 
-from safedoc.config import MANIFESTS, RAW  # noqa: E402
+from safedoc.config import INTERIM, MANIFESTS, RAW  # noqa: E402
 from safedoc.eval import strip_audit as sa  # noqa: E402
 from safedoc.eval.report import save_table  # noqa: E402
 
@@ -94,13 +99,39 @@ def main() -> int:
                caption="Marker-stripping rules: a prose-length removal would "
                        f"be a defect (prose threshold "
                        f"{sa.PROSE_WORD_THRESHOLD} words)")
-    save_table(out["inventory"], "strip_audit_inventory",
-               caption=f"Every removal the cleaner made across {len(texts):,} "
-                       f"raw documents")
-    save_table(out["candidates"], "strip_audit_candidates",
-               caption="Longest removals, the ones most likely to be prose")
     save_table(out["leave_one_out"], "strip_audit_leave_one_out",
                caption="Each marker rule disabled in turn")
+
+    # why: the `matched` column holds VERBATIM TEXT CUT FROM REAL DOCUMENTS,
+    # so it never goes in results/tables/, which is tracked and pushed. An
+    # earlier version of this script published it: 6,892 rows and 212,467
+    # characters, of which 548 contained an email address and 20 a phone
+    # number, including real people's names from litigation email headers --
+    # and the audit covers the UCSF documents too, which are under company
+    # copyright rather than being public court record. That contradicted
+    # DATA_STATEMENT.md's own policy ("Exhibit IDs, source URLs, paragraph
+    # offsets, labels, download and extraction scripts. Not the text.").
+    #
+    # why: the split is by what each consumer needs. The published verdict
+    # rests on `rule`, `kind`, `n_words` and `is_defect` -- whether any
+    # removal reached prose length -- and none of that needs the string. A
+    # human eyeballing the cuts needs the string, and runs this script
+    # locally to get it in data/interim/, which is gitignored.
+    for key, name, caption in [
+        ("inventory", "strip_audit_inventory",
+         f"Every removal the cleaner made across {len(texts):,} raw documents. "
+         "The matched text is deliberately absent; see data/interim/."),
+        ("candidates", "strip_audit_candidates",
+         "Longest removals, the ones most likely to be prose. The matched text "
+         "is deliberately absent; see data/interim/."),
+    ]:
+        frame = out[key]
+        save_table(frame.drop(columns=["matched"], errors="ignore"), name,
+                   caption=caption)
+        INTERIM.mkdir(parents=True, exist_ok=True)
+        frame.to_csv(INTERIM / f"{name}_with_text.csv", index=False)
+        print(f"  full {key} (with removed text, local only) -> "
+              f"{INTERIM / f'{name}_with_text.csv'}")
 
     print()
     print(out["by_rule"].to_string(index=False))

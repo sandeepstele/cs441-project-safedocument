@@ -79,7 +79,7 @@ On the frozen test slice, thresholds fixed on real validation paragraphs, with d
 |---|---|---|---|
 | all-positive (floor) | 1.000 | 0.342 | 0.342 |
 | keyword rule | 0.231 [0.129, 0.346] | **0.731** [0.540, 0.867] | 0.439 |
-| tfidf+lr, synthetic-only | 0.981 [0.967, 0.994] | 0.367 | 0.496 [0.379, 0.626] |
+| tfidf+lr, synthetic-only | 0.981 [0.966, 0.994] | 0.367 | 0.496 [0.379, 0.626] |
 | embed+mlp, synthetic-only | 0.949 | 0.358 | 0.456 |
 | tfidf+lr, mixed | 0.928 | 0.417 | 0.708 [0.614, 0.796] |
 | embed+mlp, mixed | 0.918 | 0.423 | 0.656 |

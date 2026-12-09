@@ -1,6 +1,6 @@
 {
-  "run_at": "2026-12-09T13:19:54-06:00",
-  "git_commit": "88dea3acd566ff0f1d8ccd2cf78805006f331e2b",
+  "run_at": "2026-12-09T14:24:39-06:00",
+  "git_commit": "99e58448fb9c4d0778365816163e2ab9c47e0f47",
   "script": "scripts/57_strip_audit.py",
   "inputs": {
     "exhibit_manifest": "/Users/sandeep/Sandeep/Projects/cs441-proj/cs441-project-safedocument/data/manifests/exhibit_documents.jsonl",
