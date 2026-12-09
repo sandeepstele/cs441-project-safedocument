@@ -44,10 +44,17 @@ TEST_TICKERS: tuple[str, ...] = (
 )
 
 #: Sections worth pulling, and why each is here.
+#:
+#: Property names verified against edgartools 6.5.0's TenK class rather than
+#: taken from documentation: the MD&A property is `management_discussion`,
+#: not `mda`, and the wrong name fails silently because `getattr(obj,
+#: section, None)` returns None and the section is simply skipped.
 SECTIONS: tuple[str, ...] = (
-    "risk_factors",   # Item 1A: long-form, but repeats across issuers
-    "mda",            # Item 7: discussion of results, the closest public
-                      # analogue to an internal financial paragraph
+    "risk_factors",            # Item 1A: long-form, but repeats across issuers
+    "management_discussion",   # Item 7: discussion of results, the closest
+                               # public analogue to an internal financial
+                               # paragraph
+    "business",                # Item 1: strategy and products, as published
 )
 
 
@@ -104,6 +111,13 @@ def fetch_filings(
                 if year_from and date[:4].isdigit() and int(date[:4]) < year_from:
                     continue
                 obj = filing.obj()
+                missing = [s for s in sections if not hasattr(obj, s)]
+                if missing:
+                    # Loud, not silent: a mistyped property name would
+                    # otherwise just yield an empty corpus.
+                    print(f"  {ticker}: {type(obj).__name__} has no "
+                          f"{missing}; available: "
+                          f"{[a for a in dir(obj) if not a.startswith('_')][:12]}")
                 for section in sections:
                     text = getattr(obj, section, None)
                     if not text:
