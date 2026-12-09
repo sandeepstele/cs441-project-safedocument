@@ -1,0 +1,117 @@
+{
+  "documents": {
+    "total_units": 45,
+    "ok_units": 45,
+    "failed_units": 0,
+    "by_family": {
+      "B": 45
+    },
+    "by_unit_kind": {
+      "document": 40,
+      "minimal_pair_batch": 5
+    },
+    "mean_attempts": 1.067,
+    "retried_units": 2
+  },
+  "paragraphs": {
+    "total": 434,
+    "label_counts": {
+      "0": 296,
+      "1": 138
+    },
+    "positive_rate": 0.318,
+    "by_family_label": {
+      "B": {
+        "0": 296,
+        "1": 138
+      }
+    },
+    "by_unit_label": {
+      "document": {
+        "0": 276,
+        "1": 118
+      },
+      "minimal_pair_batch": {
+        "0": 20,
+        "1": 20
+      }
+    },
+    "by_doc_type_label": {
+      "board_update": {
+        "0": 27,
+        "1": 14
+      },
+      "email": {
+        "0": 49,
+        "1": 19
+      },
+      "internal_faq": {
+        "0": 27,
+        "1": 20
+      },
+      "meeting_notes": {
+        "0": 58,
+        "1": 27
+      },
+      "memo": {
+        "0": 32,
+        "1": 15
+      },
+      "slide_notes": {
+        "0": 44,
+        "1": 13
+      },
+      "status_report": {
+        "0": 59,
+        "1": 30
+      }
+    },
+    "category_counts": {
+      "strategy_ma": 33,
+      "product_ip": 24,
+      "unreleased_financials": 24,
+      "legal": 23,
+      "deal_terms": 19,
+      "personnel": 15
+    },
+    "mean_words": 51.0,
+    "n_companies": 10,
+    "n_groups": 10,
+    "n_templates": 45
+  },
+  "minimal_pairs": {
+    "n_pairs": 20,
+    "pair_paragraphs": 40,
+    "share_of_positives": 0.1449,
+    "by_direction": {
+      "public_source": 20,
+      "secret_source": 20
+    }
+  },
+  "banner_balance": {
+    "label0_with_banner": 13,
+    "label0_without": 283,
+    "label1_with_banner": 20,
+    "label1_without": 118,
+    "banner_positive_rate": 0.6061
+  },
+  "quality_control": {
+    "duplicate_paragraphs_dropped": 0,
+    "issues_by_code": {
+      "pair_wrong_fact": 1,
+      "positive_count_accepted_off_target": 1,
+      "positive_count_off": 2
+    }
+  },
+  "usage": {
+    "by_model": {
+      "google/gemini-2.5-flash": {
+        "calls": 48,
+        "input_tokens": 88907,
+        "output_tokens": 64370,
+        "cost_usd": 0.1876
+      }
+    },
+    "total_cost_usd": 0.1876
+  }
+}

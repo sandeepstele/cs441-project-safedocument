@@ -268,7 +268,17 @@ BATES_SOURCE_PATTERNS: dict[str, str] = {
 #: every entry in :data:`BATES_SOURCE_PATTERNS`; the named patterns exist so
 #: that the audit trail says *which* production a stamp came from, and so a
 #: narrower rule can be added for any source the general form misses.
-BATES_GENERAL_PATTERN = r"[A-Z]{2,}(?:-[A-Z]{2,})*-\d{6,}(?:/\d{1,3})?"
+BATES_GENERAL_PATTERN = r"[A-Z]{2,}(?:-[A-Z]{2,})*-\s?\d[\d\s]{4,}\d(?:/\d{1,3})?"
+"""Bates numbers, tolerating OCR-inserted spaces inside the digit run.
+
+The exhibit text layer splits long digit runs apparently at random:
+`GOOG-DOJ-131 23050`, `GOOG-DOJ-0203 93 88`. A pattern requiring
+\\d{6,} matches the clean form and misses every broken one, which is
+how 27 Bates numbers survived cleaning. Measured against annotator
+labels, paragraphs still carrying one were 88.9% confidential against
+15.3% for the rest -- a pure production artefact acting as a near
+perfect label, and exactly the shortcut this module exists to remove.
+"""
 
 
 def bates_pattern(extra: tuple[str, ...] = ()) -> re.Pattern[str]:
@@ -369,12 +379,64 @@ _STAMP_ALTERNATION = "|".join(f"(?:{p})" for p in STAMP_PHRASES)
 
 #: A whole line made only of stamp phrases joined by punctuation, e.g.
 #: ``** HIGHLY CONFIDENTIAL - ATTORNEYS' EYES ONLY **``.
+_STAMP_ENTITY_ALTERNATION = "|".join(re.escape(e) for e in _STAMP_ENTITIES)
+
 STAMP_LINE_PATTERN = re.compile(
     rf"^[\s\W_]*(?:{_STAMP_ALTERNATION})"
     rf"(?:[\s\W_]+(?:{_STAMP_ALTERNATION}))*"
     rf"[\s\W_]*$",
     re.IGNORECASE,
 )
+
+#: A page stamp that opens a line and is followed by other content.
+#:
+#: STAMP_LINE_PATTERN only matches a line that is ENTIRELY stamp text, which
+#: is the safe default. But PDF extraction routinely welds a page header onto
+#: the first line of body text, producing
+#: "Google Confidential and Proprietary Search State of the Union ...".
+#: Measured against annotator labels, paragraphs still carrying such a banner
+#: were 80.0% confidential against 13.7% for the rest.
+#:
+#: The guard that keeps this from eating prose: the stamp must start the
+#: line, be followed by whitespace, and the stamp text itself must be
+#: title-case or upper-case. A sentence like "we should mark the deck
+#: confidential before the board sees it" does not start with the phrase, so
+#: it is untouched.
+INLINE_STAMP_PREFIX = re.compile(
+    # The entity prefix is REQUIRED, not optional, and that is the whole
+    # safety argument. "Google Confidential and Proprietary <body text>" is a
+    # branded page header the extractor welded onto a line. A bare
+    # "CONFIDENTIAL -- do not forward" is something a person typed, it is a
+    # signal real users' documents also contain, and deleting it would remove
+    # the very thing we are trying to detect. Requiring the company name
+    # separates the two without needing to reason about what follows.
+    rf"^[\s\W_]*(?:{_STAMP_ENTITY_ALTERNATION})\s+"
+    rf"(?:{_STAMP_ALTERNATION})"
+    # Stamps chain across a conjunction: "Confidential and Proprietary",
+    # "Highly Confidential - Attorneys' Eyes Only".
+    rf"(?:[\s\-/|]+(?:AND\s+|&\s+)?(?:{_STAMP_ALTERNATION}))*"
+    rf"(?=\s+\S)",
+    re.MULTILINE | re.IGNORECASE,
+)
+
+#: Email header fields welded into body text by the extractor.
+#:
+#: The header cut handles a header block at the top of a document. This
+#: catches the residue left when exhibit furniture (page numbers, stickers)
+#: pushes the block away from position 0, leaving
+#: "1: Message From: Jeff Shardell [REDACTED] Sent: 6/4/2007 ...".
+#: Paragraphs carrying it were 63.4% confidential against 13.1% for the rest.
+INLINE_HEADER_RESIDUE = re.compile(
+    # Allow leading page furniture such as "1:" or "p. 3" before the block.
+    r"(?:^|\n)[\s\W_]*(?:\d{1,4}\s*[:.\)]\s*)?(?:Message\s+)?"
+    r"From\s*:[^\n]{0,160}?"
+    r"(?:\n[^\n]{0,160}?)??"
+    r"(?:Sent|Date)\s*:[^\n]{0,120}"
+    r"(?:\n?[^\n]{0,160}?(?:To|CC|BCC)\s*:[^\n]{0,160})*"
+    r"(?:\n?[^\n]{0,160}?Subject\s*:[^\n]{0,160})?",
+    re.IGNORECASE,
+)
+
 
 
 # Inline artifacts ------------------------------------------------------------
@@ -1198,6 +1260,38 @@ def _strip_inline_artifacts(text: str) -> tuple[str, list[Removal]]:
     return text, removals
 
 
+def _strip_inline_stamp_prefixes(text: str) -> tuple[str, list[Removal]]:
+    """Remove a page stamp welded onto the start of a line of body text.
+
+    PDF extraction routinely joins a page header to the first line of the
+    body. The whole-line stamp rule cannot see those, because the line is not
+    entirely stamp text.
+    """
+    removals: list[Removal] = []
+
+    def _replace(match: re.Match[str]) -> str:
+        removals.append(Removal.of("inline_stamp_prefix", "stamp_line", match.group(0)))
+        return ""
+
+    return INLINE_STAMP_PREFIX.sub(_replace, text), removals
+
+
+def _strip_inline_header_residue(text: str) -> tuple[str, list[Removal]]:
+    """Remove an email header block welded into body text.
+
+    The header cut handles a block at the top of a document. Exhibit
+    furniture -- page numbers, stickers, Bates lines -- pushes the block away
+    from position 0, and the residue survives into a paragraph.
+    """
+    removals: list[Removal] = []
+
+    def _replace(match: re.Match[str]) -> str:
+        removals.append(Removal.of("inline_header_residue", "email_header", match.group(0)))
+        return "\n"
+
+    return INLINE_HEADER_RESIDUE.sub(_replace, text), removals
+
+
 def _strip_stamp_lines(text: str) -> tuple[str, list[Removal]]:
     """Remove lines made only of stamp vocabulary.
 
@@ -1242,6 +1336,16 @@ def clean_block(text: str) -> CleanResult:
     body, removals = _strip_inline_artifacts(raw)
     body, stamp_removals = _strip_stamp_lines(body)
     removals += stamp_removals
+    # Welded page headers and header residue survive document-level cleaning,
+    # because segmentation joins lines and only then is a block recognisable
+    # as a paragraph that opens with a branded stamp. Running these here as
+    # well is what actually removes them from the corpus: measured against
+    # annotator labels, a surviving banner made a paragraph 80% likely to be
+    # positive against 14% without one.
+    body, inline_stamps = _strip_inline_stamp_prefixes(body)
+    removals += inline_stamps
+    body, header_residue = _strip_inline_header_residue(body)
+    removals += header_residue
     return CleanResult(text=_normalise_whitespace(body), text_raw=raw, removals=removals)
 
 
@@ -1282,6 +1386,10 @@ def clean(text: str, *, is_email: bool | None = None, unwrap: bool | None = None
     body, rem = _strip_inline_artifacts(body)
     removals += rem
     body, rem = _strip_stamp_lines(body)
+    removals.extend(rem)
+    body, rem = _strip_inline_stamp_prefixes(body)
+    removals.extend(rem)
+    body, rem = _strip_inline_header_residue(body)
     removals += rem
 
     body = rejoin_hard_wrapped(body, force=unwrap)

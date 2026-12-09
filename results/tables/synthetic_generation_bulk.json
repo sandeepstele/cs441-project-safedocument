@@ -1,0 +1,129 @@
+{
+  "documents": {
+    "total_units": 410,
+    "ok_units": 410,
+    "failed_units": 0,
+    "by_family": {
+      "A": 205,
+      "B": 205
+    },
+    "by_unit_kind": {
+      "document": 350,
+      "minimal_pair_batch": 60
+    },
+    "mean_attempts": 1.071,
+    "retried_units": 24
+  },
+  "paragraphs": {
+    "total": 4053,
+    "label_counts": {
+      "0": 2800,
+      "1": 1253
+    },
+    "positive_rate": 0.3092,
+    "by_family_label": {
+      "A": {
+        "0": 1382,
+        "1": 621
+      },
+      "B": {
+        "0": 1418,
+        "1": 632
+      }
+    },
+    "by_unit_label": {
+      "document": {
+        "0": 2560,
+        "1": 1013
+      },
+      "minimal_pair_batch": {
+        "0": 240,
+        "1": 240
+      }
+    },
+    "by_doc_type_label": {
+      "board_update": {
+        "0": 427,
+        "1": 149
+      },
+      "email": {
+        "0": 490,
+        "1": 190
+      },
+      "meeting_notes": {
+        "0": 500,
+        "1": 230
+      },
+      "memo": {
+        "0": 547,
+        "1": 296
+      },
+      "slide_notes": {
+        "0": 431,
+        "1": 196
+      },
+      "status_report": {
+        "0": 405,
+        "1": 192
+      }
+    },
+    "category_counts": {
+      "unreleased_financials": 308,
+      "product_ip": 210,
+      "strategy_ma": 199,
+      "deal_terms": 187,
+      "legal": 183,
+      "personnel": 166
+    },
+    "mean_words": 51.5,
+    "n_companies": 40,
+    "n_groups": 40,
+    "n_templates": 404
+  },
+  "minimal_pairs": {
+    "n_pairs": 240,
+    "pair_paragraphs": 480,
+    "share_of_positives": 0.1915,
+    "by_direction": {
+      "public_source": 246,
+      "secret_source": 234
+    }
+  },
+  "banner_balance": {
+    "label0_with_banner": 172,
+    "label0_without": 2628,
+    "label1_with_banner": 102,
+    "label1_without": 1151,
+    "banner_positive_rate": 0.3723
+  },
+  "quality_control": {
+    "duplicate_paragraphs_dropped": 0,
+    "issues_by_code": {
+      "length_out_of_range": 3,
+      "pair_missing_release_marker": 2,
+      "pair_spurious_release_marker": 6,
+      "positive_count_accepted_off_target": 5,
+      "positive_count_off": 11,
+      "schema_invalid": 1,
+      "ungrounded_citation": 5,
+      "unknown_fact_id": 1
+    }
+  },
+  "usage": {
+    "by_model": {
+      "anthropic/claude-haiku-5-5": {
+        "calls": 211,
+        "input_tokens": 705897,
+        "output_tokens": 815244,
+        "cost_usd": 0.4782
+      },
+      "google/gemini-2.5-flash": {
+        "calls": 228,
+        "input_tokens": 428969,
+        "output_tokens": 310319,
+        "cost_usd": 0.9045
+      }
+    },
+    "total_cost_usd": 1.3827
+  }
+}

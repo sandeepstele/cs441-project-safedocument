@@ -1,6 +1,6 @@
 source_set,documents,groups,paragraphs_before_dedup,paragraphs,duplicates_removed,median_words,paragraphs_per_doc
-exhibits [test_real_internal],248,248,,2904,,26,11.7
-exhibits [val_real],85,85,,651,,41,7.7
-exhibits,333,333,3570,3555,15,28,10.7
-ucsf [train],251,251,,659,,21,2.6
-ucsf,251,251,683,659,24,21,2.6
+exhibits [test_real_internal],242,242,,2670,,28,11.0
+exhibits [val_real],81,81,,873,,27,10.8
+exhibits,323,323,3558,3543,15,28,11.0
+ucsf [train],247,247,,648,,21,2.6
+ucsf,247,247,672,648,24,21,2.6
