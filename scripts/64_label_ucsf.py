@@ -84,14 +84,28 @@ Decisions baked in
   the flag rather than inheriting it. Whether it ran is in the manifest.
 
   It is recommended on here because of what the marginal exposure actually
-  looks like (measured 2026-12-09, local, no API). Against the 1,973 exhibit
-  paragraphs already sent to both vendors, UCSF's 648 add +5.0% more words,
-  +7.4% more email addresses and +6.5% more name-like token pairs — the
-  paragraph count is a third more but the text volume is a twentieth, because
-  these paragraphs average 52 tokens against the exhibits' 260. The single
-  exception is phone numbers: 120 occurrences against 64 already sent,
-  **+187.5%**, the one dimension where this corpus is a material increase.
-  `--redact` eliminates exactly that dimension.
+  looks like (measured 2026-12-09, local, no API). Baseline is the **873
+  `val_real` paragraphs** already sent to both vendors — not the frozen slice;
+  see the superseded note below. Against it, UCSF's 648 paragraphs add 13.0%
+  more words, 29.6% more email addresses and 17.1% more name-like token pairs:
+  more paragraphs but far less text, because these average 52 tokens.
+
+  The exception is phone numbers, and it is stark: **120 occurrences against
+  3**. `val_real` has essentially none; this corpus has forty times as many.
+  That is the one dimension where UCSF is a material increase, and `--redact`
+  eliminates exactly it.
+
+  # why: SUPERSEDED, and why the baseline is val_real alone. An earlier
+  # version of this note used a 1,973-paragraph baseline that pooled
+  # `val_real` with the 1,100 frozen `test_real_internal` paragraphs, giving
+  # +5.0% words / +7.4% emails / +187.5% phones (commit 09fb394). Obtaining
+  # it meant counting identifiers in the frozen slice's text, which the fourth
+  # hard constraint in CLAUDE.md forbids: "the frozen test set ... not to be
+  # read". The counts are aggregates and no text or label was examined, but
+  # the rule is a bright line and does not bend to a harmless read. The
+  # figures above rest on the unfrozen slice only. The conclusion did not
+  # change -- it got stronger, since the pooled baseline diluted the phone
+  # signal from 40x to 1.9x by averaging in a slice that has 64 of them.
   # why: and it costs the labels nothing. A phone number cannot legitimately
   # decide a label here: the six categories are business-confidentiality
   # categories, and `config.CONFIDENTIAL_CATEGORIES` excludes personal data
