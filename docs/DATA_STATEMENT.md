@@ -173,13 +173,53 @@ tightens the recall interval from about ±7.1 to ±4.4 points.
 
 | Data | May we redistribute? | What we publish |
 |---|---|---|
-| Trial exhibits | Public court records; no reuse terms stated | Exhibit IDs, source URLs, paragraph offsets, labels, download and extraction scripts. **Not the text.** |
-| UCSF documents | Copyright remains with the companies whose staff wrote them; the library makes each user responsible for their own fair-use judgment | Document IDs, offsets, labels, download script. **Not the text.** |
+| Trial exhibits | Public court records; no reuse terms stated | Exhibit IDs, source URLs, paragraph positions, labels, download and extraction scripts. **Not the text.** |
+| UCSF documents | Copyright remains with the companies whose staff wrote them; the library makes each user responsible for their own fair-use judgment | Document IDs, paragraph positions, download script. **No labels, because none exist** — the UCSF paragraphs are unlabelled and treated as assumed negatives. **Not the text.** |
+| Synthetic corpus | Ours | Everything, including fact sheets and prompts |
+| SEC EDGAR | SEC places filing content in its free-to-reuse category | Everything |
 
-The UCSF ID list that delivers on the row above is
-`data/manifests/ucsf_corpus_documents.jsonl`: all **247** documents whose
-paragraphs are in the corpus, each with the public S3 URL of its `.ocr` text.
-Those URLs are a pure function of the document ID
+**"Paragraph position" means `para_id` plus `para_idx`, not a character span.**
+The pipeline never recorded character offsets into the source text:
+`scripts/30_build_paragraphs.py` splits the extracted text and numbers the
+paragraphs, so a paragraph is identified by a `para_id` of the form
+`DOC:pNNNN` — document ID, colon, four-digit ordinal — and by the integer
+`para_idx` that ordinal duplicates. The published manifests carry `n_words`
+beside it so a replicator who re-runs the extractor can confirm they
+reconstructed the same paragraph without ever receiving it. Earlier versions
+of this table said "offsets", which promised more than the project records.
+
+The files that deliver the rows above:
+
+| Manifest | Contents |
+|---|---|
+| `data/manifests/exhibit_documents.jsonl` | **633** exhibit IDs with source URLs, checksums and extraction diagnostics |
+| `data/manifests/ucsf_corpus_documents.jsonl` | All **247** UCSF documents whose paragraphs are in the corpus, each with the public S3 URL of its `.ocr` text |
+| `data/manifests/test_freeze.json` | The **1,100** `test_real_internal` and **434** `test_synthetic` labels, keyed by `para_id`, with the frozen digest |
+| `data/manifests/val_real_labels.jsonl` | The **873** `val_real` labels (**125** positive, prevalence 0.1432), with `para_idx`, `group_id`, `label_category`, `label_source` and `n_words` |
+| `data/manifests/ucsf_paragraph_index.jsonl` | The **648** UCSF training paragraph positions — which paragraphs of each document entered the corpus, which the per-document counts above do not say. No label field, because there are no UCSF labels |
+
+`val_real_labels.jsonl` and `ucsf_paragraph_index.jsonl` are produced by
+`scripts/62_publish_label_manifests.py`, which refuses to write either file
+unless every emitted value is a bare identifier, and aborts if the counts
+disagree with `results/tables/final_slices.csv`. Both files carry a provenance
+header line. **The `val_real` labels matter most to a replicator**: the
+operating threshold was calibrated on that slice, so publishing them is what
+makes the calibration checkable rather than something to be taken on trust.
+Until 2026-12-09 they were published nowhere, living only in gitignored paths.
+
+*What "assumed negative" currently amounts to.* The UCSF row says treated as
+assumed negatives because that is the corpus design, but the published index
+header records what the code does instead, which is not the same thing: every
+training path filters `label.notna()` before fitting
+(`50_train_evaluate.py`, and the ablation train in `56_shortcut_battery.py`),
+and nothing fills the UCSF label with `0`, so at commit `8fc8494` all 648
+paragraphs are dropped before any model is fitted. They reach the results
+only through the source probe and the text-quality diagnostics. The
+`marker_ablation` caption "trained on synthetic+ucsf" therefore overstates the
+training set; that is flagged here rather than silently corrected, because the
+table and the script behind it belong to a run in progress.
+
+The UCSF S3 URLs are a pure function of the document ID
 (`safedoc.data.ucsf.s3_text_url`), so every document is re-downloadable from
 the list; two were spot-checked as HTTP 200.
 
@@ -190,8 +230,6 @@ is reconstructed from the corpus with the S3 URL derived. `title`, `date`,
 `bates` and `sha256` survive only for those 17 — they were not retained for
 the rest and cannot be recovered without re-fetching, which is recorded in the
 file's header rather than papered over.
-| Synthetic corpus | Ours | Everything, including fact sheets and prompts |
-| SEC EDGAR | SEC places filing content in its free-to-reuse category | Everything |
 
 Raw and intermediate text is gitignored. `data/manifests/` holds the IDs,
 checksums and download URLs needed to rebuild the corpus exactly.
@@ -236,7 +274,7 @@ This is a practical reading by students, not legal advice.
    Figures corrected from 0.973 / 0.008, which came from an ad-hoc run with no
    script behind it.)
 4. Text quality is measurably **not** a confound: the OCR-noise proxy is
-   near-identical across slices (1.705 vs 1.724 intra-word spaces per 100
+   near-identical across slices (1.733 vs 1.755 intra-word spaces per 100
    tokens).
 5. The people who wrote the labelling guideline also built the system, which
    inflates agreement relative to independent coders.
