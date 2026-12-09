@@ -48,7 +48,17 @@ consistent too — it is just weaker, and P-7 says why.
 
 Repo: `github.com/sandeepstele/cs441-project-safedocument` (private, all four of you have access). Everything is committed and pushed; run `git log --oneline | wc -l` for the current count rather than trusting a number written here.
 
-**The pipeline has been run end to end. Nothing below is pending.**
+**The pipeline that produces the headline has been run end to end** — fetch,
+generate, judge, segment, label, tie-break, finalise, freeze, train, evaluate,
+diagnose. Everything below is measured, not planned.
+
+*With one correction to an earlier version of this line, which claimed nothing
+was pending.* `scripts/50_train_evaluate.py` has never run to completion, so
+none of its four tables exists. It is the single-arm predecessor of
+`55_training_mix.py`, which supersedes it and produces the headline, so
+nothing in the report depends on it — but `document_level` (document-level
+rather than paragraph-level metrics) is an output only script 50 produces, and
+the report does not currently have it.
 
 **Data collected**
 - 633 antitrust trial exhibit PDFs fetched (U.S. v. Google 2020 + 2023, FTC v. Microsoft), of which 498 passed the usability gate and **323 contributed paragraphs**
@@ -62,7 +72,7 @@ Repo: `github.com/sandeepstele/cs441-project-safedocument` (private, all four of
 | `test_real_internal` (headline, **frozen**) | 242 | 1,100 | 376 | 0.342 |
 | `val_real` (threshold calibration) | 81 | 873 | 125 | 0.143 |
 | `train` (UCSF) | 247 | 648 | — | unlabelled, negatives |
-| `test_synthetic` | 10 | 434 | — | held out |
+| `test_synthetic` | 45 (10 companies) | 434 | 138 | held out |
 | unsampled remainder | — | 1,570 | — | not labelled |
 
 The test slice is frozen at digest `c7aa27d9b906` (`data/manifests/test_freeze.json`, commit `1fbfcb1`). Changing it now means deleting that manifest deliberately, which is the point.
@@ -193,7 +203,7 @@ generalisation, not the measurement.
 
 **3. Text quality is NOT a confound — a useful negative result.** We expected
 OCR noise to separate the slices. Measured, it does not: intra-word spaces
-per 100 tokens are 1.705 for the 2020 exhibits against 1.724 for UCSF. OCR
+per 100 tokens are 1.733 for the 2020 exhibits against 1.755 for UCSF. OCR
 drops out of the error budget entirely. Report the null; it was worth
 checking and it is worth saying.
 

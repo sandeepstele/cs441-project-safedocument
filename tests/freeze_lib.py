@@ -163,11 +163,34 @@ def load_freeze() -> dict | None:
 
 
 def git_commit() -> str:
+    """The current commit, with `-dirty` appended when the tree is modified.
+
+    Returns:
+        The 40-character SHA, suffixed `-dirty` if `git status --porcelain`
+        is non-empty, or ``"unknown"`` if git cannot be reached.
+
+    # why: the suffix is the point, and it is there because of a near-miss.
+    # A provenance manifest recorded a commit that did not yet contain the
+    # 259-line version of the script which produced the numbers in it -- the
+    # SHA was accurate and the claim it implied was false, which is worse than
+    # no provenance at all because it reads as verified. A bare `rev-parse
+    # HEAD` cannot distinguish "these numbers came from this commit" from
+    # "these numbers came from uncommitted edits on top of it". Two lines of
+    # git fix that permanently.
+    """
     try:
         out = subprocess.run(
             ["git", "rev-parse", "HEAD"],
             cwd=config.ROOT, capture_output=True, text=True, check=True,
         )
-        return out.stdout.strip()
+        sha = out.stdout.strip()
     except Exception:
         return "unknown"
+    try:
+        status = subprocess.run(
+            ["git", "status", "--porcelain"],
+            cwd=config.ROOT, capture_output=True, text=True, check=True,
+        )
+        return f"{sha}-dirty" if status.stdout.strip() else sha
+    except Exception:
+        return sha

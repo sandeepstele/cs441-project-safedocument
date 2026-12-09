@@ -117,13 +117,13 @@ sounding more rigorous.
 
 | Slice | Source | Documents | Paragraphs | Positive |
 |---|---|---|---|---|
-| Train | LLM-generated, attribute grid + per-company fact sheets | 40 | 4,053 | labelled by generator |
+| Train | LLM-generated, attribute grid + per-company fact sheets | 410 (40 companies) | 4,053 | labelled by generator |
 | Train | UCSF Industry Documents (McKinsey, Mallinckrodt) | 247 | 648 | unlabelled, negatives |
 | Train | SEC EDGAR filing text | — | — | **not collected** |
 | Validation | Held-out trial exhibits | 81 | 873 | 125 (14.3%) |
 | **Test — real internal** | **Antitrust trial exhibits** | **242** | **1,100** | **376 (34.2%)** |
 | Test — real public | 2025-26 EDGAR filings | — | — | **not collected** |
-| Test — synthetic | Unseen companies, held-out generator | 10 | 434 | 138 (31.8%) |
+| Test — synthetic | Unseen companies, held-out generator | 45 (10 companies) | 434 | 138 (31.8%) |
 | (unsampled remainder) | Extracted but not labelled | — | 1,570 | — |
 
 Two planned slices were **not collected**, and the report should say so rather
@@ -510,7 +510,7 @@ as a figure.
 |---|---|---|
 | Source probe, raw text | AUC 0.969 | Corpora are separable |
 | Source probe, entities masked | AUC 0.960 | Masking removes 0.009 |
-| OCR noise, exhibits vs UCSF | 1.705 vs 1.724 per 100 tokens | **No gap** |
+| OCR noise, exhibits vs UCSF | 1.733 vs 1.755 per 100 tokens | **No gap** |
 | Length only | AUC 0.610 on val (**UNDER-MEASURED — see below**) | **Superseded.** Ranking by `n_words` directly gives AUC 0.730 / AP 0.532 on the frozen test slice |
 | Keyword only | AUC 0.601, coverage 0.034 | Obvious words reach 3.4% |
 | Label-shuffle control | AUC 0.473 | **Passes**; harness does not leak |

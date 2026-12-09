@@ -1,6 +1,6 @@
 {
-  "run_at": "2026-12-09T15:17:06-06:00",
-  "git_commit": "f2ae5728e05c43062029134545147fde7f92c1da",
+  "run_at": "2026-12-09T15:37:25-06:00",
+  "git_commit": "8fc849490f90856351d2d77b0b8e6a2327590061-dirty",
   "script": "scripts/55_training_mix.py",
   "test_slice": {
     "paragraphs": 1100,

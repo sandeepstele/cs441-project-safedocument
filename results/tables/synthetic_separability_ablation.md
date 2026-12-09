@@ -1,9 +1,9 @@
-**Progressive masking on the synthetic slice, with the trivial all-positive floor. Average precision stays at 1.000 throughout, so separability is in the generator's writing style rather than any surface cue.**
+**Progressive masking on the synthetic slice, with the trivial all-positive floor. Average precision holding at 1.000 throughout is the evidence for R-2: the separability is in the generator's writing style, not in any strippable token.**
 
-| model                              | n_paragraphs   | n_positive   | prevalence   | precision   | recall   | f2    | average_precision   |
-|:-----------------------------------|:---------------|:-------------|:-------------|:------------|:---------|:------|:--------------------|
-| all-positive (trivial floor)       | 434            | 138          | 0.318        | 0.318       | 1.000    | 0.700 | 0.318               |
-| tfidf+lr, + every number masked    | 434            | 138          | 0.318        | 0.993       | 1.000    | 0.999 | 1.000               |
-| tfidf+lr, + years and dates masked | 434            | 138          | 0.318        | 0.986       | 1.000    | 0.997 | 1.000               |
-| tfidf+lr, raw text                 | 434            | 138          | 0.318        | 0.979       | 1.000    | 0.996 | 1.000               |
-| tfidf+lr, release channels masked  | 434            | 138          | 0.318        | 0.993       | 1.000    | 0.999 | 1.000               |
+| slice_name     | model                              | n_documents   | n_paragraphs   | n_positive   | prevalence   | threshold   | tp   | fp   | fn   | tn   | precision   | recall   | f1    | f2    | false_positive_rate   | average_precision   | roc_auc   | brier   |
+|:---------------|:-----------------------------------|:--------------|:---------------|:-------------|:-------------|:------------|:-----|:-----|:-----|:-----|:------------|:---------|:------|:------|:----------------------|:--------------------|:----------|:--------|
+| test_synthetic | all-positive (trivial floor)       | 45            | 434            | 138          | 0.318        | 0.500       | 138  | 296  | 0    | 0    | 0.318       | 1.000    | 0.483 | 0.700 | 1.000                 | 0.318               | 0.500     | 0.682   |
+| test_synthetic | tfidf+lr, + every number masked    | 45            | 434            | 138          | 0.318        | 0.500       | 138  | 1    | 0    | 295  | 0.993       | 1.000    | 0.996 | 0.999 | 0.003                 | 1.000               | 1.000     | 0.016   |
+| test_synthetic | tfidf+lr, + years and dates masked | 45            | 434            | 138          | 0.318        | 0.500       | 138  | 1    | 0    | 295  | 0.993       | 1.000    | 0.996 | 0.999 | 0.003                 | 1.000               | 1.000     | 0.019   |
+| test_synthetic | tfidf+lr, raw text                 | 45            | 434            | 138          | 0.318        | 0.500       | 138  | 3    | 0    | 293  | 0.979       | 1.000    | 0.989 | 0.996 | 0.010                 | 1.000               | 1.000     | 0.024   |
+| test_synthetic | tfidf+lr, release channels masked  | 45            | 434            | 138          | 0.318        | 0.500       | 138  | 1    | 0    | 295  | 0.993       | 1.000    | 0.996 | 0.999 | 0.003                 | 1.000               | 1.000     | 0.018   |

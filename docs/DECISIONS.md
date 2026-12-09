@@ -1157,7 +1157,7 @@ claim the residual is topical alone.
 
 **Text quality is NOT the separator — a valuable negative result.** The
 OCR-noise proxy is near-identical across the slices (intra-word spaces per
-100 tokens: 1.705 for 2020 exhibits, 1.724 for UCSF McKinsey). OCR therefore
+100 tokens: 1.733 for 2020 exhibits, 1.755 for UCSF McKinsey). OCR therefore
 drops out of the margin budget entirely, and the earlier concern about it was
 misplaced.
 
@@ -1194,7 +1194,7 @@ masking being partial, which means the residual is subject matter plus
 unmasked person names.) The born-digital
 restriction was therefore *not* applied, and the reason is the second
 measurement: text quality is not a confound at all. Intra-word spaces per 100
-tokens are 1.705 for the 2020 exhibits against 1.724 for UCSF, so restricting
+tokens are 1.733 for the 2020 exhibits against 1.755 for UCSF, so restricting
 to born-digital text would have cost test positives to remove a confound that
 is not there.
 

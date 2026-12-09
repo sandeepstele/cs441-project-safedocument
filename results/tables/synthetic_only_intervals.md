@@ -1,9 +1,5 @@
-**Document-bootstrap intervals, synthetic test slice**
+**Document-level bootstrap intervals on the synthetic slice. Only 10 documents, so these are wide and the slice carries no headline claim.**
 
-| model             | threshold   | certified_on_val   | recall               | precision            |
-|:------------------|:------------|:-------------------|:---------------------|:---------------------|
-| all-positive      | 0.500       |                    | 1.000 [1.000, 1.000] | 0.318 [0.261, 0.375] |
-| all-negative      | 0.500       |                    | 0.000 [0.000, 0.000] | nan [nan, nan]       |
-| keyword-rule      | 0.000       | True               | 1.000 [1.000, 1.000] | 0.318 [0.261, 0.375] |
-| tfidf+lr          | 0.687       | True               | 0.971 [0.933, 1.000] | 0.993 [0.976, 1.000] |
-| embed(minilm)+mlp | 0.585       | True               | 0.906 [0.853, 0.953] | 0.862 [0.798, 0.917] |
+| model                     | recall               | precision            | average_precision    |
+|:--------------------------|:---------------------|:---------------------|:---------------------|
+| tfidf+lr [synthetic-only] | 1.000 [1.000, 1.000] | 0.979 [0.954, 1.000] | 1.000 [1.000, 1.000] |

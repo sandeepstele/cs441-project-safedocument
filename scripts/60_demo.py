@@ -27,10 +27,26 @@ def load_model(encoder: str):
     """
     import joblib
 
-    path = MODEL_DIR / f"embed_mlp_{encoder}.joblib"
-    if path.exists():
-        print(f"loaded trained model: {path}")
-        return joblib.load(path), encoder
+    # why: the saved bundle is whichever arm won on average precision, which
+    # on the frozen run is the LEXICAL model -- so this looks for any
+    # `*.joblib` in models/ rather than the hard-coded
+    # `embed_mlp_<encoder>.joblib` it used to demand. That filename was never
+    # written by anything: no script in the repository called `joblib.dump`,
+    # so this lookup always missed and the demo always served the keyword rule
+    # while announcing itself as the project's demo. The bundle carries its
+    # own arm name, threshold and encoder so the demo cannot disagree with the
+    # run that produced it.
+    bundles = sorted(MODEL_DIR.glob("*.joblib")) if MODEL_DIR.exists() else []
+    if bundles:
+        bundle = joblib.load(bundles[0])
+        if isinstance(bundle, dict) and "model" in bundle:
+            print(f"loaded trained model: {bundles[0].name}")
+            print(f"  arm       : {bundle.get('arm')}")
+            print(f"  threshold : {bundle.get('threshold')}")
+            print(f"  from commit: {bundle.get('git_commit', 'unknown')}")
+            return bundle["model"], bundle.get("encoder") or encoder
+        print(f"loaded trained model: {bundles[0].name}")
+        return bundle, encoder
 
     from safedoc.models.keyword import KeywordRule
 
@@ -40,18 +56,39 @@ def load_model(encoder: str):
 
 
 def frozen_threshold(model_name: str) -> float:
-    """Read the threshold fixed on real validation data, if one exists."""
-    path = TABLES / "threshold_calibration.csv"
-    if not path.exists():
-        print("WARNING: no frozen threshold; using 0.5, which is not calibrated.")
-        return 0.5
+    """Read the threshold fixed on real validation data, if one exists.
+
+    Args:
+        model_name: Substring of the arm name to look up.
+
+    Returns:
+        The RCPS-calibrated threshold for that arm, or 0.5 with a warning if
+        no calibration table is on disk.
+
+    # why: two tables are tried, not one. `threshold_calibration.csv` is
+    # produced by `scripts/55_training_mix.py`; it was previously produced
+    # only by `scripts/50_train_evaluate.py`, which has never run to
+    # completion, so this function silently returned 0.5 on every demo that
+    # has ever been launched. `training_mix_results.csv` is the fallback
+    # because it carries the same `threshold` column and is older.
+    """
     import pandas as pd
 
-    table = pd.read_csv(path)
-    row = table[table["model"].str.contains(model_name, case=False, na=False)]
-    if row.empty:
-        return float(table["threshold"].iloc[0])
-    return float(row["threshold"].iloc[0])
+    for name in ("threshold_calibration.csv", "training_mix_results.csv"):
+        path = TABLES / name
+        if not path.exists():
+            continue
+        table = pd.read_csv(path)
+        if "threshold" not in table.columns or "model" not in table.columns:
+            continue
+        row = table[table["model"].astype(str).str.contains(
+            model_name, case=False, na=False, regex=False)]
+        if not row.empty:
+            tau = float(row["threshold"].iloc[0])
+            print(f"frozen threshold for {model_name!r}: {tau} (from {name})")
+            return tau
+    print("WARNING: no frozen threshold; using 0.5, which is not calibrated.")
+    return 0.5
 
 
 def main() -> int:

@@ -1,0 +1,17 @@
+{
+  "run_at": "2026-12-09T15:37:59-06:00",
+  "git_commit": "8fc849490f90856351d2d77b0b8e6a2327590061-dirty",
+  "script": "scripts/59_synthetic_diagnostics.py",
+  "seed": 441,
+  "bootstrap_resamples": 10000,
+  "n_synthetic_train": 4053,
+  "n_synthetic_test": 434,
+  "n_synthetic_test_documents": 45,
+  "n_quality_paragraphs": 4191,
+  "tables_written": [
+    "text_quality_by_source",
+    "synthetic_only_results",
+    "synthetic_only_intervals",
+    "synthetic_separability_ablation"
+  ]
+}

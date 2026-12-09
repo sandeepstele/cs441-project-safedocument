@@ -32,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
 
 from freeze_lib import git_commit  # noqa: E402
 
+import joblib
 import numpy as np
 import pandas as pd
 from sklearn.metrics import average_precision_score
@@ -143,6 +144,7 @@ def main() -> int:
     }
 
     metrics, scored_frames, thresholds = [], {}, {}
+    fitted_models: dict = {}
 
     # Baselines, trained on nothing in particular, reported once.
     for name, model in (("all-positive", AllPositive()), ("all-negative", AllNegative()),
@@ -209,6 +211,7 @@ def main() -> int:
              args.encoder),
         ):
             name = f"{family} [{arm}]"
+            fitted_models[name] = fitted
 
             def score(frame, fitted=fitted, scorer=scorer):
                 texts = frame["text"].astype(str).tolist()
@@ -561,6 +564,48 @@ def main() -> int:
     print("\nWHAT THIS SLICE CAN SHOW")
     for k, v in power.items():
         print(f"  {k}: {round(v, 4) if isinstance(v, float) else v}")
+
+    # Persist the best arm and its calibrated threshold, so the demo can use
+    # them.
+    #
+    # why: this existed nowhere. `joblib.dump` appeared in no script in the
+    # repository, while `scripts/60_demo.py` loaded
+    # `models/embed_mlp_<encoder>.joblib` and read a frozen threshold from
+    # `threshold_calibration.csv` -- a table that `50_train_evaluate.py` has
+    # never produced, because that script has never run to completion. Both
+    # lookups failed silently into their fallbacks, so the demo had only ever
+    # run the KEYWORD RULE at an uncalibrated 0.5 while printing that it was
+    # the demo of this project. The graded deliverable existed as code and had
+    # never existed as a working demo.
+    #
+    # why: the saved arm is the best by average precision, which for the
+    # frozen run is the lexical model -- so the demo serves tfidf+lr, not the
+    # embedding model its old filename assumed. The file is named after the
+    # arm rather than the encoder for that reason.
+    MODEL_DIR = Path(__file__).resolve().parents[1] / "models"
+    MODEL_DIR.mkdir(parents=True, exist_ok=True)
+    best_fitted = fitted_models.get(best)
+    if best_fitted is not None:
+        slug = best.replace(" ", "_").replace("+", "_").replace("[", "").replace("]", "")
+        model_path = MODEL_DIR / f"{slug}.joblib"
+        joblib.dump({"model": best_fitted,
+                     "arm": best,
+                     "threshold": float(thresholds[best]),
+                     "encoder": args.encoder if "embed" in best else None,
+                     "git_commit": git_commit()}, model_path)
+        print(f"\nsaved best arm -> {model_path}")
+
+    # why: the demo reads its operating point from this table, so it is
+    # written even though training_mix_results.csv already carries a
+    # `threshold` column -- 60_demo.py looks for this filename, and pointing
+    # it at a one-row-per-model table keeps the lookup trivial.
+    save_table(pd.DataFrame([{"model": k, "threshold": float(v)}
+                             for k, v in sorted(thresholds.items())]),
+               "threshold_calibration",
+               caption="Operating point per model. Calibrated by RCPS on real "
+                       "validation paragraphs, except the trivial baselines "
+                       "(fixed by definition) and the keyword rule (hand-set "
+                       "at 'any marker present'; see ANY_MARKER_THRESHOLD).")
 
     # why: rule 5 -- a number without provenance cannot go in the report, and
     # this script produces the headline. It wrote no manifest until

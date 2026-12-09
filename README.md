@@ -224,10 +224,21 @@ skips work already on disk.
 .venv/bin/python scripts/freeze_test_set.py --write         # the one door to a frozen test set
 
 # --- experiments --------------------------------------------------------
-.venv/bin/python scripts/50_train_evaluate.py      # all models, all slices
-.venv/bin/python scripts/55_training_mix.py        # synthetic vs real vs mixed
+# NOTE: 50_train_evaluate.py is SUPERSEDED by 55 and has never run to
+# completion. Every number in the report comes from 55. Running 50 would
+# refit on a different split and overwrite tables 55 owns.
+.venv/bin/python scripts/55_training_mix.py        # headline: 3 arms, significance, sensitivity
+.venv/bin/python scripts/56_shortcut_battery.py    # source probe + crippled baselines
+.venv/bin/python scripts/57_strip_audit.py         # over-stripping audit
+.venv/bin/python scripts/58_annotator_structure.py # kappa against its own ceiling
+.venv/bin/python scripts/59_synthetic_diagnostics.py  # text quality, synthetic ablation
 
 # --- demo ---------------------------------------------------------------
+# 55 must have run first: it writes models/<best-arm>.joblib and
+# results/tables/threshold_calibration.csv, and the demo needs both. Trained
+# weights are gitignored, so a fresh clone has to train before it can demo --
+# without that, 60_demo falls back to the keyword rule at an uncalibrated 0.5
+# and says so on stdout.
 .venv/bin/python scripts/60_demo.py
 ```
 

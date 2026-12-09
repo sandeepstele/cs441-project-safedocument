@@ -11,6 +11,26 @@ The order here is the experimental protocol, not a convenience:
 Trivial baselines are always included. On the closest published task an
 all-positive baseline beat every trained classifier on F1, so a table without
 that row cannot be read.
+
+STATUS, recorded 2026-12-09: **this script has never run to completion, and it
+is superseded by `scripts/55_training_mix.py`.** None of its four outputs --
+`headline_results`, `threshold_calibration`, `per_category_recall`,
+`document_level` -- exists in any commit. Script 55 runs the same protocol
+across three training arms rather than one, and every number in the report
+comes from it; `threshold_calibration` and the per-category tables are now
+written by 55 under the same names.
+
+The one output nothing else produces is `document_level` -- metrics with the
+DOCUMENT as the unit rather than the paragraph. That is a real gap and it is
+stated as one in the report rather than quietly filled: document-level recall
+is mechanically more forgiving than paragraph-level recall
+(P(flagged | k confidential paragraphs) = 1 - (1 - recall)^k, so 96% at k = 2
+for a paragraph recall of 0.80), and offering it as evidence for the 0.90
+paragraph target would be a category error. It is worth reporting beside the
+headline, not instead of it.
+
+Do not run this script expecting it to agree with the report. It would refit
+on a different split and overwrite tables 55 owns.
 """
 
 from __future__ import annotations
