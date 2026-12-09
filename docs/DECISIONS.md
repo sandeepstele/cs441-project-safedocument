@@ -186,6 +186,37 @@ Class weighting stays as a default but is not reported as a separate win.
 
 ## UNDER REVIEW
 
+### R-8. MEASURED: the tie-breaker sides with the conservative annotator
+*2026-12-09, 161 of 209 validation disagreements ruled so far.*
+
+| Outcome | Count | Share |
+|---|---|---|
+| Sided with **A** (positive rate 10.2%) | 137 | **85.1%** |
+| Sided with **B** (positive rate 33.7%) | 24 | 14.9% |
+| Self-reported low confidence | 19 | 11.8% |
+| Ruled confidential overall | 26 | 16.1% |
+
+A stronger model, given the guideline and both annotators' stated reasons,
+agrees with the conservative reading five times out of six. The rulings also
+apply the guideline's specific rules rather than a general impression — one
+declines a paragraph because "the one quantified figure is redacted", which
+is rule 4 applied correctly.
+
+**Two things this settles.**
+
+1. **Annotator B is over-flagging, not annotator A under-flagging.** The
+   direction of the disagreement in R-7 now has an independent read on it.
+2. **Agreement-only labelling was approximately right.** Requiring both
+   annotators to say positive inherits A's conservatism, and the tie-breaker
+   says that conservatism is mostly correct. The bias is still disclosed, but
+   it is a small one rather than a systematic distortion.
+
+**What it does not settle.** This is a third model, not a human. It shares
+pre-training with annotator A, so some of the 85% could be family agreement
+rather than correctness. That is precisely why the blind human sample exists
+and why it remains the only source of the reported reliability figure.
+Flagging it here rather than letting the 85% read as validation.
+
 ### R-7. MEASURED: the two annotators disagree on the base rate, not at the margin
 *2026-12-09, full validation slice, 873 paragraphs, 81 documents.*
 
