@@ -186,6 +186,33 @@ Class weighting stays as a default but is not reported as a separate win.
 
 ## UNDER REVIEW
 
+### R-3. MEASURED: spreading the labelling budget removes the clustering penalty
+*2026-12-09.* The labelling budget is allocated round-robin across documents
+rather than by taking the first N paragraphs. Yield is extremely concentrated
+— a handful of exhibits carry most of the paragraphs — so a naive selection
+would label a few long documents exhaustively and leave the rest untouched.
+
+Measured effect of the round-robin rule on a 1,100-paragraph budget over a
+2,670-paragraph test slice:
+
+| | Value |
+|---|---|
+| Documents covered | **242 of 242 (100%)** |
+| Median paragraphs per document | **1** |
+| Expected confidential paragraphs | ~179 at the 16.3% validation prevalence |
+| Positives per document | ~0.74 |
+
+Because positives average well under one per document, the design effect
+`1 + (m-1)rho` collapses to 1 and the clustering penalty essentially
+disappears. The 95% half-width on recall is **+/-4.4 points instead of the
++/-7.1 points** a concentrated sample would have produced at rho = 0.3.
+
+This is the cheapest improvement to the measurement found anywhere in the
+project: it costs nothing, and it buys back most of what clustering would
+otherwise have taken. It does NOT change the conclusion in U-3 — the slice
+still cannot certify 0.90, which needs a measured 0.947 — but it materially
+tightens every interval in the report.
+
 ### R-2. MEASURED: the synthetic slice is separable by writing style alone
 *2026-12-09.* TF-IDF + logistic regression reaches **average precision 1.000**
 on the held-out synthetic slice — unseen companies, held-out generator family.
