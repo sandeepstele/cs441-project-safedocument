@@ -1,0 +1,18 @@
+{
+  "describes": "data/manifests/synthetic_factsheets.json",
+  "status": "RECONSTRUCTED, not recorded at write time",
+  "why": "This manifest was written before write_manifest recorded provenance (CLAUDE.md rule 5). It is deliberately NOT regenerated: overwriting it would orphan every fact_id already referenced by the generated paragraphs, silently invalidating labels on disk. The fields below are reconstructed from the filesystem and git history and are weaker evidence than a record written by the run itself. Manifests written from now on carry their own provenance block.",
+  "sha256": "0b375f06f6320564e2a6d80252e84ece27b70f15e9c4af78565dc259eb8f7e98",
+  "size_bytes": 295697,
+  "file_mtime": "2026-12-09T01:20:45-06:00",
+  "seed_recorded_in_manifest": 441,
+  "schema_version": 1,
+  "counts": {
+    "train": 40,
+    "test": 10
+  },
+  "head_commit_at_file_mtime": "2dedef375d2eb61a95c57ac4f994f075a4f2d56b",
+  "last_commit_touching_writer": "634b484f2bc0d0e3dc16866e92646818fedf2d55",
+  "caveat": "head_commit_at_file_mtime is inferred from commit timestamps, not observed. The tree may also have been dirty when the file was written, which cannot be recovered after the fact.",
+  "reconstructed_at": "2026-12-09T13:14:43-06:00"
+}

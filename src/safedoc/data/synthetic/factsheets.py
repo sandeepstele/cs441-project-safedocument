@@ -61,6 +61,7 @@ from __future__ import annotations
 
 import json
 import random
+from datetime import datetime, timezone
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -715,13 +716,18 @@ def to_manifest(pools: dict[str, list[Company]]) -> dict[str, Any]:
     # implemented in `generate._derive_label`. The manifest has to be readable
     # on its own by a TA or a reviewer who never opens the code, and the rule is
     # the one claim the whole synthetic design rests on.
-    # why: UNDOCUMENTED - this manifest carries the seed but no git commit and no
-    # timestamp, and neither does `scripts/20_generate_synthetic.py`, so it falls
-    # short of CLAUDE.md rule 5 (every artifact records commit, inputs,
-    # parameters, timestamp, row count). A reader cannot answer "which commit
-    # produced the fact sheets on disk?" from the artifact. Whether that was
-    # accepted deliberately or simply missed is not recorded anywhere.
-    """
+    # why: CLOSED - `write_manifest` now attaches a `provenance` block (commit,
+    # dirty flag, timestamp) and a `counts` block, so rule 5 is satisfied for
+    # any manifest written from here on. `to_manifest` itself stays pure and
+    # deterministic, which is why the provenance is added by the writer.
+    #
+    # why: the manifest ALREADY on disk predates this and carries no
+    # provenance. It is deliberately not rewritten -- overwriting it would
+    # orphan every `fact_id` already referenced by the generated paragraphs.
+    # Reconstructed provenance for that file is recorded separately in
+    # results/logs/synthetic_factsheets_provenance.json and is labelled
+    # reconstructed, not measured.
+"""
     return {
         "seed": SEED,
         "schema_version": 1,
@@ -758,6 +764,46 @@ def status_balance(pools: dict[str, list[Company]]) -> dict[str, dict[str, dict[
     return out
 
 
+def _provenance() -> dict[str, Any]:
+    """Describe the run writing the manifest: commit, dirty flag, timestamp.
+
+    Returns:
+        ``{"git_commit": str, "git_dirty": bool, "written_at": str}``.
+        ``git_commit`` is ``"unknown"`` and ``git_dirty`` is ``None`` when git
+        is unavailable, so recording provenance can never fail a generation run.
+
+    # why: CLAUDE.md rule 5 -- an artifact records the commit, inputs,
+    # parameters, timestamp and row count, or a reader cannot answer "which
+    # code produced the fact sheets on disk?". The manifest carried only the
+    # seed, which pins the RNG but not the generator that consumed it.
+    #
+    # why: `git_dirty` is recorded because a commit hash alone is misleading
+    # when the tree had uncommitted changes -- the named commit would not
+    # reproduce the artifact. A seed plus a dirty tree is not reproducible and
+    # the manifest should say so rather than imply otherwise.
+    """
+    import subprocess
+
+    try:
+        rev = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=Path(__file__).resolve().parents[4],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        dirty = bool(subprocess.run(
+            ["git", "status", "--porcelain"],
+            cwd=Path(__file__).resolve().parents[4],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip())
+    except Exception:
+        rev, dirty = "unknown", None
+    return {
+        "git_commit": rev,
+        "git_dirty": dirty,
+        "written_at": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
+    }
+
+
 def write_manifest(pools: dict[str, list[Company]], path: Path) -> Path:
     """Write the fact-sheet manifest, creating parent directories as needed.
 
@@ -775,7 +821,13 @@ def write_manifest(pools: dict[str, list[Company]], path: Path) -> Path:
     # already on disk. Treat an existing manifest as frozen.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(to_manifest(pools), indent=2, sort_keys=False) + "\n", encoding="utf-8")
+    manifest = to_manifest(pools)
+    # why: provenance is attached here rather than in `to_manifest` so that the
+    # pure serialiser stays deterministic and testable -- a commit hash and a
+    # timestamp would make its output differ on every call.
+    manifest["provenance"] = _provenance()
+    manifest["counts"] = {pool: len(companies) for pool, companies in pools.items()}
+    path.write_text(json.dumps(manifest, indent=2, sort_keys=False) + "\n", encoding="utf-8")
     return path
 
 
