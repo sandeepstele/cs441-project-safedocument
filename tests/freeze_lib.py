@@ -43,6 +43,19 @@ def load_test_paragraphs() -> pd.DataFrame:
             continue
         if "slice" not in df.columns:
             continue
+        # Only true paragraph shards count. A derived extract such as a
+        # review queue (data/interim/synthetic_disagreements.jsonl) carries
+        # para_id, slice and text -- a human has to read the paragraph to
+        # adjudicate it -- but no group_id, and schema.read backfills its
+        # label column as all-null. Counted as a shard it reported 28
+        # permanently unlabelled test paragraphs that do not exist, and the
+        # freeze could never be taken.
+        #
+        # group_id is the right discriminator because schema.validate
+        # requires it on every paragraph record and forbids it being null,
+        # while no derived artifact carries it.
+        if "group_id" not in df.columns or df["group_id"].isna().all():
+            continue
         hit = df[df["slice"].fillna("").str.startswith("test")]
         if not hit.empty:
             frames.append(hit)
