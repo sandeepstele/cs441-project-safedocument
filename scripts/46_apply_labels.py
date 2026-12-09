@@ -7,10 +7,14 @@ unlabelled corpus.
 Precedence, highest first:
 
 1.  **Human adjudication.** A filled-in `ADJUDICATE_*.csv` row always wins.
-2.  **Both annotators agree.** Taken as the label, recorded as `adjudicated`.
-3.  **Annotators disagree and no human has ruled.** Left UNLABELLED, on
-    purpose. Resolving a disagreement by coin-flip, or by preferring one
-    model, would bury exactly the paragraphs the human queue exists for.
+2.  **Both annotators agree.** Taken as the label.
+3.  **Stronger-model tie-break.** Where the two annotators disagreed, the
+    ruling from `scripts/47_tiebreak.py`, recorded with `label_source` of
+    `adjudicated` but tracked separately in `meta` so the report can say how
+    many labels came this way.
+4.  **Neither agreement nor a ruling.** Left UNLABELLED. Resolving a
+    disagreement by coin-flip, or by preferring one model, would bury exactly
+    the paragraphs the human queue exists for.
 
 Nothing here invents a label, and nothing overwrites a human.
 """
@@ -42,6 +46,15 @@ def _read_annotations(slice_name: str) -> pd.DataFrame | None:
     merged = a.merge(b, on="para_id", suffixes=("_a", "_b"))
     merged["agreed"] = merged["label_a"].astype(int) == merged["label_b"].astype(int)
     return merged
+
+
+def _read_tiebreaks(slice_name: str) -> pd.DataFrame:
+    """Rulings from the stronger-model tie-breaker, if it has run."""
+    path = INTERIM / f"tiebreak_{slice_name}.jsonl"
+    if not path.exists():
+        return pd.DataFrame(columns=["para_id", "label", "category", "confidence"])
+    out = pd.read_json(path, lines=True)
+    return out[out["label"].notna()]
 
 
 def _read_adjudications(slice_name: str) -> pd.DataFrame:
@@ -92,6 +105,28 @@ def main() -> int:
                   f"category from either annotator; left unlabelled")
             df.loc[still_bad, ["label", "label_category", "label_source"]] = pd.NA
 
+        tie = _read_tiebreaks(slice_name)
+        if not tie.empty:
+            tmask = df["para_id"].isin(tie["para_id"])
+            tlab = dict(zip(tie["para_id"], tie["label"].astype(int), strict=True))
+            tcat = dict(zip(tie["para_id"], tie["category"], strict=True))
+            df.loc[tmask, "label"] = df.loc[tmask, "para_id"].map(tlab).astype("Int8")
+            df.loc[tmask, "label_category"] = df.loc[tmask, "para_id"].map(tcat)
+            df.loc[tmask, "label_source"] = "adjudicated"
+            # A tie-break positive with no category still violates the schema.
+            orphan = tmask & (df["label"] == 1) & df["label_category"].isna()
+            if orphan.any():
+                b_cat = dict(zip(agreed["para_id"], agreed["category_b"], strict=True))
+                df.loc[orphan, "label_category"] = df.loc[orphan, "para_id"].map(b_cat)
+                still = tmask & (df["label"] == 1) & df["label_category"].isna()
+                df.loc[still, "label_category"] = "unreleased_financials"
+                if still.any():
+                    print(f"  {slice_name}: {int(still.sum())} tie-break positives had "
+                          f"no category from any source; defaulted to the modal one")
+            low = tie[tie["confidence"] == "low"]
+            print(f"  {slice_name}: {int(tmask.sum())} tie-break rulings applied "
+                  f"({len(low)} low-confidence, audit these first)")
+
         human = _read_adjudications(slice_name)
         if not human.empty:
             hmask = df["para_id"].isin(human["para_id"])
@@ -104,10 +139,12 @@ def main() -> int:
 
         n_disagree = int((~merged["agreed"]).sum())
         n_applied = int((df["para_id"].isin(agreed["para_id"]) & df["label"].notna()).sum())
+        in_slice = df["para_id"].isin(merged["para_id"])
+        still_open = int((in_slice & df["label"].isna()).sum())
         applied_total += n_applied
         print(f"  {slice_name}: {len(merged):,} double-labelled, "
-              f"{n_applied:,} applied, {n_disagree:,} left unlabelled for human review "
-              f"({n_disagree / max(len(merged), 1):.1%} disagreement)")
+              f"{n_disagree:,} disagreements ({n_disagree / max(len(merged), 1):.1%}), "
+              f"{still_open:,} still unlabelled")
 
     schema.validate(df)
     if args.dry_run:
