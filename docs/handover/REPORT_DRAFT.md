@@ -300,10 +300,9 @@ comparison that survives Holm would then be +0.037 F2 rather than +0.491, the
 same order as the two comparisons that returned p = 0.43 and p = 0.49. The
 `tfidf+lr` versus all-positive contrast on **AP** (0.720 against the 0.342
 floor) is the claim that does not depend on this, and is the one to lead with.
-The keyword rule at 0.731 precision, which
-gets there by flagging almost nothing (recall 0.231) — and the trained model
-beats it decisively on F2, the one pre-declared comparison that survives Holm
-correction (adjusted p = 0.0005).
+The keyword rule's 0.731 precision is reached by flagging almost nothing
+(recall 0.231, 30 of 873 validation paragraphs matched). Read it as the
+behaviour of a rule with near-zero coverage, not as a precision result.
 
 **The headline sentence of the report.** No configuration is usable as an
 automatic filter. At an operating point that catches ~90% of confidential
@@ -693,20 +692,24 @@ paragraphs were agreed and so bypassed adjudication.
 
 ### Further limitations the audit established
 
-9. **The adjudicator is not independent.** Same model family as annotator A,
+*Numbering continues from section 5. Section 5 ends at item 10, so these begin
+at 11; cross-references elsewhere in this document that cite "limitation 11"
+or "limitation 14" refer to this block.*
+
+11. **The adjudicator is not independent.** Same model family as annotator A,
    sees both annotators' labels and rationales, and its prompt carries a
    standing instruction restating annotator B's diagnosed failure mode. It
    resolved 65.7% of test disagreements (82.8% on validation) toward
    annotator A. Any reading of that lean as evidence about which annotator was
    right is circular, and R-8's conclusions on that point are withdrawn.
-10. **Only the disagreements were adjudicated.** 832 of 1,100 test paragraphs
+12. **Only the disagreements were adjudicated.** 832 of 1,100 test paragraphs
     (76%) carry `AND(A, B)` and were never reviewed by a third opinion. Because
     a positive requires both annotators to agree and A's rate is 26.4% against
     B's 48.9%, **A is the binding constraint on the entire positive class**: any
     content type A systematically misses is permanently a negative, which
     inflates recall (an undiscovered positive cannot be a false negative) and
     deflates precision.
-11. **Length is an unreported confound that beats a reported baseline.**
+13. **Length is an unreported confound that beats a reported baseline.**
     Ranking paragraphs by word count alone gives **AUC 0.730 and AP 0.532** on
     the frozen test slice, against the keyword rule's AP 0.439 and the 0.342
     prevalence floor. Prevalence by length quintile runs 0.115 to 0.614. The
@@ -716,7 +719,7 @@ paragraphs were agreed and so bypassed adjudication.
     lines only, so documents whose extracted text has none survive as a single
     "paragraph" — the longest in the test slice is **25,897 words**, and 232
     paragraphs exceed 200 words.
-12. **The clustering penalty is understated, and the analytic route to fixing
+14. **The clustering penalty is understated, and the analytic route to fixing
     it does not work.** The published design effect uses the arithmetic mean of
     positives per document where unequal clusters require the Kish mean (2.17
     against 7.53, maximum 25 positives in one document). But substituting the
@@ -732,13 +735,13 @@ paragraphs were agreed and so bypassed adjudication.
     effect of 2.23, effective n 168, and a required measured recall of 0.938**
     to certify 0.90. The conclusion ("measures but cannot certify") is
     unchanged; the claim that the clustering penalty is mild is withdrawn.
-13. **A quarter of the headline slice was never confidential.** 17 of 242 test
+15. **A quarter of the headline slice was never confidential.** 17 of 242 test
     documents are public-register material — Microsoft earnings-call
     transcripts, published Inside AdWords blog posts, SEC filing text, news
     and court filings — contributing 279 paragraphs (25.4%) at 0.075
     prevalence against 0.432 for the remainder. The slice is a two-population
     mixture and its single headline prevalence describes neither population.
-14. **Production artifacts survive into the frozen test text, and the residue
+16. **Production artifacts survive into the frozen test text, and the residue
     has no single size.** How many paragraphs still carry a production ID
     depends on how hard you look: a narrow pattern over the known prefixes
     finds 27 (2.5%) at **96.3% positive prevalence** against 32.6%; a broader
@@ -752,7 +755,7 @@ paragraphs were agreed and so bypassed adjudication.
     the test suite. The decisive test is not a better pattern but re-scoring
     every arm on the paragraphs with no residue at all, at unchanged
     thresholds; that is in progress.
-15. **Pre-training contamination is visible, not hypothetical.** These are
+17. **Pre-training contamination is visible, not hypothetical.** These are
     among the most-publicised exhibits of the decade. Of annotator A's 1,100
     test rationales, 12.4% name the defendant company and 6.4% assert the
     public status of content ("publicly available", "widely reported") — one
@@ -760,7 +763,7 @@ paragraphs were agreed and so bypassed adjudication.
     a negative only when *the paragraph's own text* shows the information was
     public; the annotators are instead recalling it. The headline is therefore
     an upper bound for an uncontaminated corpus.
-16. **`group_id` does not link document families.** `deduplicate` runs before
+18. **`group_id` does not link document families.** `deduplicate` runs before
     `assign_groups` and removes the second copy of any repeated text, so the
     family-linking branch is unreachable and `group_id` collapses to
     company-plus-document: 0 of 323 exhibit groups span more than one document.
