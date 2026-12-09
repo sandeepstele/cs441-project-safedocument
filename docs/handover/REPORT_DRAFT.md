@@ -382,11 +382,46 @@ The keyword rule's 0.731 precision is reached by flagging almost nothing
 (recall 0.231, 30 of 873 validation paragraphs matched). Read it as the
 behaviour of a rule with near-zero coverage, not as a precision result.
 
-**The headline sentence of the report.** No configuration is usable as an
-automatic filter. At an operating point that catches ~90% of confidential
-paragraphs, roughly one flag in two is a false alarm. That is the honest
-answer to "does this work?", and it is why the demo flags paragraphs for a
-human and reports a proportion rather than returning a verdict.
+**The headline sentence of the report.** *A within-corpus evaluation cannot
+see the failure mode that decides whether this is deployable, and the fix
+costs one external all-negative slice.*
+
+Everything above this line was measured on a slice whose negatives come from
+the same documents as its positives. That evaluation is internally valid and
+structurally blind to false alarms on text unlike the training corpus. When
+the selected arm — `tfidf+lr [real-only]`, the best on average precision — is
+pointed at 3,576 paragraphs of ordinary 2025-26 SEC filing prose, every one a
+known negative, it flags **1,458 of them: a false-alarm rate of 0.408**
+[0.354, 0.454]. Two paragraphs in five of routine public business writing.
+
+The finding is not that number on its own. It is that **the frozen internal
+table ranks the fix below the problem**:
+
+| | AP | Precision | Recall | F2 | Public flag rate |
+|---|---|---|---|---|---|
+| tfidf+lr real-only | **0.720** | **0.475** | 0.894 | 0.759 | 0.408 |
+| tfidf+lr real+edgar *(exploratory)* | 0.664 | 0.420 | **0.973** | **0.770** | **0.042** |
+
+Lower average precision, lower precision, higher recall, the best F2 of any
+arm, and **a tenth of the false alarms**. A reader with only the internal
+table picks the arm that is ten times worse at the task the system exists to
+do. That is a result about evaluation design, not about these two models.
+
+Three things stated precisely rather than glossed. The `real+edgar` arm
+arrived after unblinding, sits outside the pre-declared family, and carries no
+significance claim. The public slice was frozen with its own digest and
+timestamp (`32d09f281a4c`, 16:06, commit `bcb15c1`) **before** it was scored,
+so the flag rate cannot have been chosen by trying corpora until one flattered
+the model. And the pre-declared comparison stands exactly as reported —
+"measured the wrong thing for deployment" is a different and more interesting
+criticism than "measured it wrong".
+
+**The earlier conclusion is still true and is now subordinate to this one.** No
+configuration is usable as an automatic filter: at an operating point catching
+~90% of confidential paragraphs, roughly one flag in two is a false alarm on
+the internal slice. That is why the demo flags paragraphs for a human and
+reports a proportion rather than returning a verdict. But it understates the
+problem, because it is measured where the model is strongest.
 
 **Corroboration, claimed narrowly.** The planning research inferred, before
 any of our data was labelled, that recall near 0.90 on real documents would

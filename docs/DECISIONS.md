@@ -282,6 +282,12 @@ measurably change F2 at this one operating point.
 
 **Three things the report should state plainly.**
 
+0. **A within-corpus evaluation is blind to the failure that decides
+   deployability.** See R-19: the selected arm flags 40.8% of 3,576 known-
+   negative public filing paragraphs, against 4.2% for an arm trained with
+   real public negatives — which the internal table ranks *below* it on
+   average precision and precision. This supersedes item 1 as the headline;
+   item 1 remains true and is now the within-slice special case.
 1. **No configuration is usable as an automatic filter.** At the operating
    point that catches ~90% of confidential paragraphs, roughly one flag in
    two is a false alarm. That supports the design the demo already takes —
