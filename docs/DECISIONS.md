@@ -9,6 +9,45 @@ on but cheap to change · `OPEN` needs a human.
 
 ---
 
+## RULED
+
+### R-20. Hosted models annotate; they do not score. UCSF labelling unblocked
+*Ruled by Sandeep, 2026-12-09.* The hard constraint in `CLAUDE.md` read "Real
+internal paragraphs never go into a third-party or hosted API prompt." Taken
+literally that forbade labelling the 648 UCSF paragraphs, which
+`DATA_STATEMENT.md` classifies "Real internal: training only".
+
+The wording was stricter than the project's own practice, and retroactively
+condemned its headline labels: the Google trial exhibits are also "Real
+internal" and every one of their 1,100 test labels was made by Claude Haiku
+and Gemini Flash through the direct APIs. A rule that forbids what the
+project already did, and depends on, is not a constraint — it is a latent
+contradiction waiting to be discovered by whoever reads the data statement
+next.
+
+**The line that actually carries the privacy argument** is not "hosted or
+not". It is:
+- **annotation** — the project's own pipeline, one fixed prompt, logged,
+  row-counted, disclosed in the data statement — is permitted on real
+  internal paragraphs;
+- **scoring** — running a hosted model as a classifier on test paragraphs —
+  is not, for any baseline, because it would make the test set a hosted
+  model's training-adjacent input and void the comparison;
+- **ad-hoc pasting** — corpus text into a Claude Code or agent prompt,
+  including a subagent's — is not, because it is unlogged and undisclosable.
+
+`CLAUDE.md` now says this. **What would reverse it:** course staff ruling that
+model-assisted annotation is unacceptable for test labels (O-1, still
+unasked), which would cost the test labels themselves, not just UCSF.
+
+**This unblocks the proper resolution of O-7.** The answer to "UCSF is
+collected and never trained on" was never to assume 648 internal McKinsey and
+Mallinckrodt paragraphs are negative — O-7 argues at length why that
+assumption is unsafe, and measured a marker hit rate to prove it. The answer
+is to label them. `scripts/64_label_ucsf.py` is in progress.
+
+---
+
 ## OPEN — needs Sandeep or the course staff
 
 ### O-1. TA approval of the test-data design `BLOCKING RISK`
@@ -27,14 +66,18 @@ trial exhibits acceptable as a *test* set, (c) is model-assisted annotation
 with human adjudication acceptable for the test labels. This is the single
 largest unretired risk in the project.
 
-### O-2. `SEC_IDENTITY`
-Empty in `.env`. The SEC requires a real name and working contact email on every
-EDGAR request. A privacy plugin correctly refused to let an agent write
-Sandeep's address into a config file, and routing around that would be wrong:
-the address goes to a third party, so it is his call.
+### O-2. CLOSED `SEC_IDENTITY` — set, and the pull changed the conclusion
+*Closed 2026-12-09.* Sandeep supplied `ss348@illinois.edu` for the EDGAR
+User-Agent and the pull ran. `.env` is gitignored and verified so; the address
+is used for nothing else.
 
-**Action:** set `SEC_IDENTITY="<name> <netid>@illinois.edu"` in `.env`. EDGAR is
-then a ~10-minute pull. Not on the critical path.
+It was described above as "not on the critical path". That was wrong, and the
+error is worth keeping visible: the ~10-minute pull it unblocked produced
+R-19, the finding the report now leads with. The arm selected on internal
+average precision flags 1,458 of 3,576 known-negative SEC paragraphs (0.408);
+the EDGAR-trained arm flags 149 (0.042). The cheapest measurement in the
+project overturned its recommendation.
+<!-- traceable: scripts/12_fetch_edgar.py, scripts/55_training_mix.py, commit bcb15c1 -->
 
 ### O-3. Human-human double-labelled sample `TIME-SENSITIVE`
 Two human team members must independently label a random sample of at least 50

@@ -65,8 +65,22 @@ figure that a later session quotes as current*. Prioritise accordingly.
 
 ## Hard constraints — do not violate
 
-- Real internal paragraphs never go into a third-party or hosted API prompt.
-  Test paragraphs never go to a hosted API for any baseline.
+- Hosted models may be used as ANNOTATORS, never as BASELINES on test data,
+  and corpus text never goes into an agent conversation. Concretely: the
+  project's own annotation pipeline (`scripts/40_label_real.py`,
+  `scripts/64_label_ucsf.py`) may send real internal paragraphs to the direct
+  Anthropic and Google APIs, because that is how every existing label was
+  made. Test paragraphs never go to a hosted API to be *scored* — not for the
+  zero-shot baseline, not for any other. And no corpus text is ever pasted
+  into a Claude Code or agent prompt, including a subagent's.
+  # why: ruled by Sandeep 2026-12-09, unblocking the 648 unlabelled UCSF
+  # paragraphs. The earlier wording ("real internal paragraphs never go into a
+  # third-party or hosted API prompt") was stricter than the project's own
+  # practice and would have retroactively condemned the headline test labels:
+  # the Google exhibits are "Real internal" in DATA_STATEMENT.md and were
+  # labelled through Claude Haiku and Gemini Flash. The distinction that
+  # actually carries the privacy argument is annotation (controlled, logged,
+  # disclosed in the data statement) versus scoring and ad-hoc pasting.
 - The corpus contains real employees' names, emails and phone numbers. It stays
   off public repositories. Publish document IDs, paragraph offsets, labels and
   download scripts — never bulk text.
