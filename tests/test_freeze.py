@@ -60,15 +60,29 @@ def test_frozen_slices_have_not_changed():
     if frozen is None:
         pytest.skip("nothing frozen yet; the previous test reports that")
 
+    # why: dates are read PER SLICE, falling back to the manifest's own date
+    # for entries written before per-slice stamping existed. The manifest can
+    # now hold more than one freeze event -- `test_real_internal` frozen
+    # before it was scored, `test_real_public` added later -- and a single
+    # top-level date would misreport both. What is NOT relaxed is the
+    # guarantee: a test slice present on disk must still appear in the
+    # manifest with a matching digest, so a new slice cannot be scored without
+    # first being frozen and dated.
     drifted = []
     for name, now in sorted(digests.items()):
         before = frozen["slices"].get(name)
         if before is None:
-            drifted.append(f"  {name}: not in the freeze (added after {frozen['frozen_at']})")
+            drifted.append(
+                f"  {name}: on disk but NOT in the freeze. Freeze it before "
+                f"scoring it, or the flag rate could have been chosen by "
+                f"trying corpora until one flattered the model "
+                f"(manifest first frozen {frozen['frozen_at']})"
+            )
             continue
+        when = before.get("frozen_at", frozen["frozen_at"])
         if before["digest"] != now["digest"]:
             drifted.append(
-                f"  {name}: changed since {frozen['frozen_at']}\n"
+                f"  {name}: changed since {when}\n"
                 f"      {classify_drift(before, now)}"
             )
     for name in sorted(set(frozen["slices"]) - set(digests)):

@@ -30,7 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
 
-from freeze_lib import git_commit  # noqa: E402
+from freeze_lib import code_provenance, git_commit  # noqa: E402
 
 import joblib
 import numpy as np
@@ -142,6 +142,28 @@ def main() -> int:
         "real-only": real_train,
         "mixed": pd.concat([synth, real_train], ignore_index=True),
     }
+
+    # why: a fourth arm, added once SEC EDGAR finally unblocked. It is the
+    # original design: real PUBLIC negatives, the role UCSF was standing in
+    # for and never filled (O-7). It is the direct test of the project's one
+    # failing target -- every arm misses precision 0.75, and genuine public
+    # business prose is the negative class the models have never seen.
+    #
+    # why: adding an arm does NOT disturb the other three. Each arm is fitted
+    # independently and calibrated on the same held-out `calib` frame, so the
+    # frozen three-arm comparison is bit-identical with or without this. What
+    # it cannot join is the PRE-DECLARED FAMILY: it arrived after the test set
+    # was unblinded, so its comparisons are descriptive only, exactly like the
+    # length baseline.
+    edgar_train_path = PROCESSED / "edgar_train.parquet"
+    edgar_train = None
+    if edgar_train_path.exists():
+        edgar_train = schema.read(edgar_train_path)
+        edgar_train = edgar_train[edgar_train["label"].notna()]
+        arms["real+edgar [exploratory]"] = pd.concat(
+            [real_train, edgar_train], ignore_index=True)
+        print(f"edgar train        {len(edgar_train):,} public negatives "
+              f"({edgar_train['group_id'].nunique()} companies)")
 
     metrics, scored_frames, thresholds = [], {}, {}
     fitted_models: dict = {}
@@ -311,6 +333,66 @@ def main() -> int:
                        f"sits beside precision because the two move together.")
     print(f"\nPER-SOURCE, {best}")
     print(by_source.to_string(index=False))
+
+    # The false-alarm slice: how often does each arm fire on ordinary public
+    # business prose?
+    #
+    # why: this is the measurement the project has never had. Every negative
+    # in the headline comes from the same exhibit documents as the positives,
+    # so nothing until now said how often the system fires on text that is
+    # simply public. 3,585 paragraphs of real 2025-26 SEC filings at a TRUE
+    # PREVALENCE OF ZERO answer it with no label decisions and no
+    # adjudication: every flag is a false alarm by construction.
+    #
+    # why: scored at the SAME frozen thresholds as the headline. A threshold
+    # re-fitted per slice would measure nothing -- the question is what the
+    # deployed operating point does on new text.
+    #
+    # why: reported as a FLAG RATE, never as precision. At zero prevalence
+    # precision is undefined (no true positives are possible) and recall has
+    # no denominator. This table is never pooled with a labelled slice.
+    edgar_test_path = PROCESSED / "edgar_test.parquet"
+    if edgar_test_path.exists():
+        pub = schema.read(edgar_test_path)
+        fa_rows = []
+        for name in sorted(scored_frames):
+            tau = thresholds[name]
+            texts = pub["text"].astype(str).tolist()
+            if name == "length-only":
+                sc = _length_score(pub)
+            elif name in fitted_models:
+                fm = fitted_models[name]
+                sc = (fm.predict_proba(encode(texts, encoder=args.encoder))[:, 1]
+                      if "embed" in name else fm.predict_proba(texts)[:, 1])
+            else:
+                base = {"all-positive": AllPositive(), "all-negative": AllNegative(),
+                        "keyword-rule": KeywordRule()}.get(name)
+                if base is None:
+                    continue
+                sc = base.fit(texts).predict_proba(texts)[:, 1]
+            flagged = int((sc >= tau).sum())
+            frame = pub.assign(score=sc, pred=(sc >= tau).astype(int))
+            ci = bs.document_bootstrap(
+                frame, lambda d: float((d["pred"] == 1).mean()),
+                n_resamples=N_RESAMPLES)
+            fa_rows.append({
+                "model": name, "threshold": float(tau),
+                "n_paragraphs": len(pub), "n_documents": pub["doc_id"].nunique(),
+                "n_flagged": flagged,
+                "flag_rate": flagged / len(pub),
+                "flag_rate_ci": f"[{ci['low']:.3f}, {ci['high']:.3f}]"})
+        fa = pd.DataFrame(fa_rows)
+        save_table(fa, "false_alarm_public",
+                   caption=f"Flag rate on {len(pub):,} SEC EDGAR filing "
+                           f"paragraphs from {pub['group_id'].nunique()} "
+                           f"companies, TRUE PREVALENCE ZERO, at the same "
+                           f"frozen thresholds as the headline. Every flag is "
+                           f"a false alarm. Precision and recall are undefined "
+                           f"here and deliberately absent; never pool this "
+                           f"slice with a labelled one.")
+        print(f"\nFALSE ALARM RATE on public filings ({len(pub):,} paragraphs, "
+              f"prevalence 0)")
+        print(fa.to_string(index=False))
 
     # Leakage sensitivity: does residual production-ID text carry the result?
     #
@@ -615,7 +697,7 @@ def main() -> int:
     MANIFESTS.mkdir(parents=True, exist_ok=True)
     (MANIFESTS / "training_mix.json").write_text(json.dumps({
         "run_at": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
-        "git_commit": git_commit(),
+        **code_provenance(["scripts/55_training_mix.py", "src/safedoc"]),
         "script": "scripts/55_training_mix.py",
         "test_slice": {"paragraphs": int(len(test)),
                        "documents": int(test["doc_id"].nunique()),

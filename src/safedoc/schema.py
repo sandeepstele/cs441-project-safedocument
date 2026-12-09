@@ -117,6 +117,18 @@ LABEL_SOURCES = (
     "human_b",
     "adjudicated",   # post-disagreement resolution; the gold column
     "rule",          # keyword rule, diagnostics only
+    # why: SEPARATE from "rule", and the distinction is load-bearing rather
+    # than cosmetic. "rule" means the keyword CLASSIFIER, and
+    # `tests/test_data_contract.py` refuses it on any test paragraph because
+    # scoring a model against labels the baseline produced is circular.
+    # "public_by_construction" means a label that follows from provenance
+    # alone: a paragraph taken from a filed SEC document is public because it
+    # was published, which is a fact about where the text came from and not a
+    # prediction about its content. The EDGAR slices carried "rule" and
+    # tripped that test -- correctly, because neither the test nor a reader
+    # could tell the two meanings apart from one string. Loosening the test
+    # would have removed a real protection to fix a naming collision.
+    "public_by_construction",
 )
 
 

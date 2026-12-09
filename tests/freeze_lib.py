@@ -186,11 +186,54 @@ def git_commit() -> str:
         sha = out.stdout.strip()
     except Exception:
         return "unknown"
+    return f"{sha}-dirty" if _is_dirty() else sha
+
+
+def _is_dirty(paths: list[str] | None = None) -> bool:
+    """Whether the tree, or just `paths`, has uncommitted changes.
+
+    Args:
+        paths: Repo-relative paths to limit the check to. None checks
+            everything.
+
+    Returns:
+        True if `git status --porcelain` reports anything for that scope.
+    """
     try:
         status = subprocess.run(
-            ["git", "status", "--porcelain"],
+            ["git", "status", "--porcelain", "--"] + (paths or ["."]),
             cwd=config.ROOT, capture_output=True, text=True, check=True,
         )
-        return f"{sha}-dirty" if status.stdout.strip() else sha
+        return bool(status.stdout.strip())
     except Exception:
-        return sha
+        return False
+
+
+def code_provenance(paths: list[str]) -> dict:
+    """Commit plus whether the CODE THAT RAN was committed at the time.
+
+    Args:
+        paths: Repo-relative paths of the code whose state matters -- the
+            script itself and the package it imports.
+
+    Returns:
+        ``{"git_commit", "code_paths", "code_dirty", "tree_dirty"}``.
+
+    # why: `git_commit`'s whole-tree dirty flag is correct but, in this
+    # project, almost always on: several sessions work in one checkout, so
+    # somebody else's in-flight file makes every run look unreproducible even
+    # when the code that produced the numbers is fully committed. A flag that
+    # is always set carries no information.
+    #
+    # why: `code_dirty` is the flag that actually answers the question a
+    # replicator asks -- "does the named commit contain the code that made
+    # these numbers?" -- because it is scoped to that code. `tree_dirty` is
+    # kept beside it so the broader caveat is not lost: other uncommitted
+    # files could still have changed an input.
+    """
+    return {
+        "git_commit": git_commit().removesuffix("-dirty"),
+        "code_paths": list(paths),
+        "code_dirty": _is_dirty(paths),
+        "tree_dirty": _is_dirty(),
+    }

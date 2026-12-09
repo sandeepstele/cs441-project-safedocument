@@ -227,8 +227,15 @@ def to_paragraphs(documents: list[EdgarDocument], *, slice_name: str,
 
     Returns:
         :class:`safedoc.schema.Paragraph` records with ``label`` 0,
-        ``label_source`` ``"rule"`` and ``label_confidence`` 1.0 -- the one
-        place in the project where a label is asserted rather than annotated.
+        ``label_source`` ``"public_by_construction"`` and
+        ``label_confidence`` 1.0 -- the one place in the project where a label
+        is asserted rather than annotated.
+
+        The source value is deliberately NOT ``"rule"``, which means the
+        keyword classifier and is refused on any test paragraph as circular.
+        This label follows from provenance: the text was filed publicly with
+        the SEC, so it is public because of where it came from, not because
+        anything predicted its content.
     """
     # why: `is_email=False` is asserted rather than left to auto-detection.
     # A filing is never email, and segment's auto-detection only has to see a
@@ -254,7 +261,7 @@ def to_paragraphs(documents: list[EdgarDocument], *, slice_name: str,
         )
         for record in records:
             record.label = 0
-            record.label_source = "rule"
+            record.label_source = "public_by_construction"
             record.label_confidence = 1.0
         paragraphs.extend(records)
     return paragraphs
