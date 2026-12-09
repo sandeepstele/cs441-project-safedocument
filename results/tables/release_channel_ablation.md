@@ -1,6 +1,0 @@
-**Release-channel ablation on the synthetic slice: how much of the lexical model's score came from the generator citing how a fact was made public**
-
-| slice_name     | model                              | n_documents   | n_paragraphs   | n_positive   | prevalence   | threshold   | tp   | fp   | fn   | tn   | precision   | recall   | f1    | f2    | false_positive_rate   | average_precision   | roc_auc   | brier   |
-|:---------------|:-----------------------------------|:--------------|:---------------|:-------------|:-------------|:------------|:-----|:-----|:-----|:-----|:------------|:---------|:------|:------|:----------------------|:--------------------|:----------|:--------|
-| test_synthetic | tfidf+lr (raw text)                | 45            | 434            | 138          | 0.318        | 0.500       | 138  | 3    | 0    | 293  | 0.979       | 1.000    | 0.989 | 0.996 | 0.010                 | 1.000               | 1.000     | 0.027   |
-| test_synthetic | tfidf+lr (release channels masked) | 45            | 434            | 138          | 0.318        | 0.500       | 138  | 1    | 0    | 295  | 0.993       | 1.000    | 0.996 | 0.999 | 0.003                 | 1.000               | 1.000     | 0.021   |
