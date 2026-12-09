@@ -29,7 +29,7 @@ import numpy as np
 import pandas as pd
 
 from safedoc import schema
-from safedoc.config import INTERIM, PROCESSED, SEED
+from safedoc.config import PROCESSED, SEED
 from safedoc.eval import bootstrap as bs
 from safedoc.eval.metrics import evaluate_slice, rcps_threshold, results_table
 from safedoc.eval.report import save_table
@@ -49,38 +49,20 @@ from safedoc.models.splits import assert_disjoint, freeze_hash
 from safedoc.models.tfidf_lr import build_model
 
 
-def load_real_labels(slice_name: str) -> pd.DataFrame:
-    """Adjudicated labels where both annotators agree; nothing else.
+def labelled_slice(df: pd.DataFrame, slice_name: str) -> pd.DataFrame:
+    """Return the labelled paragraphs of a slice, straight from the shard.
 
-    A paragraph the two annotators split on is left out rather than resolved
-    by coin-flip, so the disagreements stay visible as the human queue they
-    are.
+    Labels are read from the paragraph shard rather than re-derived from the
+    raw annotation files. `scripts/46_apply_labels.py` is the single place
+    that decides what a paragraph's gold label is, applying human
+    adjudication over agreement over tie-break; re-deriving here would
+    silently ignore the tie-break rulings and quietly evaluate on the subset
+    two models happened to agree on, which is the biased-easy subset this
+    design went out of its way to avoid.
     """
-    a_path = INTERIM / f"labels_{slice_name}_llm_a.jsonl"
-    b_path = INTERIM / f"labels_{slice_name}_llm_b.jsonl"
-    if not a_path.exists():
-        return pd.DataFrame()
-    a = pd.read_json(a_path, lines=True).dropna(subset=["label"])
-    if not b_path.exists():
-        a = a.assign(agreed=True, provisional=True)
-        return a[["para_id", "label", "category", "agreed", "provisional"]]
-    b = pd.read_json(b_path, lines=True).dropna(subset=["label"])
-    merged = a.merge(b, on="para_id", suffixes=("_a", "_b"))
-    merged["agreed"] = merged["label_a"].astype(int) == merged["label_b"].astype(int)
-    out = merged[merged["agreed"]].rename(
-        columns={"label_a": "label", "category_a": "category"}
-    )
-    return out[["para_id", "label", "category", "agreed"]].assign(provisional=False)
-
-
-def attach(df: pd.DataFrame, labels: pd.DataFrame) -> pd.DataFrame:
-    if labels.empty:
-        return df.iloc[0:0]
-    out = df.merge(labels[["para_id", "label", "category"]], on="para_id",
-                   suffixes=("_old", ""))
-    out["label"] = out["label"].astype("Int8")
-    out["label_category"] = out["category"]
-    return out.drop(columns=[c for c in out.columns if c.endswith("_old")] + ["category"])
+    block = df[(df["slice"] == slice_name) & df["label"].notna()].copy()
+    block["label"] = block["label"].astype("Int8")
+    return block
 
 
 def main() -> int:
@@ -95,10 +77,8 @@ def main() -> int:
     synth = schema.read(PROCESSED / "synthetic_train.parquet")
     exhibits = schema.read(PROCESSED / "paragraphs_exhibits.parquet")
 
-    val_lab = load_real_labels("val_real")
-    test_lab = load_real_labels("test_real_internal")
-    val = attach(exhibits[exhibits["slice"] == "val_real"], val_lab)
-    test = attach(exhibits[exhibits["slice"] == "test_real_internal"], test_lab)
+    val = labelled_slice(exhibits, "val_real")
+    test = labelled_slice(exhibits, "test_real_internal")
 
     if val.empty or test.empty:
         print("need labelled val_real and test_real_internal paragraphs first",
@@ -121,8 +101,9 @@ def main() -> int:
     print(f"TEST (real)       {len(test):,} ({(test.label == 1).sum()} positive, "
           f"{test.doc_id.nunique()} documents, prevalence {(test.label == 1).mean():.1%})")
     print(f"test freeze hash  {freeze_hash(test)[:16]}")
-    if val_lab.get("provisional", pd.Series([False])).any():
-        print("\nNOTE: single-annotator labels in use; results are provisional.")
+    n_tiebreak = int((test["label_source"] == "adjudicated").sum())
+    print(f"  labels: {n_tiebreak:,} adjudicated (agreement or tie-break); "
+          f"human audit of the tie-break sample still pending")
 
     arms = {
         "synthetic-only": synth,

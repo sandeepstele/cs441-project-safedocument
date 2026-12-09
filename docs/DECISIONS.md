@@ -186,51 +186,67 @@ Class weighting stays as a default but is not reported as a separate win.
 
 ## UNDER REVIEW
 
-### R-9. HEADLINE RESULT (provisional pending adjudication)
-*2026-12-09. 832 agreed test paragraphs, 219 documents, prevalence 33.7%.
-Thresholds fixed on real validation paragraphs by RCPS at target recall 0.90.
-Intervals are document-level bootstraps, 5,000 resamples.*
+### R-9. HEADLINE RESULT (frozen test set)
+*2026-12-09. Test set frozen at digest `c7aa27d9b906`: **1,100 paragraphs,
+242 documents, 376 positive (34.2%)**. Every paragraph labelled by two LLM
+annotators from different families; all 268 disagreements ruled by a stronger
+model. Thresholds fixed on real validation paragraphs by RCPS at target
+recall 0.90. Intervals are document-level bootstraps over 5,000 resamples.*
 
 | Model | Recall | Precision | AP |
 |---|---|---|---|
-| all-positive (floor) | 1.000 | 0.337 [0.258, 0.434] | 0.337 |
-| keyword rule | 0.286 [0.172, 0.407] | **0.755** [0.562, 0.897] | 0.464 |
-| tfidf+lr, synthetic-only | 0.932 [0.897, 0.961] | 0.380 [0.293, 0.486] | 0.546 [0.408, 0.692] |
-| embed+mlp, synthetic-only | 0.979 [0.957, 0.994] | 0.354 [0.272, 0.458] | 0.495 [0.367, 0.630] |
-| tfidf+lr, mixed | 0.971 [0.946, 0.991] | 0.426 [0.334, 0.530] | 0.769 [0.647, 0.873] |
-| embed+mlp, mixed | 0.964 [0.938, 0.985] | 0.391 [0.304, 0.496] | 0.710 [0.588, 0.819] |
-| **tfidf+lr, real-only** | 0.921 [0.880, 0.959] | **0.552** [0.446, 0.676] | **0.811** [0.711, 0.898] |
-| embed+mlp, real-only | 0.929 [0.892, 0.961] | 0.447 [0.352, 0.558] | 0.731 [0.630, 0.835] |
+| all-positive (floor) | 1.000 | 0.342 [0.273, 0.424] | 0.342 |
+| keyword rule | 0.231 [0.129, 0.348] | **0.731** [0.545, 0.869] | 0.439 |
+| tfidf+lr, synthetic-only | 0.981 [0.967, 0.994] | 0.367 [0.295, 0.451] | 0.496 [0.381, 0.626] |
+| embed+mlp, synthetic-only | 0.949 [0.921, 0.973] | 0.358 [0.285, 0.445] | 0.456 [0.347, 0.579] |
+| tfidf+lr, mixed | 0.928 [0.894, 0.957] | 0.417 [0.340, 0.504] | 0.708 [0.615, 0.796] |
+| embed+mlp, mixed | 0.918 [0.886, 0.946] | 0.423 [0.343, 0.515] | 0.656 [0.541, 0.771] |
+| **tfidf+lr, real-only** | 0.894 [0.845, 0.939] | **0.475** [0.389, 0.573] | **0.720** [0.639, 0.800] |
+| embed+mlp, real-only | **0.989** [0.976, 1.000] | 0.375 [0.304, 0.459] | 0.696 [0.599, 0.800] |
 
-**Against the stated target of recall >= 0.90 at precision >= 0.75: recall is
-met by every trained arm; precision is missed by all of them.** Best precision
-at target recall is 0.552.
+**Against the target of recall >= 0.90 at precision >= 0.75.** Five of the six
+trained arms meet the recall, the best reaching 0.989. **None meets the
+precision**; the best is 0.475, and the only configuration approaching 0.75 is
+the keyword rule at 0.731, which reaches it by flagging almost nothing
+(recall 0.231).
 
-**This is almost exactly what the literature predicted.** The planning
-research inferred that "a threshold that delivers recall near 0.90 will come
-with precision somewhere between 0.4 and 0.65" on real documents. Measured:
-0.380 to 0.552 across the trained arms. The inference was drawn from
-neighbouring tasks and it held.
+This sits squarely inside what the planning research inferred from
+neighbouring tasks — that recall near 0.90 on real documents would come with
+precision between 0.4 and 0.65. Measured: 0.358 to 0.475 across the trained
+arms.
 
-**The training mix dominates model choice.** Average precision rises
-0.546 -> 0.769 -> 0.811 for the lexical model across synthetic-only, mixed and
-real-only, and the synthetic-only and real-only intervals barely overlap. The
-same ordering holds for the embedding model. By contrast the gap between
-model families within an arm is small and its intervals overlap heavily.
+**These numbers are lower than the provisional ones reported earlier, and the
+reason matters.** The provisional run scored only the 832 paragraphs both
+annotators agreed on. That subset is biased easy by construction: the 268
+disagreements are the hard cases. Including them, as the frozen set does,
+drops average precision for the best arm from 0.811 to 0.720. The gap between
+those two figures is a measurement of how much a convenience subset flatters
+a model, and the lower number is the honest one.
 
-**Three things worth saying plainly in the report.**
+**The training mix dominates model choice.** Average precision runs
+0.496 -> 0.708 -> 0.720 for the lexical model across synthetic-only, mixed and
+real-only, and 0.456 -> 0.656 -> 0.696 for the embedding model. The
+synthetic-only and real-only intervals do not overlap for either family. By
+contrast the two model families within an arm differ by 0.02 to 0.04 with
+heavily overlapping intervals, which at this sample size is nothing
+(see U-3).
 
-1. **TF-IDF beats the embedding model on real text in every arm.** The
-   "proposed" model loses to the lexical baseline, and the report should say
-   so rather than bury it.
-2. **The keyword rule has the highest precision of anything measured** (0.755,
-   and the only arm to reach the 0.75 precision target) at recall 0.286. That
-   is a real operating point for a user who wants few false alarms, and it
-   exists only because trivial and rule baselines are in every table.
-3. **Real-only beats mixed.** Adding synthetic data to real data hurts.
-   Caveat stated in the report: the real-only arm trains and tests on
-   exhibits, so part of its advantage is being in-distribution, while the
-   synthetic-only arm is a genuine transfer.
+**Three things the report should state plainly.**
+
+1. **No configuration is usable as an automatic filter.** At the operating
+   point that catches ~90% of confidential paragraphs, roughly one flag in
+   two is a false alarm. That supports the design the demo already takes —
+   flag paragraphs for a human to look at, report a proportion, never a
+   verdict — and it is the honest answer to "does this work?".
+2. **The keyword rule is the precision champion** at 0.731, the closest
+   anything comes to the precision target. It exists in the table only
+   because trivial and rule baselines are always included, and it is a
+   genuine operating point for a user who wants few false alarms.
+3. **Real-only beats mixed beats synthetic-only, consistently.** Caveat
+   stated: the real-only arm trains and tests on exhibits, so part of its
+   advantage is being in-distribution, while synthetic-only is a true
+   transfer. The mixed arm is the fair middle and it still beats
+   synthetic-only by a wide margin.
 
 ### R-10. MEASURED: intra-document correlation is high, and the slice still cannot certify
 *2026-12-09.* ICC measured from the fitted model's own per-paragraph

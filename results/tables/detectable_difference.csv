@@ -1,2 +1,2 @@
 n_positives,mean_cluster_size,icc,variance_inflation_factor,effective_n,wilson_half_width_at_target,required_recall_to_certify,can_certify_target,interpretation
-280,1.78343949044586,0.6311841850775126,1.4944946163346118,187.4,0.043608567689709665,0.9411764705882353,False,"MEASUREMENT, not certification: report the point estimate with its document-level interval and say the slice cannot establish the 0.9 floor at conventional confidence."
+376,2.1734104046242773,0.5006575813556653,1.587476815116763,236.9,0.038627561510068076,0.9324894514767933,False,"MEASUREMENT, not certification: report the point estimate with its document-level interval and say the slice cannot establish the 0.9 floor at conventional confidence."
