@@ -75,7 +75,12 @@ families in equal shares. Output is schema-constrained and validated in code.
 - Volume: 410 training documents / 4,053 paragraphs; 45 held-out documents / 434 paragraphs
 - Cost: approximately $1.65 including the judge pass
 - Pilot: 20 documents read in full before the bulk run
-- Full generation log: `results/logs/generation_log.jsonl`
+- Per-stage generation summaries (tracked):
+  `results/tables/synthetic_generation_{pilot,bulk,test}.json`
+- Full per-call generation log: `results/logs/generation_log.jsonl` — **local
+  only, not in the repository.** `results/logs/**` is gitignored because the
+  per-call records carry prompt and response text; the tracked summaries above
+  are what a reader can check.
 
 **A measured limitation.** The synthetic classes are separable by the
 generator's writing style alone. TF-IDF reaches average precision 1.000 on the
@@ -104,7 +109,7 @@ reaching prose length (threshold 12 words) — PASS.** Residual rates: Bates
 0.11%, "Confidential and Proprietary" 0.00%, email header residue 1.35%.
 Produced by `scripts/57_strip_audit.py`; tables in
 `results/tables/strip_audit_*.{csv,md}`, verdict and provenance in
-`results/logs/strip_audit.json`.
+`data/manifests/strip_audit.json`.
 
 *Corrected 2026-12-09. The previous figures — "three marker rules, 51 distinct
 removals, longest one word" — are SUPERSEDED. They came from an ad-hoc run with

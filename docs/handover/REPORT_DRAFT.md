@@ -248,7 +248,7 @@ validation paragraphs by RCPS. Intervals are document-level bootstraps over
 | all-positive (floor) | 1.000 | 0.342 [0.273, 0.424] | 0.342 |
 | all-negative (floor) | 0.000 | — | 0.342 |
 | keyword rule | 0.231 [0.129, 0.346] | **0.731** [0.540, 0.867] | 0.439 |
-| tfidf+lr, synthetic-only | 0.981 [0.967, 0.994] | 0.367 [0.295, 0.451] | 0.496 [0.379, 0.626] |
+| tfidf+lr, synthetic-only | 0.981 [0.966, 0.994] | 0.367 [0.295, 0.451] | 0.496 [0.379, 0.626] |
 | embed+mlp, synthetic-only | 0.949 [0.920, 0.973] | 0.358 [0.284, 0.445] | 0.456 [0.345, 0.579] |
 | tfidf+lr, mixed | 0.928 [0.894, 0.957] | 0.417 [0.339, 0.505] | 0.708 [0.614, 0.796] |
 | embed+mlp, mixed | 0.918 [0.886, 0.946] | 0.423 [0.342, 0.516] | 0.656 [0.537, 0.770] |
