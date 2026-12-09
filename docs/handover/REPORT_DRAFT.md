@@ -379,10 +379,17 @@ never pooled: precision moves mechanically with the class ratio, and
 
 ### State the headline as a measurement, not a certification
 
-To claim recall ≥ 0.90 at one-sided 95% on 150 positives requires a measured
-0.947. Paragraphs cluster inside documents: at ρ = 0.3 effective n falls to
-about 68 and the requirement rises to 0.971. Across the plausible range of ρ
-this slice cannot certify the target under any design.
+At the **planning** stage, claiming recall ≥ 0.90 at one-sided 95% on an
+expected 150 positives required a measured 0.947, and at ρ = 0.3 effective n
+fell to about 68 and the requirement rose to 0.971. Those are the figures that
+justified the design; they are not measurements of the delivered slice.
+
+**Measured on the frozen slice (376 positives):** the document bootstrap gives
+recall 0.894 [0.846, 0.939], a half-width of 0.0465 against a Wilson 0.0311 —
+an empirical design effect of **2.23**, effective n **168**, and a required
+measured recall of **0.938** to certify 0.90. Quote these, not the planning
+numbers. The conclusion is the same and is now measured rather than assumed:
+this slice cannot certify the target.
 
 So, with the measured values: *"recall 0.894, 95% CI [0.846, 0.939] from a
 document-level bootstrap over 242 documents; the slice is too small to

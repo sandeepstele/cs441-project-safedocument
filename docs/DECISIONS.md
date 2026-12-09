@@ -310,10 +310,20 @@ quote are in the third table below.**
 | Mean positives per document | 2.17 (arithmetic; wrong statistic) |
 | Measured ICC | 0.278 (wrong unit) |
 | Variance inflation factor | 1.326 |
-| Effective n | 283.5 |
-| 95% half-width on recall | +/-3.5 points |
-| Measured recall needed to certify 0.90 | 0.933 |
-| Can certify the target | No |
+| Effective n | 283.5 (**SUPERSEDED — use 168**) |
+| 95% half-width on recall | +/-3.5 points (**SUPERSEDED — the published bootstrap gives +/-4.65**) |
+| Measured recall needed to certify 0.90 | 0.933 (**SUPERSEDED — use 0.938**) |
+| Can certify the target | No (unchanged, and strengthened) |
+
+*Every analytic figure in this table is superseded. The design effect is taken
+from the interval the report publishes, not from an ANOVA summary: bootstrap
+recall 0.894 [0.846, 0.939] has half-width 0.0465 against a Wilson 0.0311 at
+n = 376, giving an empirical design effect of **2.23**, effective n **168**,
+and a required measured recall of **0.938**. Two analytic routes were tried
+and both are wrong in different directions — the arithmetic mean understates
+the clustering, and substituting the Kish mean while keeping this ICC mixes
+units a second time (on the matching unit the ICC is 0.026). The conclusion is
+unchanged throughout.*
 
 *Figures corrected 2026-12-09 from ICC 0.631 / VIF 1.49 / effective n 187.4 of
 280 / required 0.941. Those are SUPERSEDED for two independent reasons, and
@@ -716,8 +726,13 @@ Still open and needing a decision or a re-run, in priority order:
   Holm-surviving comparison becomes +0.037 F2 rather than +0.491. Either
   disclose the hand-set operating point or re-run it; the AP contrast against
   the all-positive floor is the claim that does not depend on this.
-- The design effect uses an arithmetic rather than Kish mean: effective n is
-  approximately 134, not 283.5, and certification needs 0.948, not 0.933.
+- The design effect is wrong, and both analytic routes to fixing it are also
+  wrong. Use the empirical figure from the published interval: design effect
+  **2.23**, effective n **168**, required recall **0.938**. *(An earlier
+  version of this bullet said 134 and 0.948. That combined the Kish mean with
+  an ICC measured on a different unit, correcting one mismatch and keeping
+  another; on the matching unit the ICC is 0.026, which would make the penalty
+  milder instead. Superseded.)*
 - No pre-declared test covers average precision, and
   `paired_document_bootstrap_difference` is implemented but never called, so
   every AP claim rests on marginal-interval overlap.
