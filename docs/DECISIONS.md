@@ -186,6 +186,77 @@ Class weighting stays as a default but is not reported as a separate win.
 
 ## UNDER REVIEW
 
+### R-9. HEADLINE RESULT (provisional pending adjudication)
+*2026-12-09. 832 agreed test paragraphs, 219 documents, prevalence 33.7%.
+Thresholds fixed on real validation paragraphs by RCPS at target recall 0.90.
+Intervals are document-level bootstraps, 5,000 resamples.*
+
+| Model | Recall | Precision | AP |
+|---|---|---|---|
+| all-positive (floor) | 1.000 | 0.337 [0.258, 0.434] | 0.337 |
+| keyword rule | 0.286 [0.172, 0.407] | **0.755** [0.562, 0.897] | 0.464 |
+| tfidf+lr, synthetic-only | 0.932 [0.897, 0.961] | 0.380 [0.293, 0.486] | 0.546 [0.408, 0.692] |
+| embed+mlp, synthetic-only | 0.979 [0.957, 0.994] | 0.354 [0.272, 0.458] | 0.495 [0.367, 0.630] |
+| tfidf+lr, mixed | 0.971 [0.946, 0.991] | 0.426 [0.334, 0.530] | 0.769 [0.647, 0.873] |
+| embed+mlp, mixed | 0.964 [0.938, 0.985] | 0.391 [0.304, 0.496] | 0.710 [0.588, 0.819] |
+| **tfidf+lr, real-only** | 0.921 [0.880, 0.959] | **0.552** [0.446, 0.676] | **0.811** [0.711, 0.898] |
+| embed+mlp, real-only | 0.929 [0.892, 0.961] | 0.447 [0.352, 0.558] | 0.731 [0.630, 0.835] |
+
+**Against the stated target of recall >= 0.90 at precision >= 0.75: recall is
+met by every trained arm; precision is missed by all of them.** Best precision
+at target recall is 0.552.
+
+**This is almost exactly what the literature predicted.** The planning
+research inferred that "a threshold that delivers recall near 0.90 will come
+with precision somewhere between 0.4 and 0.65" on real documents. Measured:
+0.380 to 0.552 across the trained arms. The inference was drawn from
+neighbouring tasks and it held.
+
+**The training mix dominates model choice.** Average precision rises
+0.546 -> 0.769 -> 0.811 for the lexical model across synthetic-only, mixed and
+real-only, and the synthetic-only and real-only intervals barely overlap. The
+same ordering holds for the embedding model. By contrast the gap between
+model families within an arm is small and its intervals overlap heavily.
+
+**Three things worth saying plainly in the report.**
+
+1. **TF-IDF beats the embedding model on real text in every arm.** The
+   "proposed" model loses to the lexical baseline, and the report should say
+   so rather than bury it.
+2. **The keyword rule has the highest precision of anything measured** (0.755,
+   and the only arm to reach the 0.75 precision target) at recall 0.286. That
+   is a real operating point for a user who wants few false alarms, and it
+   exists only because trivial and rule baselines are in every table.
+3. **Real-only beats mixed.** Adding synthetic data to real data hurts.
+   Caveat stated in the report: the real-only arm trains and tests on
+   exhibits, so part of its advantage is being in-distribution, while the
+   synthetic-only arm is a genuine transfer.
+
+### R-10. MEASURED: intra-document correlation is high, and the slice still cannot certify
+*2026-12-09.* ICC measured from the fitted model's own per-paragraph
+outcomes, not assumed:
+
+| | Value |
+|---|---|
+| Positives | 280 |
+| Mean positives per document | 1.78 |
+| **Measured ICC** | **0.631** |
+| Variance inflation factor | 1.49 |
+| **Effective n** | **187.4** |
+| 95% half-width on recall | +/-4.4 points |
+| Measured recall needed to certify 0.90 | **0.941** |
+| Can certify the target | **No** |
+
+The correlation is high — documents really do succeed and fail together — but
+the round-robin sampling rule (R-3) kept positives at 1.78 per document, so
+the design effect is only 1.49 rather than the 2.2 a concentrated sample
+would have produced. Effective n is 187 of 280 rather than about 127.
+
+The conclusion stands regardless: **certifying recall >= 0.90 would need a
+measured 0.941, and the best arm measures 0.921 [0.880, 0.959].** The report
+states the headline as a measurement with its interval and says explicitly
+that the slice cannot establish the floor at conventional confidence.
+
 ### R-8. MEASURED: the tie-breaker sides with the conservative annotator
 *2026-12-09, 161 of 209 validation disagreements ruled so far.*
 

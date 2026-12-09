@@ -1,0 +1,5 @@
+**What the real internal slice can and cannot show**
+
+| n_positives   | mean_cluster_size   | icc   | variance_inflation_factor   | effective_n   | wilson_half_width_at_target   | required_recall_to_certify   | can_certify_target   | interpretation                                                                                                                                                          |
+|:--------------|:--------------------|:------|:----------------------------|:--------------|:------------------------------|:-----------------------------|:---------------------|:------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 280           | 1.783               | 0.631 | 1.494                       | 187.400       | 0.044                         | 0.941                        | False                | MEASUREMENT, not certification: report the point estimate with its document-level interval and say the slice cannot establish the 0.9 floor at conventional confidence. |
