@@ -46,13 +46,13 @@ consistent too — it is just weaker, and P-7 says why.
 
 ## What exists now
 
-Repo: `github.com/sandeepstele/cs441-project-safedocument` (private, all four of you have access). 56 commits, all pushed.
+Repo: `github.com/sandeepstele/cs441-project-safedocument` (private, all four of you have access). Everything is committed and pushed; run `git log --oneline | wc -l` for the current count rather than trusting a number written here.
 
 **The pipeline has been run end to end. Nothing below is pending.**
 
 **Data collected**
-- 543 antitrust trial exhibit PDFs (U.S. v. Google 2020 + 2023, FTC v. Microsoft), text extracted
-- 281 UCSF McKinsey / Mallinckrodt internal documents
+- 633 antitrust trial exhibit PDFs fetched (U.S. v. Google 2020 + 2023, FTC v. Microsoft), of which 498 passed the usability gate and **323 contributed paragraphs**
+- 281 UCSF McKinsey / Mallinckrodt internal documents fetched, **247 contributed paragraphs** (IDs and download URLs for all 247 in `data/manifests/ucsf_corpus_documents.jsonl`)
 - 4,053 synthetic training paragraphs + 434 held out, two generator families, blind judge pass by a third (~$1.65 API spend in total)
 
 **Paragraph corpus** — 3,543 exhibit paragraphs from 323 documents, allocated as:
