@@ -164,10 +164,16 @@ threshold — so it was measuring the all-positive baseline's correctness
 pattern, not any trained model. Fixed to select by average precision (R-10).
 
 **2. The slices are separable by subject matter, and it cannot be masked away.**
-A source probe run before freezing separates exhibits from UCSF at AUC 0.973.
-Masking company names, products, emails and people removes only 0.008. What
-remains is ordinary vocabulary — `revenue`, `ad`, `search`, `competition`.
-Two industries writing about different things.
+A source probe separates exhibits from UCSF at AUC 0.969, and masking company
+names, products, emails and people removes only 0.009. What remains is largely
+ordinary vocabulary — `ad`, `revenue`, `search`, `competition` against
+`opioid`, `pharma`. Two industries writing about different things.
+
+One caveat: the masking is partial, and the surviving features include person
+names it misses (`ravi`, `arnie`, `rob`), so the residual is subject matter
+*plus* unmasked names. (Earlier drafts said 0.973 and 0.008; those were quoted
+from a run no script produced — both arms are now measured by
+`scripts/56_shortcut_battery.py`.)
 
 This does **not** invalidate the headline, and the report should say why: the
 headline slice is exhibits only, so positives and negatives come from the

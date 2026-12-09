@@ -145,10 +145,15 @@ This is a practical reading by students, not legal advice.
 1. The headline slice is a single industry (technology) in a single era.
 2. Training positives are largely LLM-written; test positives are real.
    Provenance is likely the dominant distribution shift.
-3. A source probe separates exhibits from UCSF at AUC 0.973, and masking
-   organisations, products, emails and names removes only 0.008. The slices
-   differ by subject matter in a way masking cannot fix. This bounds
-   generalisation, not the within-slice headline measurement.
+3. A source probe separates exhibits from UCSF at AUC 0.969, and masking
+   organisations, products, emails and names removes only 0.009. The slices
+   differ largely by subject matter in a way masking cannot fix. This bounds
+   generalisation, not the within-slice headline measurement. The masking is
+   partial: person names such as `ravi` and `arnie` survive it, so the residual
+   is subject matter plus unmasked names, not subject matter alone.
+   (`scripts/56_shortcut_battery.py` -> `results/tables/source_probe.md`.
+   Figures corrected from 0.973 / 0.008, which came from an ad-hoc run with no
+   script behind it.)
 4. Text quality is measurably **not** a confound: the OCR-noise proxy is
    near-identical across slices (1.705 vs 1.724 intra-word spaces per 100
    tokens).

@@ -879,8 +879,13 @@ and a per-slice OCR-noise proxy, both runnable *before* the freeze so the slice
 design can still change. Verified to separate noisy from clean text.
 
 **Resolved 2026-12-09, by measurement (see R-1).** The probe does separate the
-slices easily -- AUC 0.973 -- but entity masking removes only 0.008 of it, so
-what it keys on is subject matter, not collection artifacts. The born-digital
+slices easily -- AUC 0.969 -- but entity masking removes only 0.009 of it, so
+what it keys on is largely subject matter rather than collection artifacts.
+(Figures corrected from 0.973 / 0.008: this note was written before the masked
+arm had a code path, and quoted the unprovenanced numbers R-1 then replaced.
+The margin is the same size, so the resolution stands -- but see R-1 on the
+masking being partial, which means the residual is subject matter plus
+unmasked person names.) The born-digital
 restriction was therefore *not* applied, and the reason is the second
 measurement: text quality is not a confound at all. Intra-word spaces per 100
 tokens are 1.705 for the 2020 exhibits against 1.724 for UCSF, so restricting
