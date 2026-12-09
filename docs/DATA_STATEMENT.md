@@ -137,11 +137,49 @@ tightens the recall interval from about ±7.1 to ±4.4 points.
 |---|---|---|
 | Trial exhibits | Public court records; no reuse terms stated | Exhibit IDs, source URLs, paragraph offsets, labels, download and extraction scripts. **Not the text.** |
 | UCSF documents | Copyright remains with the companies whose staff wrote them; the library makes each user responsible for their own fair-use judgment | Document IDs, offsets, labels, download script. **Not the text.** |
+
+The UCSF ID list that delivers on the row above is
+`data/manifests/ucsf_corpus_documents.jsonl`: all **247** documents whose
+paragraphs are in the corpus, each with the public S3 URL of its `.ocr` text.
+Those URLs are a pure function of the document ID
+(`safedoc.data.ucsf.s3_text_url`), so every document is re-downloadable from
+the list; two were spot-checked as HTTP 200.
+
+*Note on provenance.* `data/manifests/ucsf_documents.jsonl` is a partial
+fetch-time record: 20 documents, of which 17 are in the corpus, so it covered
+7% of what was used and could not support the promise above. The complete list
+is reconstructed from the corpus with the S3 URL derived. `title`, `date`,
+`bates` and `sha256` survive only for those 17 — they were not retained for
+the rest and cannot be recovered without re-fetching, which is recorded in the
+file's header rather than papered over.
 | Synthetic corpus | Ours | Everything, including fact sheets and prompts |
 | SEC EDGAR | SEC places filing content in its free-to-reuse category | Everything |
 
 Raw and intermediate text is gitignored. `data/manifests/` holds the IDs,
 checksums and download URLs needed to rebuild the corpus exactly.
+
+**One breach of this policy, recorded because it is still in the repository's
+history.** On 2026-12-09 `scripts/57_strip_audit.py` published
+`results/tables/strip_audit_inventory.{csv,md}` with a `matched` column holding
+verbatim text cut from real documents: 6,892 rows, 212,467 characters, of which
+548 contained an email address and 20 a phone number. Litigation email headers
+carry real people's names, and the audit covers the UCSF documents as well as
+the court exhibits, so copyrighted text was included too. That is exactly what
+the two "Not the text" cells above forbid.
+
+The script was corrected the same day: the published tables now carry
+`rule`, `kind`, `n_words` and `is_defect` and no strings, which is all the
+over-stripping verdict needs, and the full inventory is written to
+`data/interim/`, which is gitignored. The affected files were removed from the
+working tree.
+
+**The text remains reachable in earlier commits, and removing it would need a
+history rewrite.** That has not been done. The repository is private, so this
+is a policy violation rather than a disclosure, and rewriting the history of a
+pushed repository shared with three other people is the project owner's
+decision, not one to take unilaterally. If this repository is ever made public,
+the history must be rewritten first, or the repository recreated from a fresh
+initial commit.
 
 This is a practical reading by students, not legal advice.
 
