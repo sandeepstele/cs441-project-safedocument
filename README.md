@@ -150,16 +150,45 @@ contact on every EDGAR request.
 
 ## Reproducing
 
-Scripts are numbered and run in order; each is idempotent and writes to
-`data/` and `results/`.
+Scripts are numbered and run in order. Each is idempotent: re-running one
+skips work already on disk.
 
 ```bash
-.venv/bin/python scripts/10_fetch_ucsf.py
-.venv/bin/python scripts/11_fetch_exhibits.py
-.venv/bin/python scripts/12_fetch_edgar.py
-.venv/bin/python scripts/20_generate_synthetic.py
-...
+# --- data ---------------------------------------------------------------
+.venv/bin/python scripts/10_fetch_ucsf.py          # UCSF internal documents
+.venv/bin/python scripts/11_fetch_exhibits.py all  # trial exhibits: probe, download, extract
+.venv/bin/python scripts/12_fetch_edgar.py         # SEC filings (needs SEC_IDENTITY)
+.venv/bin/python scripts/20_generate_synthetic.py --stage pilot   # STOP and read the review
+.venv/bin/python scripts/20_generate_synthetic.py --stage bulk
+.venv/bin/python scripts/20_generate_synthetic.py --stage test
+.venv/bin/python scripts/21_judge_synthetic.py     # different-family blind relabel
+
+# --- corpus -------------------------------------------------------------
+.venv/bin/python scripts/30_build_paragraphs.py    # clean, segment, dedupe, split
+
+# --- labelling ----------------------------------------------------------
+.venv/bin/python scripts/40_label_real.py --slice val_real
+.venv/bin/python scripts/40_label_real.py --slice test_real_internal --max 1100
+.venv/bin/python scripts/45_agreement.py --slice val_real   # + blind reliability sample
+.venv/bin/python scripts/freeze_test_set.py --write         # the one door to a frozen test set
+
+# --- experiments --------------------------------------------------------
+.venv/bin/python scripts/50_train_evaluate.py      # all models, all slices
+.venv/bin/python scripts/55_training_mix.py        # synthetic vs real vs mixed
+
+# --- demo ---------------------------------------------------------------
+.venv/bin/python scripts/60_demo.py
 ```
+
+The pilot stage is a deliberate gate: read
+`data/interim/synthetic_pilot_review.txt` in full before generating in bulk.
+Anything generated under a prompt you then change is a different
+data-generating process.
+
+Run `.venv/bin/python -m pytest -q` before every commit. The suite includes a
+data contract (no group may straddle a split, no test paragraph may be
+labelled by a rule, the frozen test set may not move) that fails loudly if
+the pipeline drifts.
 
 ## Group
 
