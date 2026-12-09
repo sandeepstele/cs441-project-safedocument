@@ -122,8 +122,18 @@ just learn an artifact":
 
 The marker ablation is the one to quote. Masking every author-typed
 confidentiality word costs **no** recall. Before the cleaning fixes, Bates
-residue alone drove prevalence to 88.9%. That leak is closed, and this measures
-it rather than asserting it.
+residue alone drove prevalence to 88.9%.
+
+**But do not say the leak is closed — I did, and it was wrong.** The ablation
+masks author-typed *words*; not one of them contains a digit, so it never
+tested for production IDs at all. Measured directly, 52 of the 1,100 frozen
+test paragraphs still carry ID residue at prevalence 0.692 against 0.324.
+
+What rescues the headline is the sensitivity test, not the ablation: re-scoring
+every arm on the 1,048 clean paragraphs costs the best arm 0.035 average
+precision (0.720 → 0.685) and leaves the ranking of arms, the met recall target
+and the missed precision target all unchanged. The leak inflates the result
+modestly and carries none of it (R-18).
 
 **The OCR worry is dead, for the second time.** FTC Microsoft paragraphs have
 the lowest absolute precision (0.096) and the *highest* precision relative to
@@ -149,13 +159,14 @@ confidence."* That is a stronger, more honest sentence than a bare number
 against a target, and it is the kind of thing that earns the "quality /
 thoroughness" points.
 
-The clustering penalty is now measured rather than assumed, on the frozen slice:
-376 positives in clusters averaging 2.17 per document, ICC 0.278, variance
-inflation 1.326, so effective n is 283.5 rather than 376. Certification would
-need a measured recall of 0.933. The best arm's point estimate is 0.894, which
-does not clear that bar — so state the measurement and the bar, and do not claim
-the floor. (`results/tables/detectable_difference.md`, from
-`scripts/55_training_mix.py`.)
+The clustering penalty is measured, and it is **not** mild — a sentence I had
+here twice before, wrongly. 376 positives, Kish cluster mean 7.53 (arithmetic
+2.17; one document holds 25 positives). The recall interval we publish,
+[0.846, 0.939], has a half-width of 0.047 against a Wilson 0.031 at the same
+n and p, so it already embodies a **design effect of 2.23** and an **effective
+n of 168 of 376**. Certification needs a measured **0.938**; the best arm
+measures 0.894 — so state the measurement and the bar, and do not claim the
+floor. (`results/tables/detectable_difference.md`.)
 
 Earlier drafts of this brief carried ICC 0.631 and then 0.501. Both were wrong
 and the second was my error: the script picked the arm to measure by largest

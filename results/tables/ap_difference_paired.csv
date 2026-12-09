@@ -1,0 +1,5 @@
+comparison,model_a,model_b,ap_difference,ci_low,ci_high,excludes_zero,n_valid_resamples,in_holm_family
+embedding_vs_tfidf,embed+mlp [real-only],tfidf+lr [real-only],-0.023676101837477148,-0.10386163709918819,0.051681087780694974,False,10000,True
+mixed_vs_synthetic_only_training,tfidf+lr [mixed],tfidf+lr [synthetic-only],0.21231503094830007,0.14451441737877305,0.27548741479195127,True,10000,True
+tfidf_vs_keyword_rule,tfidf+lr [real-only],keyword-rule,0.28063162802551866,0.214544503324317,0.3523322562347172,True,10000,True
+tfidf_vs_length_only,tfidf+lr [real-only],length-only,0.18798747596167953,0.06359440383125828,0.2784406290401637,True,10000,False

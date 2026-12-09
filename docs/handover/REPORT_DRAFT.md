@@ -259,12 +259,38 @@ validation paragraphs by RCPS. Intervals are document-level bootstraps over
 | all-positive (floor) | 1.000 | 0.342 [0.273, 0.424] | 0.342 |
 | all-negative (floor) | 0.000 | — | 0.342 |
 | keyword rule | 0.231 [0.129, 0.346] | **0.731** [0.540, 0.867] | 0.439 |
+| length-only (>= 39 words) | 0.753 [0.647, 0.858] | 0.491 [0.390, 0.608] | 0.532 [0.412, 0.694] |
 | tfidf+lr, synthetic-only | 0.981 [0.966, 0.994] | 0.367 [0.295, 0.451] | 0.496 [0.379, 0.626] |
 | embed+mlp, synthetic-only | 0.949 [0.920, 0.973] | 0.358 [0.284, 0.445] | 0.456 [0.345, 0.579] |
 | tfidf+lr, mixed | 0.928 [0.894, 0.957] | 0.417 [0.339, 0.505] | 0.708 [0.614, 0.796] |
 | embed+mlp, mixed | 0.918 [0.886, 0.946] | 0.423 [0.342, 0.516] | 0.656 [0.537, 0.770] |
 | **tfidf+lr, real-only** | 0.894 [0.846, 0.939] | **0.475** [0.388, 0.571] | **0.720** [0.638, 0.801] |
 | embed+mlp, real-only | **0.989** [0.976, 1.000] | 0.375 [0.303, 0.458] | 0.696 [0.599, 0.801] |
+
+**Two baseline caveats belong before any model claim.**
+
+*The keyword rule's operating point is hand-set, not calibrated.* It flags "any
+marker present", which is what a keyword rule is. It could not be calibrated:
+the rule matches 3.4% of validation paragraphs, so its maximum achievable
+recall there is 0.208 against an RCPS target of 0.90, and the declared
+procedure would drive its threshold to zero and make it a duplicate of
+all-positive. So its 0.731 precision is a real operating point, but an F2
+comparison between it and a calibrated arm carries that difference inside it.
+The threshold-free comparison below is the one that does not.
+
+*A word-count threshold matches the best model's precision.* `length-only`
+reaches **precision 0.491 at recall 0.753** against the best trained arm's
+0.475 at 0.894. It is calibrated by RCPS like the trained arms, because word
+count has a real score range. This is the most uncomfortable row in the table
+and it stays: a trained model has to beat length, not merely the trivial
+floors. It does, but on ranking rather than on precision — paired AP difference
++0.188, 95% CI [0.064, 0.278], excluding zero.
+
+Why length carries signal is a segmentation artifact and is disclosed, not
+fixed: `text/segment.py` splits on blank lines only, so the longest
+"paragraph" in the frozen slice runs to about 25,900 words, and a long block
+has more chances to contain something confidential. Re-segmenting would
+invalidate every label and the frozen digest.
 
 **On average precision, the primary metric, `tfidf+lr real-only` leads at
 0.720 — and it is not distinguishable from `embed+mlp real-only` at 0.696.**
@@ -343,10 +369,48 @@ So, with the measured values: *"recall 0.894, 95% CI [0.846, 0.939] from a
 document-level bootstrap over 242 documents; the slice is too small to
 establish the 0.90 floor at conventional confidence."*
 
-The clustering penalty is measured, not assumed: 376 positives at 2.17 per
-document, ICC 0.278, variance inflation 1.326, effective n 283.5 of 376.
-Certification would require a measured 0.933; the best arm measures 0.894.
+The clustering penalty is measured, and it is **not** mild. 376 positives, a
+Kish cluster mean of 7.53 (arithmetic 2.17; the largest document holds 25
+positives). The reported recall interval [0.846, 0.939] has a half-width of
+0.047 against a Wilson half-width of 0.031 at the same n and p, so the
+interval this report quotes already embodies a **design effect of 2.23** and
+an **effective n of 168 of 376**. Certification would require a measured
+**0.938**; the best arm measures 0.894.
 (`results/tables/detectable_difference.md`.)
+
+Report the empirical design effect, not the analytic one. The ANOVA route — a
+Kish mean of 7.53 with an ICC of 0.026 on positives caught or missed — gives
+1.17, half the bootstrap's figure, and it is the optimistic one. The document
+bootstrap carries dependence that a single ICC cannot express; where they
+disagree, the figure derived from the published interval is the defensible
+one.
+
+### Leakage sensitivity: does the result rest on residual markers?
+
+It does not, and this is measured rather than argued. Production-ID residue
+survives the cleaning in **52 of the 1,100** frozen test paragraphs, where
+prevalence is **0.692 against 0.324** for the rest. Re-scoring every arm on
+the 1,048 clean paragraphs at unchanged thresholds
+(`results/tables/leakage_sensitivity.md`):
+
+| Arm | AP, full | AP, clean | Change |
+|---|---|---|---|
+| tfidf+lr real-only | 0.720 | 0.685 | −0.035 |
+| tfidf+lr mixed | 0.708 | 0.674 | −0.034 |
+| embed+mlp real-only | 0.696 | 0.669 | −0.027 |
+| length-only | 0.532 | 0.501 | −0.031 |
+| keyword rule | 0.439 | 0.396 | −0.043 |
+
+Every arm loses 0.03–0.05, the ranking is identical, and the best arm's recall
+moves 0.894 → 0.882 with precision 0.475 → 0.455. A result that depended on a
+near-deterministic cue would have collapsed unevenly; flat losses are what a
+2.4-point prevalence drop produces.
+
+**State the defect anyway.** The residue should not be there. The cleaner's
+patterns are literal prefixes and not fuzz-tolerant, so OCR corruption walks
+past them, and nothing in the pipeline ever checked whether cleaning removed
+too *little* — the over-stripping audit only checks the opposite direction.
+That asymmetry is the real finding here.
 
 ### Statistical protocol
 
@@ -381,6 +445,26 @@ Justification is empirical: on clustered data the document bootstrap gives an
 interval more than twice the width of a paragraph-level one, and pooled
 McNemar rejected a true null in 11-27% of simulated runs where each model had
 document-level strengths.
+
+**Threshold-free comparisons, which are what the headline claim rests on.**
+Average precision reads the whole ranking and never sees an operating point,
+so an AP difference cannot be an artifact of either the RCPS calibration or
+the keyword rule's hand-set threshold. Paired document bootstrap: one
+resample, both models scored on it.
+(`results/tables/ap_difference_paired.md`.)
+
+| Comparison | AP difference | 95% CI | Excludes zero |
+|---|---|---|---|
+| tfidf+lr real-only vs keyword rule | **+0.281** | [0.215, 0.352] | **Yes** |
+| mixed vs synthetic-only training | **+0.212** | [0.145, 0.275] | **Yes** |
+| tfidf+lr real-only vs length-only | +0.188 | [0.064, 0.278] | Yes (exploratory) |
+| embed+mlp vs tfidf+lr (real-only) | -0.024 | [-0.104, 0.052] | No |
+
+The pairing is what makes these readable. Marginal AP intervals that overlap
+heavily are routinely consistent with a difference that excludes zero, and the
+training-mix row is exactly that case. The length-only row is marked
+exploratory because that baseline was added after the test set was unblinded
+and is deliberately outside the Holm family.
 
 **Results of the pre-declared tests** (`results/tables/significance_tests.md`,
 `holm_correction.md`):
@@ -518,7 +602,8 @@ would be a red flag** for construct collapse.
 ## 5. Limitations
 
 1. The test slice measures but cannot certify the target. Certification needs
-   a measured recall of 0.933; we measure 0.894.
+   a measured recall of 0.938; we measure 0.894. The clustering penalty is
+   not mild: design effect 2.23, effective n 168 of 376.
 2. Training positives are largely LLM-written; test positives are real.
    Provenance is likely the dominant shift factor, more than OCR — and OCR is
    now measured twice and ruled out both times (R-1, R-12).

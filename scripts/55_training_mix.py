@@ -23,13 +23,21 @@ RCPS, and every headline number carries a document-level bootstrap interval.
 from __future__ import annotations
 
 import argparse
+import json
 import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
+
+from freeze_lib import git_commit  # noqa: E402
 
 import numpy as np
 import pandas as pd
+from sklearn.metrics import average_precision_score
 
 from safedoc import schema
-from safedoc.config import PROCESSED, SEED
+from safedoc.config import MANIFESTS, PROCESSED, SEED
 from safedoc.eval import bootstrap as bs
 from safedoc.eval.bootstrap import N_RESAMPLES
 from safedoc.eval.metrics import (
@@ -43,6 +51,7 @@ from safedoc.eval.metrics import (
 from safedoc.eval.report import save_table
 from safedoc.eval.significance import (
     document_randomization_test,
+    paired_document_bootstrap_difference,
     holm_correction,
     intraclass_correlation,
     mcnemar,
@@ -50,6 +59,7 @@ from safedoc.eval.significance import (
 )
 from safedoc.models.embed_mlp import SeedAveragedMLP, class_weights, encode
 from safedoc.models.keyword import (
+    ANY_MARKER_THRESHOLD,
     FIXED_THRESHOLD,
     FIXED_THRESHOLD_MODELS,
     AllNegative,
@@ -139,12 +149,47 @@ def main() -> int:
                         ("keyword-rule", KeywordRule())):
         model.fit(test["text"].astype(str).tolist())
         s = model.predict_proba(test["text"].astype(str).tolist())[:, 1]
-        tau = FIXED_THRESHOLD if name in FIXED_THRESHOLD_MODELS else 0.0001
+        # why: the keyword rule is scored at its declared hand-set operating
+        # point (any marker present), not at an RCPS-calibrated one. See
+        # ANY_MARKER_THRESHOLD in models/keyword.py for why calibrating it
+        # would collapse it into AllPositive.
+        tau = FIXED_THRESHOLD if name in FIXED_THRESHOLD_MODELS else ANY_MARKER_THRESHOLD
         metrics.append(evaluate_slice(test["label"].astype(int).to_numpy(), s,
                        threshold=tau, slice_name="test_real_internal",
                        model=name, doc_ids=test["doc_id"].to_numpy()))
         scored_frames[name] = test.assign(score=s, pred=(s >= tau).astype(int))
         thresholds[name] = tau
+
+    # why: a LENGTH-ONLY baseline, added 2026-12-09 after an audit found that
+    # ranking paragraphs by word count alone reaches AP 0.532 on this slice --
+    # above the keyword rule's 0.439. A trained model has to beat length, not
+    # just beat the trivial floors, or the result is partly a measurement of
+    # how this corpus was segmented.
+    #
+    # why: the honest reading of why length carries signal here is a
+    # segmentation artifact, and it is disclosed rather than fixed. `segment.py`
+    # splits on blank lines only, so the longest "paragraph" in the frozen
+    # slice runs to about 25,900 words; a long block has more chances to
+    # contain something confidential. Re-segmenting would invalidate every
+    # label and the frozen digest, so it is a limitation, not a to-do.
+    #
+    # why: calibrated by RCPS like the trained arms, not hand-set. Word count
+    # has a real score range over the whole slice, so threshold selection is
+    # meaningful for it -- unlike the keyword rule.
+    def _length_score(frame):
+        """Word count as a score. Monotone, so AP is rank-based on length."""
+        return frame["text"].astype(str).str.split().str.len().to_numpy(dtype=float)
+
+    length_tau = rcps_threshold(
+        calib.assign(score=_length_score(calib)),
+        target_recall=args.target_recall, n_resamples=RCPS_RESAMPLES)["threshold"]
+    s_len = _length_score(test)
+    thresholds["length-only"] = length_tau
+    metrics.append(evaluate_slice(test["label"].astype(int).to_numpy(), s_len,
+                   threshold=length_tau, slice_name="test_real_internal",
+                   model="length-only", doc_ids=test["doc_id"].to_numpy()))
+    scored_frames["length-only"] = test.assign(
+        score=s_len, pred=(s_len >= length_tau).astype(int))
 
     for arm, train_df in arms.items():
         X = train_df["text"].astype(str).tolist()
@@ -264,6 +309,52 @@ def main() -> int:
     print(f"\nPER-SOURCE, {best}")
     print(by_source.to_string(index=False))
 
+    # Leakage sensitivity: does residual production-ID text carry the result?
+    #
+    # why: an audit withdrew the claim that "the label leak is closed", and it
+    # was right to. The evidence previously cited was the marker ablation,
+    # which masks author-typed WORDS ("confidential", "do not forward") and
+    # never touched production IDs -- so it was never evidence about the Bates
+    # leak at all. Measured directly: 52 of the 1,100 frozen test paragraphs
+    # still match a production-ID pattern, and their prevalence is 0.692
+    # against 0.324 for the rest. The cleaning closed most of that leak (it
+    # was 88.9% vs 15.3% before), not all of it.
+    #
+    # why: the honest test is not whether residue exists -- it does -- but
+    # whether the headline depends on it. This re-scores every arm on the
+    # 1,048 paragraphs with no production-ID residue, at the SAME thresholds.
+    # If the numbers hold there, the result does not rest on the leak.
+    id_pattern = r"[A-Z]{2,}(?:-[A-Z]{2,})*-?\s?\d[\d\s]{4,}\d"
+    has_id = test["text"].astype(str).str.contains(id_pattern, regex=True)
+    clean_rows = []
+    for name, frame in scored_frames.items():
+        sub = frame[~has_id.to_numpy()]
+        y = sub["label"].astype(int).to_numpy()
+        pred = sub["pred"].to_numpy()
+        tp = int(((pred == 1) & (y == 1)).sum())
+        fp = int(((pred == 1) & (y == 0)).sum())
+        fn = int(((pred == 0) & (y == 1)).sum())
+        prec = tp / (tp + fp) if (tp + fp) else float("nan")
+        rec = tp / (tp + fn) if (tp + fn) else float("nan")
+        ap = (float(average_precision_score(y, sub["score"].to_numpy()))
+              if len(np.unique(y)) > 1 else float("nan"))
+        clean_rows.append({"model": name, "n_paragraphs": len(sub),
+                           "n_positive": int(y.sum()),
+                           "prevalence": float(y.mean()),
+                           "precision": prec, "recall": rec,
+                           "average_precision": ap})
+    clean_table = pd.DataFrame(clean_rows).sort_values("model")
+    save_table(clean_table, "leakage_sensitivity",
+               caption=f"Every arm re-scored on the {int((~has_id).sum())} frozen "
+                       f"test paragraphs with NO production-ID residue, at "
+                       f"unchanged thresholds. {int(has_id.sum())} paragraphs "
+                       f"excluded; their prevalence is "
+                       f"{float(test.loc[has_id.to_numpy(), 'label'].mean()):.3f} "
+                       f"against {float(test.loc[~has_id.to_numpy(), 'label'].mean()):.3f}.")
+    print(f"\nLEAKAGE SENSITIVITY ({int((~has_id).sum())} paragraphs, "
+          f"{int(has_id.sum())} with ID residue excluded)")
+    print(clean_table.to_string(index=False))
+
     # The pre-declared significance tests (F-4). These had never been run:
     # the functions were implemented and unit-tested, and no script called
     # them, so R-9 argued from non-overlapping intervals instead. Interval
@@ -284,6 +375,12 @@ def main() -> int:
                                              "tfidf+lr [synthetic-only]"),
         "tfidf_vs_keyword_rule": ("tfidf+lr [real-only]", "keyword-rule"),
     }
+    # why: NOT in the Holm family. The length baseline was added after the
+    # test set was unblinded, so adding it to the five pre-declared
+    # comparisons would be exactly the post-hoc family expansion that the
+    # family-size discipline exists to prevent. It is reported as a descriptive
+    # paired AP interval with no significance claim attached.
+    EXPLORATORY = {"tfidf_vs_length_only": ("tfidf+lr [real-only]", "length-only")}
     CUT = {"fusion_vs_best_single": "fusion arm cut (U-4)",
            "bge_small_vs_minilm": "encoder swap cut (U-3)"}
 
@@ -328,6 +425,55 @@ def main() -> int:
         sig_rows.append({"comparison": label, "note": f"NOT RUN: {why}; "
                                                       "enters the family at p = 1.0"})
 
+    # Threshold-free comparisons on average precision, paired by document.
+    #
+    # why: this exists because the F2 comparisons above are NOT threshold-free,
+    # and the keyword-rule one is the worst affected: its operating point is
+    # hand-set (ANY_MARKER_THRESHOLD) while every trained arm's is RCPS-
+    # calibrated, so part of that +0.49 F2 gap is calibration rather than
+    # model. Average precision reads the whole ranking and never sees a
+    # threshold, so an AP difference cannot be an artifact of either choice.
+    #
+    # why: PAIRED, resampling documents once and scoring both models on the
+    # same draw. The marginal AP intervals in training_mix_intervals overlap
+    # heavily, which says nothing about the difference -- two overlapping
+    # marginal intervals are routinely consistent with a difference that
+    # excludes zero. Until now every AP claim in the report rested on reading
+    # those marginals, in both directions, which is the error this function
+    # was written for and never called to prevent.
+    ap_rows = []
+    for label, (a, b) in {**comparisons, **EXPLORATORY}.items():
+        if a not in scored_frames or b not in scored_frames:
+            continue
+        paired = test[["doc_id"]].copy()
+        paired["label"] = test["label"].astype(int).to_numpy()
+        paired["score_a"] = scored_frames[a]["score"].to_numpy()
+        paired["score_b"] = scored_frames[b]["score"].to_numpy()
+
+        def ap_gap(d):
+            """AP(model a) minus AP(model b) on one document resample."""
+            y = d["label"].to_numpy()
+            if len(np.unique(y)) < 2:
+                return float("nan")
+            return float(average_precision_score(y, d["score_a"].to_numpy())
+                         - average_precision_score(y, d["score_b"].to_numpy()))
+
+        res = paired_document_bootstrap_difference(paired, ap_gap,
+                                                  n_resamples=N_RESAMPLES)
+        ap_rows.append({"comparison": label, "model_a": a, "model_b": b,
+                        "ap_difference": res["observed_difference"],
+                        "ci_low": res["low"], "ci_high": res["high"],
+                        "excludes_zero": res["excludes_zero"],
+                        "n_valid_resamples": res["n_resamples"],
+                        "in_holm_family": label in comparisons})
+    ap_table = pd.DataFrame(ap_rows)
+    save_table(ap_table, "ap_difference_paired",
+               caption="Paired document-bootstrap intervals on the AVERAGE "
+                       "PRECISION difference. Threshold-free, so unaffected by "
+                       "the keyword rule's hand-set operating point.")
+    print("\nPAIRED AP DIFFERENCES (threshold-free)")
+    print(ap_table.to_string(index=False))
+
     save_table(pd.DataFrame(sig_rows), "significance_tests",
                caption="Pre-declared comparisons on F2 at the frozen threshold, "
                        "real internal slice. Primary test: document-level "
@@ -343,17 +489,112 @@ def main() -> int:
     print(holm.to_string(index=False))
 
     # What this test set can show at all.
-    outcome = scored_frames[best].assign(
-        correct=lambda d: (d["pred"] == d["label"].astype(int)).astype(int))
-    rho = intraclass_correlation(outcome, outcome_col="correct")
-    n_pos = int((test["label"] == 1).sum())
-    mcs = n_pos / max(test.loc[test["label"] == 1, "doc_id"].nunique(), 1)
-    power = minimum_detectable_difference(n_pos, mean_cluster_size=mcs, icc=rho)
+    # why: all three inputs are computed on POSITIVE paragraphs, because the
+    # quantity being bounded is RECALL. An earlier version mixed units in one
+    # formula -- an ICC of overall correctness across all 1,100 paragraphs,
+    # a cluster size counted in positives per document, and an n counted in
+    # positives -- which is not a design effect for anything. Recall's
+    # denominator is the positives, so the cluster is "positives of one
+    # document" and the outcome is "was this positive caught".
+    positives = scored_frames[best]
+    positives = positives[positives["label"].astype("Int8") == 1].assign(
+        caught=lambda d: (d["pred"] == 1).astype(int))
+    rho = intraclass_correlation(positives, outcome_col="caught")
+    n_pos = int(len(positives))
+
+    # why: the KISH mean, sum(n_i^2) / sum(n_i), not the arithmetic mean.
+    # Positives per document are heavily skewed -- most documents contribute
+    # one, a few contribute many -- and the design effect of unequal clusters
+    # is driven by the larger ones. The arithmetic mean understates it badly:
+    # it gave 2.17 where the Kish mean gives the figure below, and reported a
+    # variance inflation of 1.33 while the bootstrap's own half-width implied
+    # about 2.2. "Cannot certify the target" survived either way; "the
+    # clustering penalty is mild" did not, and that sentence was wrong.
+    sizes = positives.groupby("doc_id", observed=True).size().to_numpy()
+    kish_mean = float((sizes ** 2).sum() / sizes.sum()) if sizes.sum() else 1.0
+    power = minimum_detectable_difference(n_pos, mean_cluster_size=kish_mean,
+                                          icc=rho)
+    power["cluster_mean_arithmetic"] = float(sizes.mean()) if len(sizes) else 1.0
+    power["cluster_mean_kish"] = kish_mean
+    power["max_positives_in_one_document"] = int(sizes.max()) if len(sizes) else 0
+    power["icc_computed_on"] = "positive paragraphs caught/missed, by document"
+
+    # why: the design effect that gets REPORTED is measured from the bootstrap
+    # we actually quote, not from the ANOVA ICC. The two disagree by a factor
+    # of two, and the analytic one is the optimistic one, so taking it would
+    # overstate what this slice can show.
+    #
+    # The analytic route gives VIF 1.17 (Kish mean 7.5, ICC 0.026 on positives
+    # caught/missed). But the reported recall interval is [0.846, 0.939], a
+    # half-width of 0.047 against a Wilson half-width of 0.031 at the same n
+    # and p -- a ratio of 1.49, so an empirical design effect of 2.23 and an
+    # effective n of 168 rather than 321. The bootstrap resamples whole
+    # documents and carries every dependence in the data, including the ones a
+    # single ICC cannot express; the ANOVA estimate is a summary that here
+    # happens to miss most of them. Where they disagree, trust the one the
+    # intervals come from.
+    #
+    # This is the third value this figure has taken, and the first two were
+    # both wrong for different reasons: 0.631 came from measuring a trivial
+    # baseline's correctness pattern, 0.278 from mixing three units in one
+    # formula. Recorded in R-10 rather than quietly replaced.
+    rec = bs.document_bootstrap(scored_frames[best],
+                                bs.make_recall(thresholds[best]),
+                                n_resamples=N_RESAMPLES)
+    boot_hw = (rec["high"] - rec["low"]) / 2
+    phat = rec["point"]
+    wilson_hw = 1.96 * float(np.sqrt(phat * (1 - phat) / n_pos)) if n_pos else float("nan")
+    deff = float((boot_hw / wilson_hw) ** 2) if wilson_hw else float("nan")
+    n_eff_boot = n_pos / deff if deff else float("nan")
+    power["design_effect_analytic"] = power.get("variance_inflation_factor")
+    power["design_effect_from_bootstrap"] = deff
+    power["effective_n_from_bootstrap"] = n_eff_boot
+    power["required_recall_to_certify_from_bootstrap"] = float(
+        0.90 + 1.645 * np.sqrt(0.9 * 0.1 / n_eff_boot)) if n_eff_boot else float("nan")
+    power["which_to_report"] = (
+        "the bootstrap figures: they come from the interval the report quotes, "
+        "and the analytic design effect is the optimistic one")
     save_table(pd.DataFrame([power]), "detectable_difference",
-               caption="What the real internal slice can and cannot show")
+               caption="What the real internal slice can and cannot show. "
+                       "ICC, cluster size and n are all on positive "
+                       "paragraphs, and the cluster mean is Kish.")
     print("\nWHAT THIS SLICE CAN SHOW")
     for k, v in power.items():
         print(f"  {k}: {round(v, 4) if isinstance(v, float) else v}")
+
+    # why: rule 5 -- a number without provenance cannot go in the report, and
+    # this script produces the headline. It wrote no manifest until
+    # 2026-12-09, which made its own tables unquotable by the project's
+    # standard while scripts 56 and 57 recorded theirs. Written to
+    # data/manifests/ rather than results/logs/, which is gitignored.
+    MANIFESTS.mkdir(parents=True, exist_ok=True)
+    (MANIFESTS / "training_mix.json").write_text(json.dumps({
+        "run_at": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
+        "git_commit": git_commit(),
+        "script": "scripts/55_training_mix.py",
+        "test_slice": {"paragraphs": int(len(test)),
+                       "documents": int(test["doc_id"].nunique()),
+                       "positive": int((test["label"] == 1).sum()),
+                       "freeze_hash": freeze_hash(test)},
+        "train_sizes": {k: int(len(v)) for k, v in arms.items()},
+        "calibration_paragraphs": int(len(calib)),
+        "seed": SEED,
+        "encoder": args.encoder,
+        "target_recall": float(args.target_recall),
+        "bootstrap_resamples": int(N_RESAMPLES),
+        "rcps_resamples": int(RCPS_RESAMPLES),
+        "randomization_permutations": int(
+            sig_rows[0].get("n_permutations", 0) if sig_rows else 0),
+        "thresholds": {k: float(v) for k, v in thresholds.items()},
+        "best_arm_by_average_precision": best,
+        "tables_written": [
+            "training_mix_results", "training_mix_intervals",
+            "per_category_results", "per_category_intervals",
+            "per_source_results", "significance_tests", "holm_correction",
+            "ap_difference_paired", "detectable_difference",
+        ],
+    }, indent=2, default=str) + "\n")
+    print(f"\nprovenance -> {MANIFESTS / 'training_mix.json'}")
     return 0
 
 

@@ -1,0 +1,47 @@
+{
+  "run_at": "2026-12-09T15:17:06-06:00",
+  "git_commit": "f2ae5728e05c43062029134545147fde7f92c1da",
+  "script": "scripts/55_training_mix.py",
+  "test_slice": {
+    "paragraphs": 1100,
+    "documents": 242,
+    "positive": 376,
+    "freeze_hash": "6b0d128d0dc48e5d604916a9288de86f32b45af60c9d45625c77a5f85b7e7f62"
+  },
+  "train_sizes": {
+    "synthetic-only": 4053,
+    "real-only": 590,
+    "mixed": 4643
+  },
+  "calibration_paragraphs": 283,
+  "seed": 441,
+  "encoder": "minilm",
+  "target_recall": 0.9,
+  "bootstrap_resamples": 10000,
+  "rcps_resamples": 600,
+  "randomization_permutations": 9999,
+  "thresholds": {
+    "all-positive": 0.5,
+    "all-negative": 0.5,
+    "keyword-rule": 0.0001,
+    "length-only": 39.0,
+    "tfidf+lr [synthetic-only]": 0.16956710800995636,
+    "embed+mlp [synthetic-only]": 0.00010281706854584629,
+    "tfidf+lr [real-only]": 0.33780954251462963,
+    "embed+mlp [real-only]": 0.3011022999882698,
+    "tfidf+lr [mixed]": 0.240637482794309,
+    "embed+mlp [mixed]": 0.04624292753636837
+  },
+  "best_arm_by_average_precision": "tfidf+lr [real-only]",
+  "tables_written": [
+    "training_mix_results",
+    "training_mix_intervals",
+    "per_category_results",
+    "per_category_intervals",
+    "per_source_results",
+    "significance_tests",
+    "holm_correction",
+    "ap_difference_paired",
+    "detectable_difference"
+  ]
+}

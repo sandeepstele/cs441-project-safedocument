@@ -301,16 +301,19 @@ measurably change F2 at this one operating point.
 *2026-12-09.* ICC measured from the fitted model's own per-paragraph
 outcomes, not assumed:
 
-| | Value |
+**SUPERSEDED TABLE — kept to show the correction history. The figures to
+quote are in the third table below.**
+
+| | Value (superseded) |
 |---|---|
 | Positives | 376 |
-| Mean positives per document | 2.17 |
-| **Measured ICC** | **0.278** |
+| Mean positives per document | 2.17 (arithmetic; wrong statistic) |
+| Measured ICC | 0.278 (wrong unit) |
 | Variance inflation factor | 1.326 |
-| **Effective n** | **283.5** |
+| Effective n | 283.5 |
 | 95% half-width on recall | +/-3.5 points |
-| Measured recall needed to certify 0.90 | **0.933** |
-| Can certify the target | **No** |
+| Measured recall needed to certify 0.90 | 0.933 |
+| Can certify the target | No |
 
 *Figures corrected 2026-12-09 from ICC 0.631 / VIF 1.49 / effective n 187.4 of
 280 / required 0.941. Those are SUPERSEDED for two independent reasons, and
@@ -332,7 +335,8 @@ what the surrounding code always claimed it did.*
 The correlation is real but more moderate than the superseded figure implied:
 documents do succeed and fail together, and the round-robin sampling rule
 (R-3) held positives to 2.17 per document, so the design effect is only 1.326.
-Effective n is 283.5 of 376.
+Effective n is 283.5 of 376. *(Both figures superseded — see the third
+correction below.)*
 
 **Corrected a THIRD time, 2026-12-09, and this is the version to quote.** The
 0.278 above is also superseded. It was coherent in neither of two ways an
@@ -559,6 +563,57 @@ never presented as a reliability coefficient.
 achievable precision. That result does not exist and the opposite has been
 simulated (Richie & Cohen 2022). The ceiling argument uses the prevalence
 identity and the flat empirical frontier instead.
+
+### R-18. MEASURED: the headline does not rest on the residual leak
+*2026-12-09.* R-13's withdrawal established that production-ID residue
+survives in the frozen test slice and that the marker ablation never tested
+for it. Withdrawing the claim was right but not sufficient: the question a
+reader actually needs answered is not whether residue exists -- it does -- but
+whether the result depends on it. Measured, with every arm re-scored on the
+paragraphs that carry no residue, at unchanged thresholds
+(`results/tables/leakage_sensitivity.md`).
+
+Two patterns were used and they disagree on scope, so both are reported. The
+fuzz-aware one in R-13 finds 27 paragraphs at 96.3% prevalence -- a tighter,
+higher-precision rule. The broader one used here matches any
+capitals-then-digit-run shape and finds **52 paragraphs at 0.692 prevalence
+against 0.324** for the remaining 1,048. The sensitivity test uses the broader
+pattern deliberately: excluding more is the conservative choice.
+
+| Arm | AP, full 1,100 | AP, clean 1,048 | Change |
+|---|---|---|---|
+| **tfidf+lr real-only** | **0.720** | **0.685** | -0.035 |
+| tfidf+lr mixed | 0.708 | 0.674 | -0.034 |
+| embed+mlp real-only | 0.696 | 0.669 | -0.027 |
+| embed+mlp mixed | 0.656 | 0.614 | -0.042 |
+| length-only | 0.532 | 0.501 | -0.031 |
+| tfidf+lr synthetic-only | 0.496 | 0.450 | -0.046 |
+| keyword rule | 0.439 | 0.396 | -0.043 |
+
+For the best arm, recall moves 0.894 -> 0.882 and precision 0.475 -> 0.455,
+against a prevalence that falls 0.342 -> 0.324.
+
+**The conclusion: the leak inflates the headline modestly and changes nothing
+that the report claims.** Every arm loses 0.03 to 0.05 average precision, the
+ranking of arms is identical, the best arm is still lexical and real-only, the
+recall target is still met by five of six trained arms, and the precision
+target is still missed by all of them -- by a slightly wider margin. A result
+that rested on the residue would have collapsed unevenly, with the arms best
+able to exploit a near-deterministic cue falling furthest; instead the losses
+are flat across arms, which is what a uniform 2.4-point prevalence drop
+produces.
+
+**What it does not excuse.** The residue should not be there, the cleaner's
+literal-prefix patterns are not fuzz-tolerant, and nothing in the pipeline
+checked whether cleaning removed too *little* -- the over-stripping audit only
+checks the other direction. That asymmetry is the defect worth naming in the
+report, and it is why this entry exists instead of a sentence saying the leak
+was closed.
+
+**One number that survives the clean-up and is worth reporting beside the
+headline:** length-only keeps a *higher* precision than the best trained model
+on the clean subset too (0.468 against 0.455, at recall 0.726 against 0.882).
+A word-count threshold is not a worse precision instrument than the model.
 
 ### R-17. The headline significance claim, rebuilt threshold-free
 *2026-12-09. Closes every item R-16 left open.*

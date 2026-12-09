@@ -58,16 +58,29 @@ right.
 | Slice | Source | Documents | Paragraphs | Role |
 |---|---|---:|---:|---|
 | Train | LLM-generated (attribute grid + per-company fact sheets) | ~350 | ~4,000 | Bulk positives and negatives |
-| Train | UCSF Industry Documents (McKinsey, Mallinckrodt) | 251 | 659 | Real internal register |
-| Train | SEC EDGAR filing text | — | — | Real public negatives |
-| Validation | Held-out trial exhibits | 85 | 651 | Threshold calibration — real, never synthetic |
-| **Test — real internal** | **U.S. v. Google trial exhibits** | **248** | **2,904** | **Headline result** |
-| Test — real public | 2025–26 EDGAR filings, companies absent from training | — | — | False-alarm rate only |
-| Test — synthetic | Unseen companies, held-out generator | ~40 | ~450 | Stress test, not headline |
+| Train | UCSF Industry Documents (McKinsey, Mallinckrodt) | 247 | 648 | Real internal register, **unlabelled** — used as assumed negatives |
+| Train | SEC EDGAR filing text | — | — | **NOT COLLECTED** — blocked on `SEC_IDENTITY` |
+| Validation | Held-out trial exhibits | 81 | 873 | Threshold calibration — real, never synthetic |
+| **Test — real internal** | **U.S. v. Google and FTC v. Microsoft exhibits** | **242** | **1,100** | **Headline result** |
+| Test — real public | 2025–26 EDGAR filings | — | — | **NOT COLLECTED** — the false-alarm slice does not exist |
+| Test — synthetic | Unseen companies | 45 | 434 | Stress test, never the headline |
 
-Counts are from the built corpus (`results/tables/paragraph_corpus.md`).
-Validation and test are split on `group_id`, which links documents sharing
-text, so an email thread cannot straddle the boundary.
+Counts are the frozen slices in `results/tables/final_slices.md`; the
+segmented corpus before the labelling budget was applied is in
+`paragraph_corpus.md` (2,670 test paragraphs segmented, 1,100 labelled, the
+remaining 1,570 moved to an `unsampled` slice that is excluded from training
+because it comes from test documents).
+
+*Corrected 2026-12-09: this table previously read 248/2,904, 251/659 and
+85/651, none of which matches the corpus it cites.*
+
+Validation and test are split on `group_id`. **Note:** `group_id` was intended
+to link documents sharing text, and does not — `deduplicate` runs before
+`assign_groups` and removes the second copy, so the family-linking branch is
+unreachable and 0 of 323 exhibit groups span more than one document. Leakage
+was verified absent independently (no group, document or near-duplicate
+straddles train and test), but the protection comes from de-duplication, not
+from grouping.
 
 The test sources were chosen because nobody appears to have packaged them as an
 ML dataset. The UCSF opioid archive, by contrast, entered an ML benchmark
@@ -137,7 +150,12 @@ supersedes several claims made earlier in that document and in
 To claim recall >= 0.90 at one-sided 95% confidence on 150 positives you need
 to measure 0.947. Paragraphs cluster inside documents, which only makes it
 harder: at an intra-document correlation of 0.3 the effective sample size
-falls to about 68 and the requirement rises to 0.971.
+falls to about 68 and the requirement rises to 0.971. Those are the planning
+figures for an expected ~150 positives. **Measured on the frozen slice with
+376 positives**, the document bootstrap gives recall 0.894 [0.846, 0.939], a
+half-width of 0.0465 against a Wilson 0.0311 — an empirical design effect of
+2.23, effective n 168, and a required measured recall of **0.938** to certify
+0.90. Quote that, not the planning numbers.
 
 So the headline is reported as a **measurement, not a certification**: a point
 estimate with a document-level interval, and an explicit statement that the
@@ -194,8 +212,11 @@ skips work already on disk.
 .venv/bin/python scripts/40_label_real.py --slice val_real
 .venv/bin/python scripts/40_label_real.py --slice test_real_internal --max 1100
 .venv/bin/python scripts/45_agreement.py --slice val_real   # + blind reliability sample
-# humans fill in data/interim/ADJUDICATE_*.csv here
+# humans fill in data/interim/ADJUDICATE_*.csv here  <-- NOT DONE; all four queues are empty
+.venv/bin/python scripts/47_tiebreak.py --slice test_real_internal   # REQUIRED: a model rules on disagreements
+.venv/bin/python scripts/47_tiebreak.py --slice val_real
 .venv/bin/python scripts/46_apply_labels.py                 # write labels into the shards
+.venv/bin/python scripts/48_finalise_slices.py              # REQUIRED: cut test to the labelled subset
 .venv/bin/python scripts/freeze_test_set.py --write         # the one door to a frozen test set
 
 # --- experiments --------------------------------------------------------
