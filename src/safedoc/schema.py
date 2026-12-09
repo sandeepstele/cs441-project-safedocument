@@ -21,7 +21,7 @@ COLUMNS: dict[str, str] = {
     # identity
     "para_id": "string",       # globally unique, f"{doc_id}:p{para_idx:04d}"
     "doc_id": "string",        # unique per source document
-    "para_idx": "int32",       # 0-based position within the document
+    "para_idx": "Int32",       # 0-based position within the document
     # provenance
     "source": "string",        # one of config.SOURCES
     "slice": "string",         # one of config.SLICES
@@ -32,14 +32,14 @@ COLUMNS: dict[str, str] = {
     # text
     "text": "string",          # cleaned, stamp-stripped; what models see
     "text_raw": "string",      # pre-cleaning, for audit and the marker ablation
-    "n_chars": "int32",
-    "n_words": "int32",
+    "n_chars": "Int32",
+    "n_words": "Int32",
     # labels
     "label": "Int8",           # 1 confidential, 0 not, <NA> unlabelled
     "label_category": "string",  # one of config.CONFIDENTIAL_CATEGORIES, or <NA>
     "label_source": "string",  # generator | judge | llm_a | llm_b | human_a |
                                # human_b | adjudicated | rule
-    "label_confidence": "float32",
+    "label_confidence": "Float32",
     # diagnostics
     "has_author_marker": "boolean",  # author typed "confidential", "do not forward", ...
     "had_production_stamp": "boolean",  # a Bates/exhibit/stamp was stripped
@@ -117,13 +117,40 @@ def to_frame(paragraphs: list[Paragraph]) -> pd.DataFrame:
 
 
 def coerce(df: pd.DataFrame) -> pd.DataFrame:
-    """Cast a DataFrame to the declared dtypes, filling missing columns."""
+    """Cast a DataFrame to the declared dtypes, filling missing columns.
+
+    Every declared dtype is a pandas *nullable* extension type (Int32, Int8,
+    Float32, boolean, string). That is deliberate: partial frames are normal
+    here — a manifest carries IDs and labels but no text, a freshly segmented
+    shard carries text but no labels — and a numpy int column cannot hold the
+    resulting <NA>. Using nullable types throughout means any subset of
+    columns round-trips without special-casing.
+    """
     df = df.copy()
     for col, dtype in COLUMNS.items():
         if col not in df.columns:
-            df[col] = pd.NA
-        df[col] = df[col].astype(dtype)
+            df[col] = pd.Series(pd.NA, index=df.index, dtype=dtype)
+            continue
+        try:
+            df[col] = df[col].astype(dtype)
+        except (TypeError, ValueError) as exc:  # pragma: no cover - diagnostic path
+            raise TypeError(
+                f"column {col!r} could not be cast to {dtype!r}: {exc}"
+            ) from exc
     return df[list(COLUMNS)]
+
+
+def fill_derived(df: pd.DataFrame) -> pd.DataFrame:
+    """Populate n_chars and n_words from `text` wherever they are missing."""
+    df = df.copy()
+    has_text = df["text"].notna()
+    need_chars = has_text & df["n_chars"].isna()
+    need_words = has_text & df["n_words"].isna()
+    if need_chars.any():
+        df.loc[need_chars, "n_chars"] = df.loc[need_chars, "text"].str.len()
+    if need_words.any():
+        df.loc[need_words, "n_words"] = df.loc[need_words, "text"].str.split().str.len()
+    return coerce(df)
 
 
 def validate(df: pd.DataFrame, *, require_labels: bool = False) -> None:
@@ -198,6 +225,7 @@ def write(df: pd.DataFrame, path, *, validate_first: bool = True) -> None:
 
     path = pathlib.Path(path)
     df = coerce(df)
+    df = fill_derived(df)
     if validate_first:
         validate(df)
     path.parent.mkdir(parents=True, exist_ok=True)

@@ -94,6 +94,7 @@ requests==2.34.2
 rich==15.0.0
 rpds-py==2026.9.1
 ruff==0.17.6
+-e file:///Users/sandeep/Sandeep/Projects/cs441-proj/cs441-project-safedocument
 safehttpx==0.1.7
 safetensors==0.8.0
 scikit-learn==1.9.1
