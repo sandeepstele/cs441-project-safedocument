@@ -98,9 +98,21 @@ Author-typed confidentiality language is **kept** and flagged separately,
 because a real user's document does contain it; the report includes an
 ablation with it masked.
 
-**Over-stripping audit.** Three marker rules, 51 distinct removals, longest one
-word, zero reaching prose length. Residual rates: Bates 0.11%, "Confidential
-and Proprietary" 0.00%, email header residue 1.35%.
+**Over-stripping audit.** Over all 779 raw documents the cleaner was given:
+**8 marker rules, 4,564 distinct removals, longest removal 7 words, zero
+reaching prose length (threshold 12 words) — PASS.** Residual rates: Bates
+0.11%, "Confidential and Proprietary" 0.00%, email header residue 1.35%.
+Produced by `scripts/57_strip_audit.py`; tables in
+`results/tables/strip_audit_*.{csv,md}`, verdict and provenance in
+`results/logs/strip_audit.json`.
+
+*Corrected 2026-12-09. The previous figures — "three marker rules, 51 distinct
+removals, longest one word" — are SUPERSEDED. They came from an ad-hoc run with
+no script behind it, and they described a small sample rather than the corpus:
+the full audit finds 8 rules and 4,564 removals. The load-bearing claim is
+unchanged and now traceable: **no marker rule removed anything of prose
+length.** The longest single removal is 7 words against a 12-word prose
+threshold.*
 
 ## 5. Splits and leakage control
 

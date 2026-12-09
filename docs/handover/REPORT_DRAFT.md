@@ -171,16 +171,17 @@ inflation from surface cues alone.
 Author-typed confidentiality language is **kept** and flagged separately,
 because a real user's document does contain it; we report a masked ablation.
 
-**Over-stripping audit.** Three marker rules, 51 distinct removals, longest
-one word, **zero reaching prose length**. That bounds over-stripping as a
-measured quantity, not a caveat.
+**Over-stripping audit.** Across all 779 raw documents: **8 marker rules,
+4,564 distinct removals, longest removal 7 words, zero reaching prose length**
+against a 12-word prose threshold. Verdict: PASS. That bounds over-stripping
+as a measured quantity, not a caveat.
+(`scripts/57_strip_audit.py` → `results/tables/strip_audit_*.md`.)
 
-*Traceability gap, disclosed: these four figures came from an ad-hoc run.
-`eval/strip_audit.py` has no importer in `src/`, `scripts/` or `tests/`, so no
-script and no commit produced `strip_audit_*.csv`. The numbers are consistent
-with the committed tables of that name, but under this project's own rule 6
-they are not yet traceable, and the report should either wire the audit into a
-script before quoting them or quote them as indicative.*
+*Figures corrected from "three marker rules, 51 distinct removals, longest one
+word", which were SUPERSEDED: they came from an ad-hoc run with no script
+behind it and described a sample, not the corpus. The conclusion is unchanged
+and now reproducible — the cleaner removed stamps, Bates numbers, page
+furniture and redaction holes, and never a span of prose length.*
 
 Splits are group-aware on `group_id`, which links documents sharing text, so
 an email thread cannot straddle a boundary. Test set frozen with a hash
