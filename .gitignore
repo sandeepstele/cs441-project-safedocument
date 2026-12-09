@@ -1,0 +1,58 @@
+# --- Secrets -----------------------------------------------------------------
+.env
+.env.local
+*.key
+secrets/
+
+# --- Planning documents (kept local, not part of the deliverable) ------------
+# Only the pre-existing planning/research notes are excluded. Methodology
+# documents written for the report (labelling guideline, model info sheet,
+# data statement) live in docs/ and ARE tracked.
+docs/SafeDocument*.md
+docs/research_notes/
+
+# --- Data --------------------------------------------------------------------
+# Raw and intermediate corpora are NOT redistributable: UCSF Industry Documents
+# and court exhibits remain under the copyright of the companies whose staff
+# wrote them. We publish document IDs, paragraph offsets, labels and the
+# download scripts instead (see data/manifests/, which IS tracked).
+data/raw/**
+data/interim/**
+data/processed/**
+!data/**/.gitkeep
+!data/manifests/**
+
+# Synthetic corpus is ours to release, but it is large; tracked as a release
+# artifact rather than in-tree.
+*.parquet
+!data/manifests/*.parquet
+
+# --- Models / caches ---------------------------------------------------------
+models/
+.cache/
+embeddings_cache/
+*.joblib
+*.pkl
+*.pt
+*.safetensors
+
+# --- Results -----------------------------------------------------------------
+# Tables and figures ARE tracked (they are the report's evidence).
+results/logs/**
+!results/logs/.gitkeep
+
+# --- Python ------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.ipynb_checkpoints/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# --- OS / editor -------------------------------------------------------------
+.DS_Store
+.vscode/
+.idea/

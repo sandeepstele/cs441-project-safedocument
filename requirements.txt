@@ -1,0 +1,53 @@
+# Pinned for reproducibility. Versions current as of 2026-12-04 per docs research.
+# Install:  uv venv --python 3.12 && uv pip install -r requirements.txt
+
+# --- Core ML -----------------------------------------------------------------
+scikit-learn==1.9.1
+numpy>=2.0
+scipy>=1.18
+pandas>=2.2
+pyarrow>=18.0
+
+# --- Embeddings --------------------------------------------------------------
+# sentence-transformers v6 requires transformers>=5.0,<6.0 and torch>=2.2.
+sentence-transformers==6.3.0
+torch>=2.2
+transformers>=5.0,<6.0
+
+# --- Statistics --------------------------------------------------------------
+statsmodels>=0.15
+
+# --- Data acquisition --------------------------------------------------------
+edgartools==6.5.0
+requests>=2.32
+httpx>=0.28
+pypdf>=5.1
+pdfplumber>=0.11
+beautifulsoup4>=4.12
+lxml>=5.3
+
+# --- Synthetic generation ----------------------------------------------------
+anthropic>=0.40
+google-genai>=1.0
+Faker>=30.0
+jsonschema>=4.23
+tenacity>=9.0
+
+# --- Label quality -----------------------------------------------------------
+cleanlab>=2.7
+
+# --- Demo --------------------------------------------------------------------
+gradio>=5.0
+
+# --- Plotting ----------------------------------------------------------------
+matplotlib>=3.9
+
+# --- Utilities ---------------------------------------------------------------
+python-dotenv>=1.0
+tqdm>=4.67
+pyyaml>=6.0
+typer>=0.15
+
+# --- Dev ---------------------------------------------------------------------
+pytest>=8.3
+ruff>=0.8

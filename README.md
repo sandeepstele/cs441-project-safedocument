@@ -1,0 +1,154 @@
+# SafeDocument
+
+Paragraph-level detection of confidential business information, trained mostly
+on documents we generated and **evaluated on real, once-confidential documents
+that we hand-labelled ourselves**.
+
+CS 441, Fall 2026 final project.
+
+---
+
+## The problem
+
+People paste work documents into chatbots. Vendor telemetry put 27.4% of the
+corporate data flowing into AI tools in the "sensitive" class in 2024, up from
+10.7% a year earlier, and a 2024 survey of 2,600 privacy and security
+professionals found 48% reporting non-public company information entered into
+generative AI tools. The existing defences are file-level, cloud-hosted and
+unmeasured: Microsoft Purview, Google Sensitive Data Protection and Nightfall
+all classify whole documents inside a vendor tenant, and none publishes
+precision or recall. Pattern engines such as AWS Macie and Presidio look for
+personal data and credentials, not unreleased strategy or deal terms.
+
+SafeDocument is the missing piece: a **local, paragraph-level** check that runs
+before you paste, flags the specific paragraphs that look confidential, and has
+a **published precision and recall measured on real documents**.
+
+## The ML problem
+
+Binary classification of a paragraph as confidential or not, where
+"confidential" means *this paragraph discloses information the author's
+organisation had not released at the time of writing*, in one of six business
+categories: unreleased financials, strategy and M&A, legal, personnel, product
+and IP, deal terms. Personal data is deliberately out of scope — PII tooling
+already covers it, and mixing the constructs would make the measurement
+uninterpretable.
+
+The full decision rules are in [`docs/labelling_guideline.md`](docs/labelling_guideline.md),
+frozen before the first test paragraph was labelled.
+
+## Why the evaluation is the contribution
+
+The course forbids test data from an existing ML benchmark. That constraint
+pushes this project toward the measurement the field actually lacks. Published
+work on the nearest tasks either tests on synthetic documents, or draws its two
+classes from different collections, or leaves classification markers in the
+text — and each of those inflates the result. The best genuinely comparable
+number found in the literature is precision 0.80 at recall 0.87 on real
+hand-labelled paragraphs, under favourable conditions; cross-source runs fall
+below 0.5 precision.
+
+So the headline here is not a number in the nineties. It is a **real-document
+number with a document-level confidence interval and an inter-annotator kappa
+beside it**, plus the synthetic-to-real gap reported as a result in its own
+right.
+
+## Data
+
+| Slice | Source | Role |
+|---|---|---|
+| Train | LLM-generated documents for fictional companies (attribute grid + per-company fact sheets) | Bulk positives and negatives |
+| Train | UCSF Industry Documents Library — McKinsey and Mallinckrodt email and memos | Real internal register |
+| Train | SEC EDGAR filing and press-release text | Real public negatives |
+| Validation | Held-out UCSF documents, hand-labelled | Threshold and calibration — never synthetic |
+| **Test — real internal** | **Antitrust trial exhibits (FTC v. Microsoft, U.S. v. Google)** | **Headline result** |
+| Test — real public | 2025–2026 EDGAR filings, companies absent from training | False-alarm rate |
+| Test — synthetic | Unseen fictional companies, held-out generator | Stress test, not headline |
+
+The test sources were chosen because nobody appears to have packaged them as an
+ML dataset. The UCSF opioid archive, by contrast, entered an ML benchmark
+(OIDA-QA) in November 2025, so it is kept to training only.
+
+**Redistribution.** Raw UCSF and exhibit text stays out of this repository: the
+companies whose staff wrote those documents retain copyright. We publish
+document IDs, paragraph offsets, labels and the download scripts, in
+`data/manifests/`. The synthetic corpus and EDGAR text are ours or public
+domain and are released in full.
+
+## Models
+
+| | Model | Role |
+|---|---|---|
+| 1 | Keyword rule | Baseline and shortcut diagnostic |
+| 2 | TF-IDF + logistic regression | Lexical baseline, with a tokenizer that keeps `$4.5` and `12%` |
+| 3 | Frozen sentence embeddings + MLP | The proposed model |
+| 4 | Late fusion of 2 and 3 | Cheapest real upgrade |
+
+Encoder swap (all-MiniLM-L6-v2 vs bge-small-en-v1.5) is a design ablation
+chosen on validation data, declared before test.
+
+## Evaluation
+
+- Per-slice reporting with prevalence printed beside every number. Slices are
+  never pooled.
+- Threshold frozen on **real** validation paragraphs, then the test set is run
+  **once** per pre-declared configuration.
+- Headline intervals from a **document-level bootstrap**, because paragraphs
+  cluster inside documents and paragraph-level intervals are overconfident.
+- Primary significance test is a **document-level randomization test**;
+  McNemar reported alongside with its independence assumption stated.
+- Shortcut battery: source probe, length-only and keyword-only models, marker
+  ablation, label-shuffle control.
+
+## Layout
+
+```
+src/safedoc/
+  config.py        paths, seed, label taxonomy, credentials
+  schema.py        the one paragraph record every source is normalised into
+  text/            cleaning (stamp stripping) and segmentation
+  data/            ucsf, exhibits, edgar, synthetic/
+  labeling/        LLM annotators, agreement statistics
+  models/          keyword, tfidf_lr, embed_mlp, fusion
+  eval/            metrics, document bootstrap, significance, shortcut probes
+  app/             Gradio demo
+scripts/           thin CLI entry points, run in numbered order
+data/manifests/    IDs + labels + offsets (tracked)
+results/           tables and figures (tracked)
+docs/              labelling guideline and methodology notes
+```
+
+## Setup
+
+```bash
+uv venv --python 3.12 .venv
+uv pip install -r requirements.txt
+cp .env.example .env    # then fill in SEC_IDENTITY and keys
+```
+
+`SEC_IDENTITY` must be a real name and working email: the SEC requires a
+contact on every EDGAR request.
+
+## Reproducing
+
+Scripts are numbered and run in order; each is idempotent and writes to
+`data/` and `results/`.
+
+```bash
+.venv/bin/python scripts/10_fetch_ucsf.py
+.venv/bin/python scripts/11_fetch_exhibits.py
+.venv/bin/python scripts/12_fetch_edgar.py
+.venv/bin/python scripts/20_generate_synthetic.py
+...
+```
+
+## Group
+
+| Member | GitHub |
+|---|---|
+| Sandeep Satheesh | [@sandeepstele](https://github.com/sandeepstele) |
+| — | [@jrats](https://github.com/jrats) |
+| — | [@Panda-d3v](https://github.com/Panda-d3v) |
+| — | [@geethu26](https://github.com/geethu26) |
+
+Contributions are listed in the final report.
