@@ -1,0 +1,184 @@
+{
+  "run_at": "2026-12-09T15:48:58-06:00",
+  "git_commit": "5387b5a549de1908b11d334e91703b3aae3fedcb-dirty",
+  "script": "scripts/63_figures.py",
+  "inputs": {
+    "frozen_parquet": "/Users/sandeep/Sandeep/Projects/cs441-proj/cs441-project-safedocument/data/processed/paragraphs_exhibits.parquet",
+    "synthetic_train": "/Users/sandeep/Sandeep/Projects/cs441-proj/cs441-project-safedocument/data/processed/synthetic_train.parquet",
+    "tables": [
+      "/Users/sandeep/Sandeep/Projects/cs441-proj/cs441-project-safedocument/results/tables/training_mix_results.csv",
+      "/Users/sandeep/Sandeep/Projects/cs441-proj/cs441-project-safedocument/results/tables/training_mix_intervals.csv",
+      "/Users/sandeep/Sandeep/Projects/cs441-proj/cs441-project-safedocument/results/tables/significance_tests.csv"
+    ],
+    "embedding_cache": ".cache/embeddings"
+  },
+  "parameters": {
+    "seed": 441,
+    "encoder": "minilm",
+    "target_recall": 0.9,
+    "real_train_fraction": 0.5,
+    "test_slice": "test_real_internal",
+    "calibration_slice": "val_real",
+    "n_length_quintiles": 5,
+    "alpha": 0.05,
+    "dpi": 200,
+    "formats": [
+      "png",
+      "svg"
+    ],
+    "recipe_source": "scripts/55_training_mix.py (argparse defaults)"
+  },
+  "row_counts": {
+    "synthetic_train_paragraphs": 4053,
+    "real_train_paragraphs": 590,
+    "calibration_paragraphs_held_out": 283,
+    "test_paragraphs": 1100,
+    "test_documents": 242,
+    "test_positive": 376,
+    "arms_fitted": 6,
+    "pr_curve_vertices": 6606,
+    "arms_in_interval_figure": 6,
+    "length_quintiles": 5,
+    "comparisons_in_contrast_figure": 3
+  },
+  "reproduction_check": {
+    "tolerance": 1e-09,
+    "max_abs_difference": 0.0,
+    "per_arm": {
+      "tfidf+lr [synthetic-only]": {
+        "refit": 0.4959852382081029,
+        "published": 0.4959852382081029,
+        "difference": 0.0
+      },
+      "embed+mlp [synthetic-only]": {
+        "refit": 0.45581874798677996,
+        "published": 0.45581874798677996,
+        "difference": 0.0
+      },
+      "tfidf+lr [real-only]": {
+        "refit": 0.719959115306698,
+        "published": 0.719959115306698,
+        "difference": 0.0
+      },
+      "embed+mlp [real-only]": {
+        "refit": 0.6962830134692208,
+        "published": 0.6962830134692208,
+        "difference": 0.0
+      },
+      "tfidf+lr [mixed]": {
+        "refit": 0.708300269156403,
+        "published": 0.708300269156403,
+        "difference": 0.0
+      },
+      "embed+mlp [mixed]": {
+        "refit": 0.6563707672166494,
+        "published": 0.6563707672166494,
+        "difference": 0.0
+      }
+    }
+  },
+  "cross_checks": {
+    "prevalence_floor": {
+      "expected": 0.342,
+      "measured": 0.3418181818181818,
+      "agrees": true
+    },
+    "p_mcnemar_mid": {
+      "expected": 2.8e-36,
+      "measured": 2.75540829413391e-36,
+      "agrees": true
+    },
+    "p_randomization": {
+      "expected": 0.43,
+      "measured": 0.4294,
+      "agrees": true
+    },
+    "quintile_1_prevalence": {
+      "expected": 0.115,
+      "measured": 0.11475409836065574,
+      "agrees": true
+    },
+    "quintile_2_prevalence": {
+      "expected": 0.215,
+      "measured": 0.215,
+      "agrees": true
+    },
+    "quintile_3_prevalence": {
+      "expected": 0.306,
+      "measured": 0.3059360730593607,
+      "agrees": true
+    },
+    "quintile_4_prevalence": {
+      "expected": 0.475,
+      "measured": 0.47465437788018433,
+      "agrees": true
+    },
+    "quintile_5_prevalence": {
+      "expected": 0.614,
+      "measured": 0.6136363636363636,
+      "agrees": true
+    }
+  },
+  "cross_check_disagreements": [],
+  "n_words_equals_recomputed_word_count": true,
+  "length_quintiles_measured": [
+    {
+      "quintile": 1,
+      "low": 8,
+      "high": 15,
+      "n_paragraphs": 244,
+      "n_positive": 28,
+      "prevalence": 0.11475409836065574
+    },
+    {
+      "quintile": 2,
+      "low": 16,
+      "high": 29,
+      "n_paragraphs": 200,
+      "n_positive": 43,
+      "prevalence": 0.215
+    },
+    {
+      "quintile": 3,
+      "low": 30,
+      "high": 64,
+      "n_paragraphs": 219,
+      "n_positive": 67,
+      "prevalence": 0.3059360730593607
+    },
+    {
+      "quintile": 4,
+      "low": 65,
+      "high": 213,
+      "n_paragraphs": 217,
+      "n_positive": 103,
+      "prevalence": 0.47465437788018433
+    },
+    {
+      "quintile": 5,
+      "low": 215,
+      "high": 25897,
+      "n_paragraphs": 220,
+      "n_positive": 135,
+      "prevalence": 0.6136363636363636
+    }
+  ],
+  "figures_written": {
+    "fig1_pr_curves": [
+      "results/figures/fig1_pr_curves.png",
+      "results/figures/fig1_pr_curves.svg"
+    ],
+    "fig2_ap_by_training_mix": [
+      "results/figures/fig2_ap_by_training_mix.png",
+      "results/figures/fig2_ap_by_training_mix.svg"
+    ],
+    "fig3_prevalence_by_length": [
+      "results/figures/fig3_prevalence_by_length.png",
+      "results/figures/fig3_prevalence_by_length.svg"
+    ],
+    "fig4_mcnemar_vs_randomization": [
+      "results/figures/fig4_mcnemar_vs_randomization.png",
+      "results/figures/fig4_mcnemar_vs_randomization.svg"
+    ]
+  }
+}

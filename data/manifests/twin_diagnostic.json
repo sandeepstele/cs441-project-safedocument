@@ -1,0 +1,199 @@
+{
+  "run_at": "2026-12-09T15:49:27-06:00",
+  "git_commit": "5387b5a549de1908b11d334e91703b3aae3fedcb-dirty",
+  "script": "scripts/61_twin_diagnostic.py",
+  "question": "does the model score the unreleased member of a release-status minimal pair above its released twin?",
+  "scope_caveat": "synthetic slice only; R-2 measured these paragraphs as separable by generator style alone (AP 1.000), so this is evidence about the learned decision rule, not about real-document performance. test_real_internal is not read by this script.",
+  "inputs": {
+    "train": "/Users/sandeep/Sandeep/Projects/cs441-proj/cs441-project-safedocument/data/processed/synthetic_train.parquet",
+    "test": "/Users/sandeep/Sandeep/Projects/cs441-proj/cs441-project-safedocument/data/processed/synthetic_test.parquet"
+  },
+  "parameters": {
+    "seed": 441,
+    "n_folds": 5,
+    "bootstrap_resamples": 10000,
+    "cluster_column": "doc_id",
+    "trained_threshold": 0.5,
+    "keyword_threshold": 0.0001,
+    "fixed_threshold": 0.5,
+    "encoder": "minilm",
+    "masked_arms": "safedoc.text.entities.mask_release_channels applied to training AND scoring text",
+    "tie_convention": "ties counted as failures in prop_correct, excluded from the sign test"
+  },
+  "row_counts": {
+    "train_rows": 4053,
+    "train_pair_rows": 480,
+    "train_pairs": 240,
+    "train_pair_documents": 60,
+    "train_pair_companies": 40,
+    "test_rows": 434,
+    "test_pair_rows": 40,
+    "test_pairs": 20,
+    "test_pair_documents": 5,
+    "test_pair_companies": 5,
+    "table_rows": 60
+  },
+  "within_pair_cue_counts": {
+    "synthetic_train": {
+      "unreleased": {
+        "n": 240,
+        "author_marker": 33,
+        "release_channel_cue": 0
+      },
+      "released": {
+        "n": 240,
+        "author_marker": 0,
+        "release_channel_cue": 240
+      }
+    },
+    "synthetic_test": {
+      "unreleased": {
+        "n": 20,
+        "author_marker": 6,
+        "release_channel_cue": 0
+      },
+      "released": {
+        "n": 20,
+        "author_marker": 0,
+        "release_channel_cue": 20
+      }
+    }
+  },
+  "company_clustered_robustness": [
+    {
+      "slice": "train_oof_synthetic",
+      "model": "keyword-rule",
+      "clustered_on": "group_id (company)",
+      "n_clusters": 40,
+      "prop_correct": 0.15833333333333333,
+      "prop_correct_low": 0.11440677966101695,
+      "prop_correct_high": 0.2033898305084746,
+      "mean_score_diff_low": 0.038135593220338986,
+      "mean_score_diff_high": 0.06779661016949151
+    },
+    {
+      "slice": "train_oof_synthetic",
+      "model": "all-positive (trivial floor)",
+      "clustered_on": "group_id (company)",
+      "n_clusters": 40,
+      "prop_correct": 0.0,
+      "prop_correct_low": 0.0,
+      "prop_correct_high": 0.0,
+      "mean_score_diff_low": 0.0,
+      "mean_score_diff_high": 0.0
+    },
+    {
+      "slice": "train_oof_synthetic",
+      "model": "tfidf+lr [synthetic-only]",
+      "clustered_on": "group_id (company)",
+      "n_clusters": 40,
+      "prop_correct": 1.0,
+      "prop_correct_low": 1.0,
+      "prop_correct_high": 1.0,
+      "mean_score_diff_low": 0.6704799121044415,
+      "mean_score_diff_high": 0.7145842143030359
+    },
+    {
+      "slice": "train_oof_synthetic",
+      "model": "tfidf+lr [release channels masked]",
+      "clustered_on": "group_id (company)",
+      "n_clusters": 40,
+      "prop_correct": 1.0,
+      "prop_correct_low": 1.0,
+      "prop_correct_high": 1.0,
+      "mean_score_diff_low": 0.7204578987876229,
+      "mean_score_diff_high": 0.7611849190743849
+    },
+    {
+      "slice": "train_oof_synthetic",
+      "model": "embed(minilm)+mlp [synthetic-only]",
+      "clustered_on": "group_id (company)",
+      "n_clusters": 40,
+      "prop_correct": 0.9708333333333333,
+      "prop_correct_low": 0.9508910275175644,
+      "prop_correct_high": 0.9879032258064516,
+      "mean_score_diff_low": 0.5609001573445249,
+      "mean_score_diff_high": 0.6508918240522172
+    },
+    {
+      "slice": "train_oof_synthetic",
+      "model": "embed(minilm)+mlp [release channels masked]",
+      "clustered_on": "group_id (company)",
+      "n_clusters": 40,
+      "prop_correct": 0.9833333333333333,
+      "prop_correct_low": 0.9661016949152542,
+      "prop_correct_high": 0.996031746031746,
+      "mean_score_diff_low": 0.6009823689461169,
+      "mean_score_diff_high": 0.7004641643860557
+    },
+    {
+      "slice": "test_synthetic",
+      "model": "keyword-rule",
+      "clustered_on": "group_id (company)",
+      "n_clusters": 5,
+      "prop_correct": 0.4,
+      "prop_correct_low": 0.1,
+      "prop_correct_high": 0.7,
+      "mean_score_diff_low": 0.03333333333333333,
+      "mean_score_diff_high": 0.2666666666666666
+    },
+    {
+      "slice": "test_synthetic",
+      "model": "all-positive (trivial floor)",
+      "clustered_on": "group_id (company)",
+      "n_clusters": 5,
+      "prop_correct": 0.0,
+      "prop_correct_low": 0.0,
+      "prop_correct_high": 0.0,
+      "mean_score_diff_low": 0.0,
+      "mean_score_diff_high": 0.0
+    },
+    {
+      "slice": "test_synthetic",
+      "model": "tfidf+lr [synthetic-only]",
+      "clustered_on": "group_id (company)",
+      "n_clusters": 5,
+      "prop_correct": 1.0,
+      "prop_correct_low": 1.0,
+      "prop_correct_high": 1.0,
+      "mean_score_diff_low": 0.6797288579488407,
+      "mean_score_diff_high": 0.7839863833136638
+    },
+    {
+      "slice": "test_synthetic",
+      "model": "tfidf+lr [release channels masked]",
+      "clustered_on": "group_id (company)",
+      "n_clusters": 5,
+      "prop_correct": 1.0,
+      "prop_correct_low": 1.0,
+      "prop_correct_high": 1.0,
+      "mean_score_diff_low": 0.7560207600891725,
+      "mean_score_diff_high": 0.8330673325753276
+    },
+    {
+      "slice": "test_synthetic",
+      "model": "embed(minilm)+mlp [synthetic-only]",
+      "clustered_on": "group_id (company)",
+      "n_clusters": 5,
+      "prop_correct": 1.0,
+      "prop_correct_low": 1.0,
+      "prop_correct_high": 1.0,
+      "mean_score_diff_low": 0.4462267756462097,
+      "mean_score_diff_high": 0.8042109608650208
+    },
+    {
+      "slice": "test_synthetic",
+      "model": "embed(minilm)+mlp [release channels masked]",
+      "clustered_on": "group_id (company)",
+      "n_clusters": 5,
+      "prop_correct": 1.0,
+      "prop_correct_low": 1.0,
+      "prop_correct_high": 1.0,
+      "mean_score_diff_low": 0.4976927638053894,
+      "mean_score_diff_high": 0.8037214279174805
+    }
+  ],
+  "tables_written": [
+    "twin_diagnostic"
+  ]
+}
