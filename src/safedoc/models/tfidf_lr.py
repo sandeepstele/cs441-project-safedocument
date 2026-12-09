@@ -162,11 +162,12 @@ def build_model(
     # search — are what produced the headline recall 0.894 / AP 0.720.
     # PARAM_GRID exists but no script in the repo runs a search with it.
     # why: C=1.0 is scikit-learn's default and is NOT tuned here.
-    # why: UNDOCUMENTED - whether C=1.0 was ever compared against the
-    # PARAM_GRID values [0.01, 0.1, 10, 100] on real validation paragraphs.
-    # Nothing in docs/DECISIONS.md or results/tables/ records a grid search
-    # for this arm. A reader needs to know whether the headline model is a
-    # tuned model or an untuned default, because the report's framing differs.
+    # why: CLOSED as DECISIONS.md P-6 -- there was no grid search. C=1.0 and
+    # the TF-IDF defaults ARE the headline model, and the report states
+    # "untuned defaults" rather than letting a reader assume otherwise. The
+    # recorded reason not to add one: at p = 0.43 between model families,
+    # tuning moves the metric inside the noise floor while adding a selection
+    # step that would need its own held-out data. See also limitation 6.
     # why: class_weight="balanced" by default, but DECISIONS.md E-3 measured
     # it as NOT additive with threshold tuning — balanced plus tuned threshold
     # (+0.055) came out worse than tuned threshold alone (+0.059). It stays as

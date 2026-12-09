@@ -43,15 +43,19 @@ Raw document text passed in by the caller, which it re-cleans itself through
 
 Who calls it
 ------------
-**Nothing.** No module in ``src/``, no script in ``scripts/`` and no test
-imports this module.
-# why: UNDOCUMENTED - the over-stripping figures quoted in
-# docs/DATA_STATEMENT.md:101 and docs/handover/REPORT_DRAFT.md:156 ("Three
-# marker rules, 51 distinct removals, longest one word, zero reaching prose
-# length") must therefore have come from an ad-hoc run, and no script or
-# commit is recorded against them. Under CLAUDE.md rule 6 that number is not
-# yet traceable: either add a script that writes it with provenance, or cite
-# the run that produced it.
+``scripts/57_strip_audit.py`` re-reads the raw documents and writes
+``results/tables/strip_audit_{inventory,marker_rules,candidates,leave_one_out}``.
+
+# why: CLOSED, and the figures it replaced were wrong. This note recorded that
+# "three marker rules, 51 distinct removals, longest one word" in
+# DATA_STATEMENT.md and REPORT_DRAFT.md came from an ad-hoc run with no script
+# behind it. Re-measured over all 779 raw documents: 8 marker rules, 4,564
+# distinct removals, longest 7 words, 0 defects against the 12-word threshold.
+# The old numbers described a sample, not the corpus.
+#
+# why: SUPERSEDED - do not re-quote "3 rules / 51 removals / longest 1 word".
+# The VERDICT is unchanged and is the point: no marker rule removed anything
+# of prose length, with 5 words of headroom.
 
 Two recommendations from the triage note are NOT implemented here
 -----------------------------------------------------------------
@@ -105,7 +109,16 @@ is a defect.
 # ``rule_type == "other"`` and so can NEVER be marked ``is_defect``, however
 # long they are, and ``verdict`` does not count them. That is why the reported
 # audit covers three marker rules rather than every stripping rule.
-# UNDOCUMENTED - whether those five were judged pattern-safe (``case_number``
+# why: MEASURED, and the exclusion hides nothing. Over the full corpus the
+# five kinds outside MARKER_KINDS top out at 7 words -- page_number 1,352
+# removals / longest 7, redaction_hole 67 / 7, case_number 26 / 1,
+# placeholder 1 / 2, and `provenance` produced no removal at all -- so zero
+# of them cross the 12-word prose threshold. Narrowing the audited set does
+# not conceal a prose-length removal. Re-check this if a pattern changes,
+# since `provenance` matches PHRASES and would be the first to escape.
+#
+# why: the remaining open question is only whether those five were judged
+# pattern-safe (``case_number``
 # and ``page_number`` do match fixed formats, but ``provenance`` matches
 # phrases, which the triage note names as the prime suspects) or simply
 # omitted. Until that is settled, read the PASS as covering the five kinds

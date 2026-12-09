@@ -57,11 +57,12 @@ a problem that was not there.
 
 Callers
 -------
-**None, at present.** No module, script or test in this repository imports
-this one; ``safedoc.eval.shortcuts.source_probe`` runs the unmasked probe on
-``text`` and has no masked arm.
+``scripts/56_shortcut_battery.py`` imports :func:`add_masked_column` and runs
+the source probe twice -- once on ``text``, once on ``text_masked`` -- writing
+both arms to ``results/tables/source_probe.csv``.
 
-That is a gap, not a design: see the ``UNDOCUMENTED`` note below the imports.
+Note that :func:`safedoc.eval.shortcuts.source_probe` has no masked arm of its
+own; the caller builds the masked view with this module and passes it in.
 
 Privacy
 -------
@@ -79,15 +80,24 @@ from __future__ import annotations
 
 import re
 
-# why: UNDOCUMENTED - what ran the masked source probe. The AUC 0.965 in the
-# module docstring is quoted in docs/DECISIONS.md (R-1) and
-# docs/handover/REPORT_DRAFT.md, but nothing in this repository imports this
-# module, no test covers it, and the script or session that produced the
-# figure is not recorded. Anyone re-reporting 0.965 should re-derive it --
-# most directly by calling add_masked_column() and passing `text_masked`
-# through eval.shortcuts.source_probe() -- rather than quoting it as
-# reproduced. Per CLAUDE.md rule 6, a reported number needs the script and
-# commit that produced it, and this one does not have them.
+# why: CLOSED by measurement. This note previously recorded that the masked
+# probe AUC 0.965 quoted in DECISIONS.md R-1 had no code path behind it.
+# scripts/56_shortcut_battery.py now runs both arms and writes
+# results/tables/source_probe.csv. Measured: raw 0.969, masked 0.960, drop
+# 0.0095 -- against the 0.008 that was claimed, so R-1's conclusion survives
+# and now has provenance.
+#
+# why: SUPERSEDED - 0.965 (masked) and 0.973 (raw) must not be re-quoted. The
+# raw figure moved for a substantive reason: the old row pointed the probe at
+# `source`, which holds five values, and source_probe predicts `y == y[0]`,
+# making it a one-vs-rest probe against whichever source sat at row 0. The
+# reported arms pass an explicit binary `corpus` column instead.
+#
+# why: the masked residual is NOT subject matter alone. The surviving
+# discriminative features are `ravi`, `arnie`, `rob` -- person names this
+# module does not catch (see _mask_person_names, deliberately conservative).
+# So read the 0.960 as subject matter PLUS unmasked personal names, which is
+# what R-1 and the report now say.
 
 #: Organisations that appear in exactly one collection, so naming one is
 #: equivalent to naming the collection.
