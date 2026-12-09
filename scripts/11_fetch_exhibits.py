@@ -50,9 +50,10 @@ import collections
 import json
 import logging
 import sys
-from datetime import datetime, timezone
+from collections.abc import Sequence
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 # Allow `python scripts/11_fetch_exhibits.py` without an editable install.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -378,7 +379,7 @@ def stage_extract(
                     index_title=ref.index_title,
                     filename_flags=list(ref.filename_flags),
                     extractor_seconds=round(result.seconds, 2),
-                    fetched_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                    fetched_at=datetime.now(UTC).isoformat(timespec="seconds"),
                 )
             )
             counter[doc_type] += 1
@@ -538,7 +539,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args.seed_note = SEED
     _setup_logging(args.verbose)
 
-    started = datetime.now(timezone.utc)
+    started = datetime.now(UTC)
     print(f"SafeDocument exhibit fetch | stage={args.stage} | cases={', '.join(args.case)}")
     for case in args.case:
         spec = ex.CASES[case]
@@ -582,7 +583,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     records = stage_extract(args, found, winner)
     stage_samples(records)
 
-    elapsed = (datetime.now(timezone.utc) - started).total_seconds()
+    elapsed = (datetime.now(UTC) - started).total_seconds()
     print(f"\ndone in {elapsed / 60:.1f} min")
     return 0
 

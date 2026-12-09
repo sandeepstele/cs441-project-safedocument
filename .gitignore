@@ -4,12 +4,14 @@
 *.key
 secrets/
 
-# --- Planning documents ------------------------------------------------------
-# Tracked deliberately. The build plan and research notes are what the report's
-# argument rests on; keeping them in git means a cleared or restarted session
-# recovers context from the repo instead of re-reading ~460 KB. Methodology
-# documents written for the report (labelling guideline, model info sheet,
-# data statement) live in docs/ and are tracked for the same reason.
+# --- Planning documents (kept local, NOT part of the deliverable) -----------
+# Excluded at the user's explicit instruction. These are working notes, not
+# deliverables, and the repository that graders see should contain the
+# project, not the scaffolding used to plan it. They remain on disk.
+# Methodology documents written FOR the report are tracked: the labelling
+# guideline, the decision log and anything under docs/reports/.
+docs/SafeDocument*.md
+docs/research_notes/
 
 # --- Data --------------------------------------------------------------------
 # Raw and intermediate corpora are NOT redistributable: UCSF Industry Documents

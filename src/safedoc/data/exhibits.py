@@ -52,10 +52,10 @@ import re
 import time
 import urllib.parse
 import warnings
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Literal
+from typing import Any, Literal
 
 import requests
 from bs4 import BeautifulSoup
@@ -1196,7 +1196,7 @@ def render_comparison_table(
         "is reported but is not a tie-breaker, because extraction runs once and its output is cached",
         "while a poorer text layer would degrade every downstream measurement.",
         "",
-        f"The other extractor is retained as a per-document fallback (see `FALLBACK_EXTRACTOR_ORDER`),",
+        "The other extractor is retained as a per-document fallback (see `FALLBACK_EXTRACTOR_ORDER`),",
         "so a document the default fails on is still recovered and the manifest's `extractor_used`",
         "records which one produced each text.",
         "",
