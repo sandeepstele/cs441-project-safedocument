@@ -11,6 +11,120 @@ on but cheap to change · `OPEN` needs a human.
 
 ## RULED
 
+### R-27. Companies House secured before expiry; it fixes the median and not the tail
+*2026-12-09. `scripts/68_fetch_companies_house.py`,
+`data/manifests/companies_house_fetch.json`. Three daily files,
+330,363,092 bytes, digests recorded.*
+
+**Fetched urgently because the source is perishable.** Companies House
+retains each bulk accounts file for **seven days**, with no archive and no
+backfill. Unlike EDGAR, UCSF and the DOJ exhibit pages, re-running the fetch
+script after the window reproduces **nothing**. The zips in `data/raw/` are
+the only copy and the manifest's digests are the only proof of what was
+fetched; `reproducible: false` is recorded in the manifest for that reason.
+
+**What it is.** Inline-XBRL annual accounts as machine-readable XHTML — no
+API key, no published rate limit, static URLs. Verified: 18,874 files per
+daily archive, 18,836 of them `.html`, matching the researcher's count
+exactly.
+
+**Measured independently here** (400-document random sample, seed 441,
+≥12 words and <25% digit density), against the researcher's figures in
+brackets:
+
+| | measured | researcher |
+|---|---|---|
+| prose paragraphs per document | 13.1 | 15.3 |
+| words per paragraph, mean | 34.2 | 35.5 |
+| median | **25** | 26 |
+| p25 / p75 | 20 / 39 | 20 / 42 |
+| p90 / p99 / max | 67 / 143 / **578** | — |
+
+Projects to ~247,000 prose paragraphs per daily file — 25x the ~10,000 target.
+
+**THE FINDING: it matches the median and misses the tail.** Against the
+project's existing slices:
+
+| source | median | p90 | max |
+|---|---|---|---|
+| **Companies House** | **25** | **67** | **578** |
+| real exhibits (`val_real`) | 28 | 371 | 59,399 |
+| EDGAR | 58 | 166 | 716 |
+| synthetic | 52 | 67 | 91 |
+
+At the median Companies House is **better matched to real exhibit paragraphs
+than EDGAR is** (25 against 28, versus EDGAR's 58). That is the property that
+matters for a negative corpus: length will not separate these negatives from
+real paragraphs in the bulk of the distribution, so a model cannot use length
+to recover the source.
+
+**But its p90 is 67 words and R-24 established that 84% of real positives
+exceed 91.** So Companies House supplies almost no long negatives, and the
+long-paragraph region stays dominated by positives — the exact confound R-22
+and R-24 identified, now from the opposite direction. Adding this corpus
+improves the short and middle bands and leaves the tail untouched.
+
+**Consequence for the negatives plan.** No single genre fixes the length
+coverage: Companies House owns the median, EDGAR reaches 716 words, Federal
+Register sits at median 34. Combining them covers more of the range than any
+one, and **none reaches the real long tail.** That limitation survives the
+data work and belongs in the report rather than being quietly narrowed by
+adding sources.
+
+**Licence, and do not overstate it.** Companies House does **not** publish
+register data under the Open Government Licence. Its own guidance says: *"We
+impose no rules or requirements on how the information on the public register
+is used."* That is a disclaimer of conditions, not an affirmative grant.
+Quote the sentence; do not claim OGL.
+
+**Not sent:** any contact address. The SEC requires one and Sandeep
+authorised `ss348@illinois.edu` for EDGAR specifically; Companies House
+requires none, so a generic User-Agent is used.
+
+---
+
+### R-28. Most commercial business-prose sources are contractually closed
+*2026-12-09. From the corporate-source research; primary terms cited.*
+
+Recorded so nobody spends engineering time on them. Several forbid ML use by
+name:
+
+- **Financial Modeling Prep** — terms effective 2026-11-17 added an AI-use
+  policy forbidding use of the data to "train, fine-tune, pre-train, develop,
+  benchmark, evaluate" any model. **Bans our use even as an eval set.**
+- **Motley Fool** — bans scraping; `robots.txt` blocks ClaudeBot by name
+  under the header "# Anthropic (Model Training)" with
+  `Content-Signal: ai-train=no`.
+- **Seeking Alpha** — bans data-mining; 102 user-agent blocks.
+- **PR Newswire** — prohibits "training a machine learning or artificial
+  intelligence (AI) system" by name. **Worth a sentence in the ethics
+  section:** its `robots.txt` blocks no AI crawler and its `llms.txt` invites
+  large-scale crawlers to the sitemap, so the machine-readable signals invite
+  exactly what the contract forbids.
+- **Business Wire / GlobeNewswire** — edge-block automated clients.
+- **SEDAR+** forbids constructing a database; **ASIC** charges A$52 per
+  report; **MCA India** ₹100 per company.
+
+**Two traps recorded because they look usable and are not:**
+- **HuggingFace licence tags are unreliable here.** `jlh-ibm/earnings_call`
+  is tagged CC0 while its own card says Thomson Reuters Eikon supplied the
+  transcripts — a void dedication. `kurry/sp500_earnings_transcripts`
+  (33,362 rows) is tagged MIT and simultaneously says "research and
+  educational use only", with no provenance.
+- **Wikipedia is a confound, not a corpus.** Corporate articles are
+  third-person encyclopaedic description *about* companies; real business
+  prose is written *by* them, so a classifier could learn "encyclopaedic
+  register" as its boundary. CC BY-SA also infects any redistributed derived
+  corpus, which Companies House does not.
+
+**Measured-useless despite clean licences**, so nobody repeats it: Singapore
+ACRA's free-text activity columns are the literal string "na" in 100% of
+95,409 rows; data.gov.au ASIC, Corporations Canada and NZBN bulk contain no
+narrative; company IR RSS feeds extract to zero words.
+
+---
+
+
 ### R-26. DISCLOSURE: the frozen test set was read twice on 2026-12-09, by two sessions independently
 *Two separate breaches of the same hard constraint, three hours apart,
 neither caught by the session committing it. Recorded together because the

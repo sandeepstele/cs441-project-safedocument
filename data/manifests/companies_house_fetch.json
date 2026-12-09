@@ -1,0 +1,52 @@
+{
+  "git_commit": "b270a945812184fccde02bc877d1342e11f00951",
+  "git_dirty": true,
+  "written_at": "2026-12-09T23:57:11+00:00",
+  "source": "UK Companies House bulk accounts (inline XBRL)",
+  "licence_note": "Not OGL. Companies House states: 'We impose no rules or requirements on how the information on the public register is used.' A disclaimer of conditions, not a grant.",
+  "retention_days": 7,
+  "reproducible": false,
+  "reproducibility_note": "Seven-day retention with no archive. Re-running the script after the window reproduces nothing; the files in data/raw/ are the only copy.",
+  "user_agent": "cs441-safedoc-research/1.0",
+  "files": [
+    {
+      "date": "2026-12-04",
+      "url": "https://download.companieshouse.gov.uk/Accounts_Bulk_Data-2026-12-04.zip",
+      "path": "data/raw/companies_house/Accounts_Bulk_Data-2026-12-04.zip",
+      "bytes": 92288665,
+      "sha256": "72253939d4089ce967bd609ff9b5527f862bb724418b988d440d69a022335880"
+    },
+    {
+      "date": "2026-12-05",
+      "url": "https://download.companieshouse.gov.uk/Accounts_Bulk_Data-2026-12-05.zip",
+      "path": "data/raw/companies_house/Accounts_Bulk_Data-2026-12-05.zip",
+      "bytes": 94153392,
+      "sha256": "84f623f6d58705356f2cb0d3a965ec41f97695404b0ff4dde4b36d68cceb1f24"
+    },
+    {
+      "date": "2026-12-08",
+      "url": "https://download.companieshouse.gov.uk/Accounts_Bulk_Data-2026-12-08.zip",
+      "path": "data/raw/companies_house/Accounts_Bulk_Data-2026-12-08.zip",
+      "bytes": 143921035,
+      "sha256": "ef41963cb2f7ae70f6589e9da8ff726d59b2b4c430c7583e05d27370e0fc6401"
+    }
+  ],
+  "total_bytes": 330363092,
+  "script": "scripts/68_fetch_companies_house.py",
+  "measured_paragraph_distribution": {
+    "method": "400-document random sample, seed 441, >=12 words and <25% digit density",
+    "docs_sampled": 400,
+    "prose_paragraphs": 5256,
+    "paragraphs_per_document_mean": 13.1,
+    "words_per_paragraph": {
+      "mean": 34.2,
+      "median": 25,
+      "p25": 20,
+      "p75": 39,
+      "p90": 67,
+      "p99": 143,
+      "max": 578
+    },
+    "projected_paragraphs_per_daily_file": 247505
+  }
+}
