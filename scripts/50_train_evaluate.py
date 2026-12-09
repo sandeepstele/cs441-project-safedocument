@@ -182,7 +182,7 @@ def main() -> int:
                 if slice_name == "test_real_internal":
                     cat_rows.append(by_category(scored, threshold=tau, model=name))
 
-    table = results_table(pd.DataFrame([m.to_dict() for m in metrics]))
+    table = results_table(metrics)
     save_table(table, "headline_results",
                caption="Per-slice results at the validation-frozen threshold")
     print()

@@ -163,9 +163,17 @@ def oracle_threshold(y_true: np.ndarray, y_score: np.ndarray,
     return choose_threshold(y_true, y_score, target_recall=target_recall)
 
 
-def results_table(metrics: list[SliceMetrics]) -> pd.DataFrame:
-    """One row per (model, slice), ordered for the report."""
-    df = pd.DataFrame([m.to_dict() for m in metrics])
+def results_table(metrics: list[SliceMetrics] | pd.DataFrame) -> pd.DataFrame:
+    """One row per (model, slice), ordered for the report.
+
+    Accepts either the list of SliceMetrics or an already-built frame, since
+    callers naturally have one or the other and silently raising
+    AttributeError on the wrong one wastes a debugging cycle.
+    """
+    if isinstance(metrics, pd.DataFrame):
+        df = metrics.copy()
+    else:
+        df = pd.DataFrame([m.to_dict() for m in metrics])
     order = ["test_real_internal", "test_real_public", "test_synthetic", "val_real", "train"]
     df["_o"] = df["slice_name"].map({s: i for i, s in enumerate(order)}).fillna(99)
     return df.sort_values(["_o", "model"]).drop(columns="_o").reset_index(drop=True)
