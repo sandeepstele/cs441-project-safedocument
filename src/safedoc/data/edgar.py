@@ -22,6 +22,26 @@ sources, not used alone.
 The SEC asks clients to identify themselves with a real name and contact
 email and to stay under ten requests per second.
 https://www.sec.gov/os/accessing-edgar-data
+
+Inputs, outputs, caller
+-----------------------
+Reads nothing on disk: it pulls from EDGAR over the network through
+``edgartools``, with the identity taken from ``SEC_IDENTITY`` in ``.env``
+(see :func:`safedoc.config.sec_identity`). Called by
+``scripts/12_fetch_edgar.py``, which writes the paragraph records to
+``data/processed/edgar_<slice>.parquet``. No manifest: unlike the UCSF and
+exhibit corpora, this text is redistributable, so the parquet *is* the record.
+
+Privacy and reuse posture, which differs from every other source here
+---------------------------------------------------------------------
+EDGAR filings were written to be published, and the SEC states that EDGAR
+public filing content is free to access and reuse, so these paragraphs carry
+no privacy constraint. **The rest of the corpus does.** The UCSF and exhibit
+documents this slice is mixed with are real internal correspondence containing
+real employees' names, emails and phone numbers; they stay off public
+repositories, and only document IDs, offsets, labels and download scripts are
+published. Any frame that joins EDGAR rows to internal rows inherits the
+stricter rule.
 """
 
 from __future__ import annotations
@@ -33,6 +53,16 @@ from safedoc.config import sec_identity
 
 #: Large, well-known issuers across sectors. Training and test draw from
 #: DISJOINT halves of this list, so no company appears on both sides.
+#
+# why: the two lists are hand-split rather than randomly partitioned, and the
+# split is what makes the real-public test slice honest. Risk-factor and MD&A
+# prose repeats almost verbatim across a single issuer's filings and years, so
+# a company appearing on both sides would put near-identical paragraphs in
+# train and test. Keeping the halves disjoint is cheaper and more auditable
+# than deduplicating after the fact.
+# why: UNDOCUMENTED - why these forty tickers specifically (large caps across
+# sectors is evident; the sector balance and the train/test assignment are
+# not recorded anywhere).
 TRAIN_TICKERS: tuple[str, ...] = (
     "AAPL", "MSFT", "JNJ", "PG", "KO", "WMT", "XOM", "CVX", "PFE", "MRK",
     "T", "VZ", "DIS", "NKE", "MCD", "CAT", "BA", "GE", "MMM", "HON",
@@ -60,6 +90,23 @@ SECTIONS: tuple[str, ...] = (
 
 @dataclass
 class EdgarDocument:
+    """One extracted section of one filing, before segmentation.
+
+    Attributes:
+        company: Ticker as requested, e.g. ``"AAPL"``. Carried into
+            ``company_id``. Note that :func:`to_paragraphs` does not pass
+            ``group_by="company"``, so the anti-leakage group stays the
+            document; company-level separation is achieved instead by the
+            disjoint :data:`TRAIN_TICKERS` / :data:`TEST_TICKERS` lists.
+        cik: SEC central index key, for traceability back to the filer.
+        form: Filing type, e.g. ``"10-K"``.
+        filing_date: ISO date as EDGAR reports it. The year is what keeps the
+            test slice at 2025-2026 and therefore later than EDGAR-CORPUS.
+        section: The ``edgartools`` property the text came from, e.g.
+            ``"risk_factors"``.
+        text: The section's text, uncleaned.
+    """
+
     company: str
     cik: str
     form: str
@@ -94,7 +141,30 @@ def fetch_filings(
     `year_from` restricts to filings at or after a year, which is how the
     test slice is kept to 2025-2026 and therefore later than any published
     filing corpus.
+
+    Args:
+        tickers: Issuers to pull, normally :data:`TRAIN_TICKERS` or
+            :data:`TEST_TICKERS`.
+        form: Filing type passed to ``Company.get_filings``.
+        limit_per_company: Filings to take per issuer, newest first.
+        sections: ``edgartools`` section properties to read; see
+            :data:`SECTIONS` for why the names are verified, not documented.
+        year_from: Skip filings before this year. ``None`` takes any year.
+        rate_limit_seconds: Sleep after each filing.
+
+    Returns:
+        One :class:`EdgarDocument` per ``(filing, section)`` that returned
+        non-empty text. Issuers that raise are skipped with a printed note
+        rather than aborting the pull.
     """
+    # why: the 0.2 s sleep is paced against the SEC's published ceiling of 10
+    # requests per second, which is per user across all machines and which the
+    # SEC enforces by blocking IP addresses. One sleep per *filing* is not one
+    # sleep per request -- edgartools issues several for a filing and does its
+    # own rate limiting -- so this is a politeness floor on top of the
+    # library's, not the thing that guarantees compliance. Losing EDGAR access
+    # on a four-day deadline would cost the entire public negative class.
+    # https://www.sec.gov/os/accessing-edgar-data
     _configure()
     from edgar import Company
 
@@ -146,7 +216,27 @@ def to_paragraphs(documents: list[EdgarDocument], *, slice_name: str,
     Every EDGAR paragraph is label 0 by construction: it is, definitionally,
     text the company published. That is exactly why this slice supports only
     a false-alarm rate and never a recall or an average precision.
+
+    Args:
+        documents: Output of :func:`fetch_filings`.
+        slice_name: One of ``config.SLICES``; the caller decides whether this
+            pull is training negatives or the ``test_real_public`` slice.
+        min_words: Minimum words for a block to count as a paragraph. Matches
+            ``segment.MIN_PARAGRAPH_WORDS`` so the public and internal slices
+            are segmented on the same rule.
+
+    Returns:
+        :class:`safedoc.schema.Paragraph` records with ``label`` 0,
+        ``label_source`` ``"rule"`` and ``label_confidence`` 1.0 -- the one
+        place in the project where a label is asserted rather than annotated.
     """
+    # why: `is_email=False` is asserted rather than left to auto-detection.
+    # A filing is never email, and segment's auto-detection only has to see a
+    # line among the first twenty that begins `To:`, `Date:`, `Subject:` or
+    # `Received:` (clean._HEADER_FIELD) to run the email surgery, which cuts
+    # everything down to the blank line after that "header block". On a 10-K
+    # section that would silently delete the opening paragraphs. Saying
+    # `False` costs nothing and removes the failure mode.
     from safedoc.text import segment as S
 
     paragraphs = []

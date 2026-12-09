@@ -67,6 +67,21 @@ All models in the project consume :attr:`Paragraph.text` produced through this
 module. Identical cleaning for every model is what makes the model comparison
 a comparison of models.
 
+What this module is NOT: a PII scrubber
+---------------------------------------
+The text passing through here is real internal corporate correspondence and
+it **contains real employees' names, work email addresses and phone numbers**.
+Several rules here remove some of that incidentally -- the signature and
+contact-line rules (:data:`_CONTACT_LINE`), the ``redaction_email`` rule, the
+header cut -- but they do it to remove a *spurious cue*, not to protect
+anybody, and they are not evaluated for recall on personal data. Masking that
+is deliberate lives in ``safedoc.text.entities``, and it too is partial.
+
+So the corpus constraints apply to everything downstream of this module: it
+stays off public repositories, these paragraphs never go into a third-party or
+hosted API prompt, and what gets published is document IDs, paragraph offsets,
+labels and the download scripts -- never bulk text.
+
 Public entry points
 -------------------
 :func:`clean`                  document-level pipeline, returns :class:`CleanResult`
@@ -137,6 +152,18 @@ STRUCTURAL_KINDS: frozenset[str] = frozenset(
 
 #: What replaces a redaction. One stable token, so that the hole is visible to
 #: annotators (labelling guideline rule 4) and uniform to anything downstream.
+#
+# why: a placeholder rather than deletion, and the reason is the annotators,
+# not the models. Deleting the token leaves ungrammatical text ("We told about
+# the covenant headroom") and hides that something was taken out, which is
+# exactly the judgement rule 4 asks for: a paragraph whose confidential detail
+# sat behind the box is labelled 0 and flagged, and that is impossible if the
+# hole is invisible.
+# why: the token is a LABEL LEAK for the models -- only produced documents
+# contain redactions, so it is perfectly correlated with the internal class.
+# Feature extraction must drop it with strip_redaction_placeholders(), and the
+# leakage diagnostic must confirm it is absent from the baseline's top
+# features. Keeping one stable spelling is what makes both possible.
 REDACTION_PLACEHOLDER = "[REDACTED]"
 
 _PLACEHOLDER_RE = re.compile(re.escape(REDACTION_PLACEHOLDER))
@@ -161,6 +188,24 @@ class Removal:
 
     @classmethod
     def of(cls, rule: str, kind: str, matched: str) -> Removal:
+        """Build a :class:`Removal`, normalising and truncating the evidence.
+
+        Args:
+            rule: Name of the rule that fired.
+            kind: Coarse category; see :data:`PRODUCTION_KINDS`.
+            matched: The removed text, as matched.
+
+        Returns:
+            A frozen record whose ``matched`` has its whitespace collapsed and
+            is cut to :data:`_MATCH_PREVIEW_CHARS` with an ellipsis.
+        """
+        # why: the removed text is whitespace-collapsed and truncated because
+        # it is written into a per-paragraph metadata column, not just logged.
+        # A reply-chain removal can be the entire rest of a 12,000-character
+        # email; storing it whole would put a second copy of the corpus in the
+        # audit trail, and a multi-line value makes the manifests unreadable.
+        # It is evidence that a rule fired, not a backup of what it removed --
+        # `CleanResult.text_raw` is the backup.
         text = " ".join(matched.split())
         if len(text) > _MATCH_PREVIEW_CHARS:
             text = text[:_MATCH_PREVIEW_CHARS] + "..."
@@ -268,6 +313,14 @@ BATES_SOURCE_PATTERNS: dict[str, str] = {
 #: every entry in :data:`BATES_SOURCE_PATTERNS`; the named patterns exist so
 #: that the audit trail says *which* production a stamp came from, and so a
 #: narrower rule can be added for any source the general form misses.
+# why: MEASURED LABEL LEAK, and the most expensive rule in this file to
+# re-derive. The obvious pattern -- prefix then `\d{6,}` -- matches the clean
+# form "GOOG-DOJ-13123050" and misses every OCR-broken one:
+# "GOOG-DOJ-131 23050", "GOOG-DOJ-0203 93 88". That is how 27 Bates numbers
+# survived cleaning, and the surviving stamp behaved as a near-perfect label:
+# paragraphs still carrying one were 88.9% confidential against 15.3% for the
+# rest. `\d[\d\s]{4,}\d` is deliberately permissive about spaces inside the
+# digit run for exactly that reason.
 BATES_GENERAL_PATTERN = r"[A-Z]{2,}(?:-[A-Z]{2,})*-\s?\d[\d\s]{4,}\d(?:/\d{1,3})?"
 """Bates numbers, tolerating OCR-inserted spaces inside the digit run.
 
@@ -320,9 +373,16 @@ PAGE_ID_PATTERN = re.compile(
 
 # Stand-alone confidentiality stamps -----------------------------------------
 #
-# A closed vocabulary. A line is a stamp only if the *whole* line is built from
-# these phrases plus punctuation; author-typed additions defeat the match,
-# which is the behaviour we want (see module docstring).
+# why: a CLOSED vocabulary, and the closure is the safety property. A line is
+# a stamp only if the *whole* line is built from these phrases plus
+# punctuation, so any word the author added defeats the match and the line
+# survives. The asymmetry is deliberate: a missed stamp shows up in the
+# leakage diagnostics as a top TF-IDF feature and can be fixed, while a
+# deleted sentence is silent damage -- and the sentence most at risk is one
+# that merely DISCUSSES confidentiality ("we should mark the deck confidential
+# before the board sees the revenue split"), which is subject matter, is very
+# likely a positive under the six-category taxonomy, and is exactly what the
+# project exists to detect.
 _STAMP_ENTITIES = (
     "MICROSOFT",
     "GOOGLE",
@@ -388,6 +448,9 @@ STAMP_LINE_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
+# why: MEASURED LABEL LEAK. Paragraphs still carrying a welded page banner
+# were 80.0% confidential against 13.7% for the rest, which is why this rule
+# exists at all rather than leaving the whole-line rule to do the work.
 #: A page stamp that opens a line and is followed by other content.
 #:
 #: STAMP_LINE_PATTERN only matches a line that is ENTIRELY stamp text, which
@@ -419,6 +482,10 @@ INLINE_STAMP_PREFIX = re.compile(
     re.MULTILINE | re.IGNORECASE,
 )
 
+# why: MEASURED LABEL LEAK. Paragraphs carrying this residue were 63.4%
+# confidential against 13.1% for the rest -- the header is not confidential,
+# but having one means the paragraph came from an exhibit email, and exhibit
+# emails are where the positives are.
 #: Email header fields welded into body text by the extractor.
 #:
 #: The header cut handles a header block at the top of a document. This
@@ -442,6 +509,17 @@ INLINE_HEADER_RESIDUE = re.compile(
 # Inline artifacts ------------------------------------------------------------
 
 STRIP_RULES: tuple[StripRule, ...] = (
+    # why: THE ORDER OF THIS TUPLE IS LOAD-BEARING, because the rules are
+    # applied in sequence to the same string and several overlap. Most
+    # specific first: the provenance footers below contain URLs, IDs and the
+    # word "Source:", so a later rule (bates, case_number, redaction_token)
+    # would eat a fragment out of the middle of one and leave the rest as
+    # debris in the text. Reordering this tuple changes the corpus.
+    # why: observed footers, which is what the first two patterns were written
+    # against: "NC-JLI-Consent Judgment Source:
+    # https://www.industrydocuments.ucsf.edu/docs/lnkc0303" at the foot of
+    # every JUUL page, and the same archive URL as a bare "Source:" line
+    # elsewhere in the library.
     # Archive and litigation-release provenance footers. Most specific first:
     # these contain URLs and IDs that later rules would only partly eat.
     StripRule(
@@ -533,12 +611,19 @@ STRIP_RULES: tuple[StripRule, ...] = (
         "page_number",
         re.compile(r"^[\s\-–—\[\(]*(?:Page\s+)?\d{1,4}[\s\-–—\]\)]*$", re.MULTILINE | re.IGNORECASE),
     ),
-    # Bare redaction tokens. Matched case-sensitively: an author writing about
-    # redaction in prose types "redacted" in lower case ("the redacted version
-    # was filed"), while the production token is capitalised. The sentence-
-    # initial "Redacted documents were produced." is the known false positive
-    # and is accepted as rarer than the artifact. The bracket lookarounds stop
-    # these from firing again inside a placeholder written by the rules above.
+    # why: these two rules are the one place in the file that is deliberately
+    # CASE-SENSITIVE, and `re.IGNORECASE` must not be added to them. The
+    # producing party's token is capitalised ("REDACTED", "Redacted" standing
+    # in for an address, as in the Google exhibits' "Redacted@google.com"),
+    # whereas an author discussing redaction types it in lower case ("the
+    # redacted version was filed on Friday") -- and that sentence is content,
+    # possibly confidential content. The known false positive is a
+    # sentence-initial "Redacted documents were produced.", accepted as rarer
+    # than the artifact.
+    # why: the `(?<!\[)` / `(?!\])` lookarounds exist so these rules cannot
+    # fire again inside a "[REDACTED]" that an earlier rule already wrote.
+    # Without them `clean` is not idempotent and a second pass nests
+    # placeholders.
     StripRule(
         "redaction_token",
         "redaction_hole",
@@ -551,8 +636,13 @@ STRIP_RULES: tuple[StripRule, ...] = (
         re.compile(r"(?<!\[)\bRedacted\b(?!\])"),
         REDACTION_PLACEHOLDER,
     ),
-    # Dot-leader debris left where a redaction box used to be: formatting, not
-    # content, so it goes rather than becoming a second placeholder.
+    # why: four-or-more dots is dot-leader debris left where a redaction box
+    # used to be -- observed in the McKinsey `.ocr` text, where redactions
+    # arrive as a bare "Redacted" token trailed by a run of dots, sometimes
+    # fused into the sentence. It is formatting, not content, so it is deleted
+    # rather than becoming a second placeholder beside the one the redaction
+    # rule already wrote. Four, not three, so an ellipsis ("...") survives:
+    # authors type those.
     StripRule("dot_leader", "redaction", re.compile(r"\.{4,}")),
 )
 
@@ -566,6 +656,16 @@ _HEADER_FIELD = re.compile(
 )
 _MESSAGE_SENTINEL = re.compile(r"^\s*Message\s*$", re.IGNORECASE)
 
+# why: every pattern below was written against a delimiter form observed in a
+# sampled document, and the collection each came from is the part the regex
+# cannot say:
+#   "-----Original Message-----" and "Begin forwarded message:"  Mallinckrodt
+#   "On Thu, Sep 21, 2017 at 3:38 PM, ... wrote:"                JUUL, Google
+#   "Jane Doe/McKinsey---05/02/2014 10:37:45 AM---From: ..."     McKinsey (Lotus Notes)
+#   "----- Original Message -----" (with spaces)                 Google exhibits
+# The Lotus Notes banners are the reason this is a hand-written list rather
+# than a call to `talon`: talon handles the "On ... wrote:" and "Original
+# Message" forms, and the Notes forms need a custom rule.
 #: Reply-chain delimiters, each named so a test can assert on the form it
 #: covers. Truncating at the earliest one is what keeps each paragraph labelled
 #: exactly once: a forwarded thread otherwise contributes the same text to the
@@ -707,6 +807,13 @@ def looks_like_email(text: str) -> bool:
     Used to gate the email surgery so that a Word memo containing the word
     "From:" in its body is not decapitated.
     """
+    # why: only the first 20 lines are inspected. A header block is at the top
+    # by definition, and scanning further would misfire on the quoted headers
+    # inside a reply chain and on exhibit text where a "To:" line appears in
+    # the body -- both of which would then trigger the email surgery on a
+    # document that is not mail, and `_cut_email_headers` deletes everything
+    # above its last header field. 20 lines allows for exhibit furniture
+    # (sticker, Bates, case caption) sitting above a genuine header block.
     for line in (text or "").splitlines()[:20]:
         if not line.strip():
             continue
@@ -753,6 +860,12 @@ def _cut_email_headers(text: str) -> tuple[str, list[Removal]]:
     return "\n".join(rest), [Removal.of("email_header_block", "email_header", "\n".join(cut))]
 
 
+# why: MEASURED SILENT DATA LOSS -- the worst failure this file has had, and
+# the reason this constant is not just a tidy guard. Before it existed, 220 of
+# 350 exhibit documents cleaned to ZERO characters, including 12,911-character
+# emails full of exactly the content the project detects. Nothing raised; the
+# paragraphs simply never existed to be counted. See the note below for the
+# mechanism.
 #: A reply delimiter must leave at least this many words of body text before
 #: it to be believed.
 #:
@@ -835,6 +948,15 @@ def _strip_signature(text: str) -> tuple[str, list[Removal]]:
     lines = text.splitlines()
 
     def _is_short(line: str) -> bool:
+        """True if a line is short enough to be signature furniture.
+
+        Six words or fewer. Name, title, company, phone, a department -- the
+        lines a signature block is made of. Applied to the lines *after* a
+        candidate boundary, and requiring *all* of them to be short is the
+        guard that keeps real content out of the signature: a "Regards,"
+        followed by one more substantive paragraph fails the test, so nothing
+        is cut.
+        """
         return len(line.split()) <= 6
 
     # Sign-off followed only by short lines. Page furniture caught up in the
@@ -912,6 +1034,14 @@ _BULLET_START = re.compile(
 _ALL_CAPS_HEADING = re.compile(r"^\s*[A-Z0-9][A-Z0-9 '&/,.()\-]{2,}\s*$")
 _CONTINUES_LOWER = re.compile(r"^\s*[a-z0-9(\"'“‘$%]")
 
+# why: the band 48-100 characters brackets the observed wrap column of this
+# corpus's Word-derived text: McKinsey `.docx` memos arrive hard-wrapped at
+# about 75-80 characters with only single newlines inside a paragraph. The
+# band is wide on both sides because the measure is a MEDIAN over lines and
+# the wrap column varies with indentation and bullets. The upper guard in
+# `looks_hard_wrapped` (max length > _WRAP_MAX + 30) is what excludes
+# born-digital email, which puts a whole paragraph on one long line -- if any
+# line is much longer than the wrap column, the text was not wrapped.
 _WRAP_MIN = 48
 _WRAP_MAX = 100
 
@@ -945,6 +1075,9 @@ def looks_hard_wrapped(text: str) -> bool:
     a whole paragraph on one long line.
     """
     lines = [ln for ln in (text or "").splitlines() if ln.strip()]
+    # why: fewer than five non-blank lines is not enough to tell a wrap column
+    # from a coincidence, and guessing wrong is destructive in one direction:
+    # a false positive joins lines that were separate paragraphs.
     if len(lines) < 5:
         return False
     # Ignore the last line of each block: it is legitimately short.
@@ -954,6 +1087,14 @@ def looks_hard_wrapped(text: str) -> bool:
     median = statistics.median(lengths)
     if not _WRAP_MIN <= median <= _WRAP_MAX:
         return False
+    # why: the three thresholds below (median - 15, 0.6, 0.35) are the
+    # signature of fixed-column wrapping rather than of prose: most lines
+    # cluster just under one width, and most lines do NOT end a sentence,
+    # because the break is a column rather than a full stop. Email fails the
+    # second test -- its lines are paragraphs, so they end in punctuation.
+    # why: UNDOCUMENTED - the exact values. No sweep is recorded; they are
+    # loose enough that the two preceding guards (max length, median band) are
+    # doing most of the discrimination.
     near_width = sum(1 for n in lengths if n >= median - 15)
     if near_width / len(lengths) < 0.6:
         return False
@@ -992,6 +1133,7 @@ def rejoin_hard_wrapped(text: str, *, force: bool | None = None) -> str:
     buffer: list[str] = []
 
     def flush() -> None:
+        """Emit the accumulated wrapped lines as one joined paragraph."""
         if buffer:
             out.append(" ".join(buffer))
             buffer.clear()
@@ -1012,6 +1154,11 @@ def rejoin_hard_wrapped(text: str, *, force: bool | None = None) -> str:
             buffer.append(line.strip())
             continue
         prev = buffer[-1]
+        # why: the 12-character tolerance below the observed wrap column is
+        # there because a wrapped line ends where the next WORD did not fit,
+        # not at the column itself -- a line broken before a long word can
+        # fall well short. Without the tolerance those lines are read as
+        # paragraph ends and the memo fragments mid-sentence.
         wrapped_at_column = len(prev) >= wrap_width - 12
         continues = (
             not _TERMINAL_PUNCT.search(prev)
@@ -1072,6 +1219,14 @@ _PROSE_FUNCTION_WORD = re.compile(
     r"my|their|it|its|as|to|of|for|and|but|so|very|keep|treat|stay|remain)\b",
     re.IGNORECASE,
 )
+# why: six words is the line length that separates a sentence from a stamp,
+# which is the whole job of the tier-2 test. The stamps this corpus carries are
+# short by construction -- "HIGHLY CONFIDENTIAL", "Microsoft Highly
+# Confidential", "CONFIDENTIAL - ATTORNEYS' EYES ONLY" are all five words or
+# fewer -- while an author writing "please treat this as highly confidential
+# until the announcement" is well past it. The function-word test
+# (_PROSE_FUNCTION_WORD) is the second half of the same discrimination: a
+# stamp contains no "the", "this" or "please".
 _MIN_PROSE_WORDS = 6
 
 
@@ -1160,6 +1315,11 @@ _SHORT_WORDS_OK = frozenset({"a", "i", "&", "%", "$", "no", "to", "of", "in", "o
 
 
 def _alpha_core(token: str) -> str:
+    """Return a token's letters only, dropping digits and punctuation.
+
+    So that ``$4.5M``, ``(2019)`` and ``goog1e.com`` are judged on their
+    letters rather than condemned for the characters around them.
+    """
     return "".join(ch for ch in token if ch.isalpha())
 
 
@@ -1203,7 +1363,35 @@ def looks_like_garbage(
     than ``min_tokens`` returns ``False``: shortness is handled by the minimum
     word count in segmentation, and judging a three-word line as garbage would
     be guessing.
+
+    Args:
+        text: A paragraph or page of text.
+        min_alpha_ratio: Minimum share of non-space characters that must be
+            letters.
+        max_single_char_ratio: Maximum share of tokens that may be stray
+            single characters.
+        min_wordlike_ratio: Minimum share of tokens that must pass
+            :func:`_is_wordlike`.
+        min_tokens: Below this many tokens, return ``False`` unconditionally.
+
+    Returns:
+        True if the text should be dropped as unusable.
     """
+    # why: the three ratios are INDEPENDENT tests, any one of which condemns
+    # the text, because the failure modes are independent: a table read as
+    # prose fails on alpha ratio, a page of OCR'd charts fails on single
+    # characters, and a photocopied scan fails on word plausibility. One
+    # combined score would let a page pass by being only moderately bad on
+    # all three.
+    # why: the thresholds are PARAMETERS rather than constants because the
+    # right cut-off differs between born-digital UCSF mail and OCR'd exhibit
+    # pages, and because the segmenter calls this per paragraph while the
+    # audit calls it per page.
+    # why: UNDOCUMENTED - the specific defaults (0.55 / 0.30 / 0.55 / 4). No
+    # sweep behind them is recorded. The related per-document thresholds in
+    # `data.exhibits` (MIN_ALPHA_RATIO 0.45) are deliberately LOOSER than this
+    # 0.55, and nothing records whether that difference was intended or is
+    # drift -- check both before quoting a "usable text" rate in the report.
     text = (text or "").strip()
     if not text:
         return True
@@ -1270,7 +1458,12 @@ def _strip_inline_stamp_prefixes(text: str) -> tuple[str, list[Removal]]:
     removals: list[Removal] = []
 
     def _replace(match: re.Match[str]) -> str:
+        """Record the stamp and delete it, leaving the body text in place."""
         removals.append(Removal.of("inline_stamp_prefix", "stamp_line", match.group(0)))
+        # why: replaced with "" rather than " ". The pattern ends at a
+        # lookahead on the following whitespace, so that space is still in the
+        # text; returning a space as well would leave a double space at the
+        # start of every de-stamped line.
         return ""
 
     return INLINE_STAMP_PREFIX.sub(_replace, text), removals
@@ -1286,7 +1479,12 @@ def _strip_inline_header_residue(text: str) -> tuple[str, list[Removal]]:
     removals: list[Removal] = []
 
     def _replace(match: re.Match[str]) -> str:
+        """Record the header residue and leave a newline where it stood."""
         removals.append(Removal.of("inline_header_residue", "email_header", match.group(0)))
+        # why: a newline, not an empty string. The residue sits between page
+        # furniture and the message body; collapsing it to nothing would weld
+        # the line before it onto the body text, and a blank-line split later
+        # would then treat the two as one paragraph.
         return "\n"
 
     return INLINE_HEADER_RESIDUE.sub(_replace, text), removals

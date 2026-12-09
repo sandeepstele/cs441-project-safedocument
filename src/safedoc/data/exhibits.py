@@ -40,6 +40,54 @@ Every PDF carries an OCR text layer, so no OCR step is needed. The layer is
 imperfect (``google.corn`` for ``google.com``, ``nrnohan`` for ``nmohan``,
 Bates numbers split by stray spaces), which is exactly why
 :func:`compare_extractors` measures extractor quality rather than assuming it.
+
+Only two of the three cases are in the corpus
+---------------------------------------------
+:data:`CASES` still describes all three because the FTC v. Microsoft index is
+what the cut was measured on and re-measuring it should stay one function call
+away. **The paragraph corpus is DOJ Google only.** A census of the downloaded
+files on 2026-12-09 (``docs/reports/triage_dec09.md``) found a text layer in
+99% of ``doj_google_2023`` pages (168 files, 1,897 pages) and 97% of
+``doj_google_2020`` (220 files, 1,727 pages), against **27% for a stratified
+33-file sample of ``ftc_microsoft`` -- where all 23 pure internal emails
+yielded zero extractable text.** See the ``# why:`` note on the
+``ftc_microsoft`` entry in :data:`CASES` for the rest of the reasoning, which
+includes a near-miss worth not repeating.
+
+Inputs, outputs, caller
+-----------------------
+Called by ``scripts/11_fetch_exhibits.py``. Reads only the three index pages
+and the PDFs they link. Writes:
+
+* ``data/raw/exhibits/<case>/<exhibit_id>.pdf`` -- downloads (gitignored)
+* ``data/raw/exhibits/<case>/<exhibit_id>.txt`` -- extracted text (gitignored)
+* ``data/manifests/exhibit_documents.jsonl`` -- **committed**; see
+  :data:`MANIFEST_PATH`
+* ``results/tables/pdf_extractor_comparison.md`` -- the extractor evidence
+
+``scripts/30_build_paragraphs.py`` then consumes the manifest and the ``.txt``
+files and writes ``data/processed/paragraphs_exhibits.parquet``, which carries
+the ``val_real`` and ``test_real_internal`` slices.
+
+Privacy
+-------
+These are real internal corporate emails and memos. They name real employees
+and carry their work email addresses and phone numbers, and the people who
+wrote them never expected publication -- the documents are public only because
+they were entered into evidence. During the 2023 trial the DOJ pulled its
+posted exhibits within hours of Google objecting that employee contact details
+were being exposed. Consequences, from ``CLAUDE.md``:
+
+* the downloaded corpus stays **off public repositories**; ``data/raw/`` is
+  gitignored and only the manifest is committed;
+* publish exhibit IDs, paragraph offsets, labels, checksums and this download
+  script -- **never bulk text**;
+* these paragraphs never go into a third-party or hosted API prompt, and the
+  test paragraphs never go to a hosted API for any baseline.
+
+Redaction helps but does not cover this: Google's exhibit redactions replace
+email addresses with a visible ``Redacted`` token, so the contact details are
+gone where the producing party caught them and present where it did not.
 """
 
 from __future__ import annotations
@@ -109,6 +157,12 @@ see :func:`safedoc.config.sec_identity`), so none is sent.
 
 DEFAULT_RATE_S = 1.0
 """Minimum seconds between requests to the same host."""
+# why: one second is a politeness choice, not a published limit -- unlike SEC
+# EDGAR (10 req/s, stated), no rate limit was found for justice.gov or
+# files.cand.uscourts.gov. Slowing a court file server for other users is a
+# worse outcome than a slow download, and there is nothing to buy by going
+# faster: the ~490 DOJ exhibits at 1 req/s is under ten minutes of wall clock,
+# and the run is idempotent (see download_pdf) so it is paid once.
 
 REQUEST_TIMEOUT_S = (15.0, 180.0)
 """``(connect, read)`` timeout. Read is generous: some exhibits exceed 50 MB."""
@@ -123,6 +177,9 @@ class HostRateLimiter:
     """
 
     def __init__(self, interval_s: float = DEFAULT_RATE_S) -> None:
+        """Args:
+            interval_s: Minimum seconds between two requests to one host.
+        """
         self.interval_s = interval_s
         self._last: dict[str, float] = {}
 
@@ -216,6 +273,24 @@ class CaseSpec:
 
 
 CASES: dict[str, CaseSpec] = {
+    # why: ftc_microsoft is DISCOVERABLE BUT CUT FROM THE CORPUS, decided
+    # 2026-12-09 on a census of downloaded files (docs/reports/triage_dec09.md).
+    # Text-layer coverage: doj_google_2023 99% of 1,897 pages,
+    # doj_google_2020 97% of 1,727 pages, ftc_microsoft 27% of a stratified
+    # 33-file sample -- and all 23 pure internal emails in that sample yielded
+    # ZERO extractable text, because the production is page images.
+    #
+    # The near-miss is the part worth recording. The handful of Microsoft files
+    # that happened to be on disk before the census were unrepresentative --
+    # drawn from the low-numbered native-production block -- and reading them
+    # as typical would have kept a collection that mostly cannot be read.
+    # Stratify before judging a production's text quality.
+    #
+    # Two further reasons it is not worth an OCR pipeline four days out:
+    # Microsoft's redactions black out exactly the analytical paragraphs this
+    # project wants, mid-sentence, and some redaction is silent inside the text
+    # layer with no marker -- so an OCR'd paragraph could read as complete
+    # while missing the sentence that made it confidential.
     "ftc_microsoft": CaseSpec(
         key="ftc_microsoft",
         source="exhibit_ftc_microsoft",
@@ -249,8 +324,10 @@ CASES: dict[str, CaseSpec] = {
     ),
 }
 
-# Fail at import rather than at manifest-write time if a key drifts out of the
-# project's source vocabulary.
+# why: this check fails at IMPORT rather than at manifest-write time. A
+# `source` value that drifts out of config.SOURCES would otherwise be caught
+# only by schema.validate() at the end of a download run -- after an hour of
+# polite, rate-limited fetching.
 _unknown = {spec.source for spec in CASES.values()} - set(SOURCES)
 if _unknown:  # pragma: no cover - guards a typo, not a runtime path
     raise RuntimeError(f"CASES reference sources absent from config.SOURCES: {sorted(_unknown)}")
@@ -502,8 +579,11 @@ def probe_sources(
 
     for case_key in CASES:
         refs = discover(case_key, session, limiter)
-        # Probe the /dl endpoints specifically where they exist: they are the
-        # unverified path, so a sample that avoided them would prove nothing.
+        # why: the sort puts /dl links FIRST on purpose. They are redirect
+        # handlers rather than static objects and are the only route to most
+        # ad-tech exhibits, so they are the unverified path; a probe sample
+        # that happened to pick direct /d9/ links would prove nothing about
+        # the part that could fail.
         dl_first = sorted(refs, key=lambda r: "/dl" not in r.source_url)
         for ref in dl_first[:n_per_source]:
             row: dict[str, Any] = {
@@ -617,6 +697,11 @@ class Extraction:
 
     @property
     def ok(self) -> bool:
+        """True if the extractor did not raise. Says nothing about quality.
+
+        An ``ok`` extraction can still be an empty string or OCR soup; that
+        judgement belongs to :func:`text_quality`.
+        """
         return not self.error
 
 
@@ -632,8 +717,12 @@ def extract_with_pypdf(path: Path) -> Extraction:
     started = time.monotonic()
     try:
         with warnings.catch_warnings():
-            # These PDFs are two decades of mixed-provenance scans; pypdf is
-            # noisy about malformed cross-reference tables it recovers from.
+            # why: warnings are suppressed because these PDFs are two decades
+            # of mixed-provenance scans and pypdf is noisy about malformed
+            # cross-reference tables it then recovers from. Left on, the
+            # warnings bury the per-document progress log for ~490 files.
+            # Real failures still surface: they raise, and the except below
+            # records them in the returned Extraction.
             warnings.simplefilter("ignore")
             reader = pypdf.PdfReader(str(path))
             if reader.is_encrypted:
@@ -690,7 +779,29 @@ def extract_text(path: Path, extractor: str = "pdfplumber", *, fallback: bool = 
     Fallback triggers on an outright error or on empty output, and the returned
     :class:`Extraction` names whichever extractor actually produced the text,
     so the manifest's ``extractor_used`` stays truthful per document.
+
+    Args:
+        path: A downloaded exhibit PDF.
+        extractor: Key into :data:`EXTRACTORS`.
+        fallback: Try the other extractors in
+            :data:`FALLBACK_EXTRACTOR_ORDER` when this one yields nothing.
+
+    Returns:
+        The :class:`Extraction` that produced text, or the preferred
+        extractor's failed result if none did.
+
+    Raises:
+        KeyError: If ``extractor`` is not in :data:`EXTRACTORS`.
     """
+    # why: this default of "pdfplumber" is NOT the project's chosen extractor
+    # and does not describe the corpus on disk. The measured comparison
+    # (results/tables/pdf_extractor_comparison.md) chose `pypdf` -- 2/10
+    # documents unreadable against 3/10, and roughly 10x faster -- and
+    # scripts/11_fetch_exhibits.py always passes an explicit value
+    # (`--extractor`, where `auto` reads that comparison's winner), so this
+    # default is reached only by a direct library call. Quote the manifest's
+    # `extractor_used` column, never this signature, when reporting which
+    # extractor produced a document's text.
     if extractor not in EXTRACTORS:
         raise KeyError(f"unknown extractor {extractor!r}; expected one of {sorted(EXTRACTORS)}")
 
@@ -712,6 +823,18 @@ def extract_text(path: Path, extractor: str = "pdfplumber", *, fallback: bool = 
 
 # --- Text quality ------------------------------------------------------------
 
+# why: these four cut-offs decide `usable`, which scripts/30_build_paragraphs.py
+# uses to admit a document to the corpus, so they bound the paragraph count
+# every interval in the report is a function of. They are reported, not hidden:
+# each threshold is printed into results/tables/pdf_extractor_comparison.md and
+# every raw measure travels beside the verdict in the manifest, so a reader can
+# re-apply different cut-offs without re-extracting.
+# why: UNDOCUMENTED - the provenance of the four values. No sweep or
+# measurement behind 400 / 60 / 0.25 / 0.45 is recorded in docs/DECISIONS.md.
+# Anyone re-tuning them needs to know whether they were read off the sampled
+# documents or simply chosen, and the committed comparison table (which shows
+# ftc_microsoft/PX4375 at 392 characters and garbage ratio 1.000, just under
+# the 400 line) is the only evidence of how close any document sits to a cut.
 MIN_USABLE_CHARS = 400
 """Below this, there is not enough text to cut paragraphs from."""
 
@@ -725,8 +848,28 @@ MIN_ALPHA_RATIO = 0.45
 """Share of non-space characters that must be letters."""
 
 _VOWELS = set("aeiouyAEIOUY")
+#: Alphabetic tokens only, apostrophes and hyphens kept so "don't" and
+#: "ad-tech" stay one token. Digits are excluded on purpose: these exhibits are
+#: full of financial tables, and counting "2019" or "$4.5M" as a failed word
+#: would condemn every readable spreadsheet page.
 _WORD_TOKEN_RE = re.compile(r"[A-Za-z][A-Za-z'\-]*")
+# why: the two patterns below are shape tests for OCR wreckage, not for any
+# specific observed string, and the shapes are chosen so that the OCR errors
+# this project DOES keep still pass. The verified errors in these exhibits are
+# single-character substitutions and splits -- "Windovvs" for "Windows",
+# "goog1e.com", "google.corn", "nrnohan" for "nmohan", "Tan may Jain" for
+# "Tanmay Jain". Every one of those is damaged but readable, has a vowel, and
+# has neither a long repeat run nor a long consonant run, so none is counted
+# as garbage. What the patterns catch is the qualitatively different failure
+# where a page is an image and the text layer is character soup.
+#: Four or more identical characters in a row. Three is the ceiling for real
+#: English ("bookkeeper" is two pairs, not a run), so four is already outside
+#: the language.
 _REPEAT_RUN_RE = re.compile(r"(.)\1{3,}")
+#: Five or more consecutive consonants -- outside English orthography, and the
+#: shape taken by a token whose vowels were dropped or whose inter-word spaces
+#: were lost. ``y`` is deliberately absent from this character class, and
+#: present in :data:`_VOWELS`, so "rhythm" passes both tests.
 _CONSONANT_RUN_RE = re.compile(r"[bcdfghjklmnpqrstvwxz]{5,}", re.IGNORECASE)
 
 #: Litigation stubs: the exhibit was produced as a native file (a spreadsheet,
@@ -755,6 +898,7 @@ class Quality:
     reason: str = ""
 
     def as_dict(self) -> dict[str, Any]:
+        """Return every field as a dict, for the manifest row and the tables."""
         return asdict(self)
 
 
@@ -800,9 +944,19 @@ def text_quality(text: str, n_pages: int) -> Quality:
         sum(not _is_plausible_word(t) for t in tokens) / len(tokens) if tokens else 1.0
     )
     chars_per_page = n_chars / n_pages if n_pages else 0.0
+    # why: the placeholder phrase is searched in the first 4,000 characters
+    # only, because a native-format placeholder sheet IS the first page. Over
+    # the whole text the same phrase would also match a document that merely
+    # quotes it, or a long exhibit with one placeholder page in the middle.
     is_placeholder = bool(_NATIVE_PLACEHOLDER_RE.search(text[:4000]))
 
     reason = ""
+    # why: the `4 * MIN_USABLE_CHARS` (1,600-character) ceiling is what stops
+    # the placeholder rule from discarding a real document. An exhibit whose
+    # native original was a spreadsheet can open with a placeholder sheet and
+    # then carry pages of readable covering email; only a short one is nothing
+    # but the placeholder. The reason string distinguishes the two outcomes,
+    # so the manifest separates "no document text exists" from "OCR failed".
     if is_placeholder and n_chars < 4 * MIN_USABLE_CHARS:
         reason = "native_format_placeholder"
     elif n_chars < MIN_USABLE_CHARS:
@@ -885,6 +1039,13 @@ def guess_doc_type(text: str, quality: Quality | None = None) -> str:
     if quality is not None and not quality.usable:
         return "unusable"
 
+    # why: genre is judged on the first ~6,000 characters, not the whole
+    # document, because every one of the header cues below is diagnostic only
+    # where it appears -- at the top. An exhibit email with a forwarded deck
+    # attached contains slide furniture further down, and a long thread
+    # contains dozens of quoted `Sent:` lines; reading the whole text would
+    # let the attachment outvote the covering message. ~6,000 characters is
+    # several pages of mail header plus opening body.
     head = text[:6000]
     header_hits = len({m.group(1).lower() for m in _EMAIL_HEADER_RE.finditer(head)})
     has_sent = bool(_SENT_HEADER_RE.search(head))
@@ -905,6 +1066,17 @@ def guess_doc_type(text: str, quality: Quality | None = None) -> str:
     digits = sum(c.isdigit() for c in text)
     non_space = sum(not c.isspace() for c in text)
     digit_ratio = digits / non_space if non_space else 0.0
+    # why: the digit-share test runs over the WHOLE text, unlike the header
+    # tests above, because being a table is a property of the whole document
+    # rather than of its opening. `table` matters because tables are excluded
+    # from the paragraph corpus: a cell is not a paragraph and a human cannot
+    # reproducibly call one confidential.
+    # why: UNDOCUMENTED - 0.35, 5 pages and 900 characters/page are unrecorded
+    # choices. For scale, the triage census measured median 1,477 characters
+    # per page for doj_google_2023 and 815 for doj_google_2020, so the 900 cut
+    # sits between the two cases' medians -- a reader should expect this rule
+    # to behave differently on the two collections and check it before relying
+    # on `doc_type_guess` for anything but triage.
     if digit_ratio > 0.35:
         return "table"
 
@@ -922,6 +1094,23 @@ def guess_doc_type(text: str, quality: Quality | None = None) -> str:
 #: Bates stamps: the per-page production numbers counsel applies to discovery.
 #: Case-specific prefixes, with ``\s*`` between prefix and digits because OCR
 #: regularly inserts a space ("GOOG-DOJ-0 1823990").
+#
+# why: every pattern here was written against a string observed in a sampled
+# document, which is the part no reader can recover from the regex:
+#   goog_doj     GOOG-DOJ-03515216, and ranges as GOOG-DOJ-03515216/17 (UPX0072)
+#   goog_at      the ad-tech production's GOOG-AT-MDL- and GOOG-AT-IMDL- forms
+#   ms_msft      Microsoft/Activision productions, e.g. MS-ACT- and MSFT- stems
+#   mck_maag     MCK-MAAG-1281663, one per McKinsey email, near the end of the body
+#   atvi         Activision Blizzard's own prefix
+#   generic      the catch-all for a production nobody has enumerated yet
+# why: the digit runs are written as [\d\s]{6,12}\d rather than \d{6,} because
+# the OCR text layer breaks long digit runs at arbitrary points -- observed as
+# "GOOG-DOJ-131 23050" and "GOOG-DOJ-0203 93 88". A pattern that required
+# contiguous digits matched the clean form and missed every broken one, which
+# is how 27 Bates numbers survived cleaning; see the matching note on
+# `clean.BATES_GENERAL_PATTERN`, where the same mistake was measured as a
+# label leak (88.9% of the paragraphs still carrying one were confidential,
+# against 15.3% for the rest).
 BATES_PATTERNS: dict[str, re.Pattern[str]] = {
     "goog_doj": re.compile(r"GOOG[\-\s]?DOJ[\-\s]?[\d\s]{6,12}\d"),
     "goog_at": re.compile(r"GOOG[\-\s]?AT[\-\s]?(?:IMDL|MDL)?[\-\s]?[\d\s]{6,12}\d"),
@@ -933,9 +1122,21 @@ BATES_PATTERNS: dict[str, re.Pattern[str]] = {
 }
 
 #: Page identifiers the court clerk stamps on a filed exhibit, e.g. PX0038-012.
+#
+# why: observed as "PX0027-001" on every page of the FTC v. Microsoft sample.
+# The en-dash alternative and the optional spaces around the separator are
+# there because the text layer renders the hyphen inconsistently; without
+# them the stamp survives on a minority of pages, which is the worst case --
+# a leak that looks absent in spot checks.
 PAGE_ID_RE = re.compile(r"\b(?:PX|RX|PTX|PSX|UPX|DX|JX)\d{3,5}\s?[\-\u2013]\s?\d{2,4}\b")
 
 #: The notice counsel adds when sealed material was blacked out before filing.
+#
+# why: observed as the legend "REDACTED FOR PUBLIC FILING" on U.S. v. Google
+# exhibit pages (UPX0072). Element [0] is used on its own below as
+# `has_public_filing_notice`, so the ORDER of this tuple is load-bearing: the
+# explicit legend is a different fact from "the word redacted appears
+# somewhere", and the manifest reports them separately.
 REDACTION_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"REDACTED\s+FOR\s+PUBLIC\s+FILING", re.IGNORECASE),
     re.compile(r"\bREDACTED\b(?:\s+(?:VERSION|IN\s+(?:FULL|PART)|BY\s+AGREEMENT))?", re.IGNORECASE),
@@ -946,6 +1147,17 @@ REDACTION_PATTERNS: tuple[re.Pattern[str], ...] = (
 #: the strongest form of label leakage in the corpus: a classifier that learns
 #: "the page says HIGHLY CONFIDENTIAL" has learned the stamp, not the content.
 #: Recording them is what makes the marker ablation possible.
+#
+# why: the observed strings behind these: "Microsoft Highly Confidential" on
+# every page of the FTC v. Microsoft production; "Google Confidential and
+# Proprietary" and "CONFIDENTIAL AND PROPRIETARY" on Google and McKinsey
+# decks; and, specific to the Google exhibits, a *graded* vocabulary --
+# HIGHLY CONFIDENTIAL, "Attorney-Client Privileged and Confidential",
+# INTERNAL ONLY, "NEED TO KNOW BASIS ONLY". The grading is why these are
+# scanned and recorded here rather than only stripped later: the grade is
+# interesting for labelling, and it is precisely what must never reach the
+# model, so it belongs in `has_author_marker`/the manifest flags and never in
+# `text`.
 CONFIDENTIALITY_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"(?:MICROSOFT|GOOGLE|APPLE|SAMSUNG)\s+HIGHLY\s+CONFIDENTIAL", re.IGNORECASE),
     re.compile(r"HIGHLY\s+CONFIDENTIAL", re.IGNORECASE),
@@ -959,6 +1171,12 @@ CONFIDENTIALITY_PATTERNS: tuple[re.Pattern[str], ...] = (
 
 #: The sticker the court reporter affixes: an exhibit number, often beside the
 #: docket number.
+#
+# why: observed on UPX0072 as the sticker "Ex. No. UPX0072" printed next to
+# the docket number "1:20-cv-03010-APM" -- which is what the third pattern
+# here matches, and why a docket number counts as production furniture at all.
+# Stickers are the single most label-correlated token imaginable: only an
+# exhibit has one, and only internal documents became exhibits.
 STICKER_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bEX(?:HIBIT)?\.?\s*(?:NO\.?)?\s*(?:PX|RX|PTX|PSX|UPXD|UPX|DX|JX)\s?\d{3,5}\b",
                re.IGNORECASE),

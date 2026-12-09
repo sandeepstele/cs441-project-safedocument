@@ -27,6 +27,45 @@ backoff rather than hammering a service that a university runs for researchers.
 Scope: this module stops at *raw* document text plus a manifest. Paragraph
 segmentation, stamp stripping and cleaning belong to ``safedoc.text``, and nothing
 here imports it or emits `safedoc.schema.Paragraph` records.
+
+Inputs, outputs, caller
+-----------------------
+Called by ``scripts/10_fetch_ucsf.py``. Reads nothing but its own caches, and
+writes:
+
+* ``data/raw/ucsf/<doc_id>.ocr`` -- raw extracted text (gitignored)
+* ``data/raw/ucsf/metadata.jsonl`` -- Solr records for downloaded documents
+* ``data/raw/ucsf/solr/<key>.jsonl.gz`` + ``<key>.index.json`` -- the cached
+  collection walk and its completion sidecar (gitignored)
+* ``data/raw/ucsf/_failures.json`` -- IDs known to be binary, empty or missing
+* ``data/manifests/ucsf_documents.jsonl`` -- **committed**; see
+  :data:`MANIFEST_PATH`
+
+``scripts/30_build_paragraphs.py`` then consumes the manifest and the cached
+``.ocr`` text and writes ``data/processed/paragraphs_ucsf.parquet``, which is
+training data only (decision F-1 in ``docs/DECISIONS.md``: the opioid archive
+entered the OIDA-QA ML benchmark in November 2025, which is harmless for
+training and disqualifying for a test set).
+
+Privacy -- read this before adding anything that prints or uploads text
+----------------------------------------------------------------------
+These are real people's work emails. They carry **real employees' names, work
+email addresses and phone numbers**, plus the subject matter of their jobs, and
+they were written with no expectation of publication; the library's own
+documentation says the companies still hold the rights. UCSF asks users to
+consult its privacy guidance precisely because the documents contain sensitive
+personal information. Consequences, from ``CLAUDE.md``:
+
+* the corpus stays **off public repositories** -- ``data/raw/ucsf/`` is
+  gitignored and only the manifest is committed;
+* publish document IDs, paragraph offsets, labels, sha256 checksums and this
+  download script -- **never bulk text**;
+* these paragraphs never go into a third-party or hosted API prompt.
+
+Note that some of this material is pre-redacted by the producing party
+(McKinsey emails carry ``redacted: yes`` with a reason covering personal
+information), but redaction is partial and inconsistent, so it is not a
+reason to relax any of the above.
 """
 
 from __future__ import annotations
@@ -64,12 +103,27 @@ User-Agent is not the place to leak the operator's identity."""
 
 SOLR_PAGE_ROWS = 1000
 """Documents per Solr page. A server-side constant: ``rows`` is ignored."""
+# why: 1000 is an OBSERVATION of this server's behaviour, not a request we
+# make. Verified 2026-12-09: `rows=2` still returned a full page, `fl=id`
+# still returned every field, and `facet=true` produced no facet block at all.
+# Two consequences a reader will otherwise re-derive the hard way: counts have
+# to come from `numFound` on narrower queries rather than from facets, and
+# every page costs ~1 MB however little is asked for -- which is why the walk
+# is cached and why KEEP_FIELDS trims client-side. This constant is used only
+# as the slack term in the runaway-cursor guard below, never as a request
+# parameter.
 
 REQUEST_TIMEOUT = (10.0, 90.0)
 """(connect, read) seconds. Solr pages are ~1 MB and occasionally slow."""
 
 DEFAULT_THROTTLE_S = 1.0
 """Minimum seconds between requests to one host."""
+# why: no rate limit or API terms were found for this Solr endpoint, so one
+# request per second is a self-imposed ceiling, not a published one. It is a
+# university service run for researchers, and the Mallinckrodt walk alone is
+# 551 pages of ~1 MB; being throttled or blocked mid-walk would cost the
+# project its real training data four days from the deadline. The walk is
+# cached (see build_solr_index), so the cost is paid exactly once.
 
 
 # --- Paths -------------------------------------------------------------------
@@ -108,8 +162,31 @@ class CollectionQuery:
     """Record count observed when the endpoints were verified (2026-12-09). Used
     only as a sanity check in logs: the library keeps ingesting, so a drift is
     informational, not an error."""
+    # why: a *downward* drift is the one worth reading. The library adds
+    # material about once a month, so growth is expected; a collection
+    # shrinking, or a count collapsing to zero, means the query no longer
+    # matches what it used to (a renamed collection, a changed `type`
+    # vocabulary) and the sample would silently come from somewhere else.
 
 
+# why: these three queries, and not the obvious alternatives, because the
+# access route was tested end to end on 2026-12-09 and only these produced
+# usable text:
+#   * McKinsey and Mallinckrodt `.ocr` objects are born-digital extractions
+#     (native Notes/Outlook mail, Word memos) and decoded cleanly;
+#   * the JUUL collection is far larger and more modern, but its `.ocr`
+#     objects came back as undecodable binary and its PDF text layer is OCR
+#     of stamped page images, so it would cost an OCR pipeline;
+#   * the fossil-fuel (1,161 records), drug (1,075 emails) and chemical/food
+#     email sets are 1974-2007 scans, or FOIA'd correspondence between
+#     companies, academics and regulators -- not internal corporate mail;
+#   * slide decks are excluded wholesale; see PRESENTATION_FORMATS.
+# why: the query strings are written as verified Lucene, with the collection
+# name quoted, because this server's syntax tolerance was tested rather than
+# assumed: field-qualified `AND` works and matching is case-insensitive in
+# practice (`type:email` matches records typed `Email`). Do not "tidy" them --
+# the exclusion of presentations is applied client-side (is_presentation) for
+# the same reason, so these stay byte-identical to the queries that were run.
 QUERIES: dict[str, CollectionQuery] = {
     "mckinsey_emails": CollectionQuery(
         key="mckinsey_emails",
@@ -208,10 +285,21 @@ class RateLimiter:
     """
 
     def __init__(self, min_interval_s: float = DEFAULT_THROTTLE_S) -> None:
+        """Args:
+            min_interval_s: Minimum seconds between two requests. Negative
+                values are clamped to 0, so a caller cannot accidentally
+                configure a limiter that schedules requests in the past.
+        """
         self.min_interval_s = max(0.0, min_interval_s)
         self._next_allowed = 0.0
 
     def acquire(self) -> None:
+        """Block until the next request is permitted, then reserve that slot.
+
+        The slot is reserved *before* the request is made (``_next_allowed``
+        advances on acquire, not on completion), so a burst of callers queues
+        instead of all passing the same check.
+        """
         now = time.monotonic()
         if now < self._next_allowed:
             time.sleep(self._next_allowed - now)
@@ -225,6 +313,14 @@ def make_session() -> requests.Session:
     return session
 
 
+# why: retry only on TransientFetchError, never on PermanentFetchError. A 404
+# on a `.ocr` object is a fact about the bucket (not every record has extracted
+# text) and retrying it four more times at one second apiece buys nothing and
+# annoys the host. The split is also what makes the failure ledger meaningful:
+# anything recorded there has already exhausted this budget.
+# why: `reraise=True` so the caller sees the underlying error rather than
+# tenacity's RetryError, which is what lets fetch_collection sort a failure
+# into `skipped_binary` versus `failed_http` and write a usable reason string.
 @retry(
     retry=retry_if_exception_type(TransientFetchError),
     wait=wait_exponential(multiplier=2, min=2, max=60),
@@ -297,7 +393,14 @@ def decode_document_text(raw: bytes) -> str:
     if b"\x00" in raw:
         raise UndecodableTextError("payload contains NUL bytes")
     try:
-        # utf-8-sig: Mallinckrodt email exports are commonly BOM-prefixed.
+        # why: utf-8-sig, because Mallinckrodt email exports are commonly
+        # BOM-prefixed and a plain utf-8 decode leaves a U+FEFF at the head of
+        # the document, where it survives into the first paragraph's text and
+        # its sha256.
+        # why: cp1252 is deliberately NOT tried as a fallback. It decodes
+        # almost any byte sequence successfully, so adding it would make this
+        # function unable to fail -- and the whole point of the function is to
+        # fail on the binary objects.
         text = raw.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
         raise UndecodableTextError(f"not valid UTF-8: {exc}") from exc
@@ -306,6 +409,14 @@ def decode_document_text(raw: bytes) -> str:
         control = sum(
             1 for ch in text if ch < " " and ch not in _ALLOWED_CONTROL
         )
+        # why: UNDOCUMENTED - the 2% control-character density is a judgement
+        # call with no measurement recorded behind it. What IS established is
+        # that the failure mode is real: two different JUUL `.ocr` objects
+        # returned binary placeholders where every McKinsey and Mallinckrodt
+        # object decoded normally, which is why three checks exist rather than
+        # one. A reader tightening this should note that legitimate text here
+        # contains almost no control characters at all, so the gap between 0
+        # and 2% is slack, not a tuned boundary.
         if control / len(text) > 0.02:
             raise UndecodableTextError("dense control characters, looks binary")
     return text
@@ -364,6 +475,11 @@ def _first(value: Any) -> Any:
 
 
 def _trim(record: dict[str, Any]) -> dict[str, Any]:
+    """Keep only :data:`KEEP_FIELDS` from a Solr record, in that order.
+
+    Absent fields are dropped rather than nulled, so the cached walk stays
+    small; readers must use ``.get``.
+    """
     return {k: record[k] for k in KEEP_FIELDS if k in record}
 
 
@@ -405,7 +521,13 @@ def iter_solr_pages(
             return
         cursor = next_cursor
 
-        # Guard against a server that never stops advancing the cursor.
+        # why: this guard exists because the normal termination condition is
+        # the server's own cursor, and the server is not under our control:
+        # the loop ends when `nextCursorMark` repeats. A server that kept
+        # advancing it would walk forever at one request per second against a
+        # 550k-record collection, writing an unbounded cache. One page of
+        # slack above `numFound` absorbs the legitimate case where the index
+        # grew while the walk was running.
         if seen > num_found + SOLR_PAGE_ROWS:
             raise PermanentFetchError(
                 f"walk exceeded numFound={num_found} after {seen} records"
@@ -443,6 +565,13 @@ class SolrIndex:
 
 
 def _index_paths(key: str) -> tuple[Path, Path]:
+    """Return ``(walk cache, sidecar)`` paths for a collection query key.
+
+    The sidecar is written only after a complete walk, so its existence beside
+    the cache is the "this walk finished" flag :func:`build_solr_index`
+    checks. Keeping the two paths in one function is what keeps that
+    invariant from drifting.
+    """
     return (
         SOLR_CACHE_DIR / f"{key}.jsonl.gz",
         SOLR_CACHE_DIR / f"{key}.index.json",
@@ -541,6 +670,11 @@ def build_solr_index(
 
 
 def _read_ids(cache_path: Path) -> Iterator[str]:
+    """Stream document IDs out of a gzipped walk cache.
+
+    A generator, not a list: the Mallinckrodt cache holds ~550k records, and
+    only the IDs are ever needed in memory.
+    """
     with gzip.open(cache_path, "rt", encoding="utf-8") as fh:
         for line in fh:
             doc_id = json.loads(line).get("id")
@@ -549,6 +683,11 @@ def _read_ids(cache_path: Path) -> Iterator[str]:
 
 
 def _make_bar(total: int, desc: str):
+    """Return a tqdm progress bar for a long walk or download.
+
+    Imported locally so that importing this module does not require tqdm, and
+    ``leave=False`` so a finished bar does not clutter the run summary.
+    """
     from tqdm import tqdm
 
     return tqdm(total=total, desc=desc, unit="rec", leave=False)
@@ -586,6 +725,13 @@ def load_failures() -> dict[str, dict[str, Any]]:
 
 
 def save_failures(failures: dict[str, dict[str, Any]]) -> None:
+    """Write the failure ledger, sorted so its diffs stay readable.
+
+    The ledger is what keeps a re-run from spending its request budget on
+    documents already known to be binary, empty or missing. It is not a
+    cache of transient errors: entries are written only for failures that
+    survived the retry budget in :func:`_get`.
+    """
     FAILURE_LEDGER_PATH.parent.mkdir(parents=True, exist_ok=True)
     FAILURE_LEDGER_PATH.write_text(
         json.dumps(failures, indent=2, sort_keys=True), encoding="utf-8"
@@ -688,6 +834,16 @@ def load_metadata_cache() -> dict[str, dict[str, Any]]:
 
 
 def write_metadata_cache(records: dict[str, dict[str, Any]]) -> Path:
+    """Rewrite ``data/raw/ucsf/metadata.jsonl`` from ``doc_id -> Solr record``.
+
+    Holds the metadata for the documents actually downloaded, so downstream
+    stages get title, date, custodian and format without re-walking Solr.
+    Written through a ``.part`` file and ``os.replace`` so an interrupted run
+    cannot leave a half-written cache, and sorted by ID for reproducibility.
+
+    Returns:
+        The path written.
+    """
     METADATA_PATH.parent.mkdir(parents=True, exist_ok=True)
     tmp = METADATA_PATH.with_suffix(".jsonl.part")
     with tmp.open("w", encoding="utf-8") as fh:
@@ -832,6 +988,11 @@ def _slack(target: int) -> int:
     Observed loss rates are low single-digit percent; 20% plus a floor of 25 keeps
     the metadata pass single-shot without materially enlarging it.
     """
+    # why: the floor of 25 matters more than the 20%: for a smoke-test target
+    # of 5 documents, 20% is 1, and a single binary object would then leave
+    # the run short. Over-selecting is free here -- the extra IDs only cost
+    # metadata read back from the local walk cache, not S3 requests, because
+    # fetch_collection stops downloading as soon as the target is met.
     return max(25, int(target * 0.2))
 
 
@@ -878,6 +1039,7 @@ def format_summary(all_stats: Sequence[FetchStats]) -> str:
     widths = [max(len(row[i]) for row in table) for i in range(len(headers))]
 
     def line(row: Sequence[str]) -> str:
+        """Format one table row: label left-aligned, counts right-aligned."""
         cells = [row[0].ljust(widths[0])]
         cells += [row[i].rjust(widths[i]) for i in range(1, len(headers))]
         return "  ".join(cells)

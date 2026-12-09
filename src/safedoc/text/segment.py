@@ -25,6 +25,32 @@ the per-company exhibit sets) pass ``group_by="company"``.
 trivially different copies so repeats can be dropped before splitting.
 
 This module never sets ``label``. Labelling lives in ``safedoc.labeling``.
+
+Inputs, outputs, callers
+------------------------
+Takes raw document text in memory. Called by
+``scripts/30_build_paragraphs.py`` (which writes
+``data/processed/paragraphs_exhibits.parquet`` and
+``data/processed/paragraphs_ucsf.parquet``), by ``safedoc.data.edgar``
+(``data/processed/edgar_*.parquet``) and by ``safedoc.app.demo`` on pasted
+text. Reads and writes no files itself.
+
+Why the paragraph count this module produces is the project's load-bearing
+number: the labelling budget, the width of every reported interval and the
+decision to carve validation out of the exhibits rather than transfer a
+threshold from UCSF all follow from it (decision U-2 in ``docs/DECISIONS.md``;
+extraction yielded 3,543 exhibit paragraphs across 323 documents, and the
+UCSF build 648).
+
+Privacy
+-------
+The paragraphs built here are real internal correspondence and carry real
+employees' names, email addresses and phone numbers in ``text`` and, in full,
+in ``text_raw``. Both columns stay off public repositories and out of
+hosted-API prompts; what is published is ``para_id``, ``doc_id``,
+``para_idx``, labels and the download scripts -- never bulk text. Note that
+``text_raw`` is the *pre-cleaning* wording, so it is the most sensitive column
+in the corpus, and it exists only for the audit and the marker ablation.
 """
 
 from __future__ import annotations
@@ -59,14 +85,66 @@ __all__ = [
 #: Default minimum words for a block to count as a paragraph. Eight is low
 #: enough to keep a terse but real sentence ("Q3 revenue will miss by $40M.")
 #: and high enough to drop headings, table cells and signature remnants.
+#
+# why: eight, and not the 40 that appears in the corpus estimates. The
+# triage census counted "usable >=40-word paragraphs" as a proxy for
+# *classifier input worth labelling*, and that proxy is what the 2,455 / 1,108
+# yield figures in docs/reports/triage_dec09.md are measured on. This constant
+# is a different thing: the boundary below which a block is not a paragraph at
+# all. Keeping it at 8 means the corpus holds the short-but-real paragraphs and
+# the labelling budget decides what to spend attention on, rather than the
+# segmenter silently deciding for it. `scripts/30_build_paragraphs.py` exposes
+# it as `--min-words` (default 8), so do not read a paragraph count without
+# checking which threshold produced it.
+# why: the threshold is in WORDS rather than characters because the failure
+# cases are structural, not short -- a table row or an all-caps heading can be
+# long in characters and still not be prose.
 MIN_PARAGRAPH_WORDS = 8
 
+# why: the paragraph boundary is the BLANK LINE, and nothing else. The
+# alternatives were available and are worse for this corpus:
+#   * sentence boundaries -- too fine. The unit of annotation has to be big
+#     enough for a human to judge confidentiality from, and "Thoughts?" is
+#     not; it would also multiply the labelling budget by the sentence count.
+#   * every newline -- shreds the McKinsey Word memos, which arrive
+#     hard-wrapped at 75-80 characters with single newlines INSIDE a
+#     paragraph. That is why `clean.rejoin_hard_wrapped` runs first.
+#   * headings and bullets as boundaries -- tried implicitly and rejected:
+#     they are treated as "do not merge" signals (_BULLET_START below) rather
+#     than as cut points, because a bulleted list under one stem sentence is
+#     one judgement, not five.
+# The blank line survives in both of the corpus's email sources (McKinsey and
+# Mallinckrodt `.ocr` text keeps it), which is the empirical reason it can
+# carry this weight.
 _BLANK_SPLIT = re.compile(r"\n\s*\n+")
+#: Sentence-final punctuation, optionally followed by a closing quote or
+#: bracket. Used to decide whether the PREVIOUS line finished a thought; a
+#: colon and a semicolon count, because a line ending in one is a stem whose
+#: continuation is a list item rather than a wrapped clause.
 _TERMINAL_PUNCT = re.compile(r"[.!?:;…][\"'”’)\]]?\s*$")
+#: Openers that mean "this block starts a new structure, do not merge it
+#: backwards". The exotic characters are not decoration: this corpus's
+#: extracted text renders bullets as `-` and `¦` (McKinsey Word memos) or `§`
+#: (Mallinckrodt mail) depending on the source application, so a bullet list
+#: is only recognisable through the union of them.
+#:
+#: Known gap: Mallinckrodt text also renders some bullets as a bare `?`, which
+#: is NOT in this class -- it cannot be, because a line genuinely beginning
+#: with a question mark is indistinguishable from it. Such a line will be
+#: judged on the lower-case test instead.
 _BULLET_START = re.compile(
     r"^\s*(?:[-*•·¦§–—+>]|\(?\d{1,2}[.)]|[a-z][.)]|[ivxIVX]{1,4}[.)])\s+"
 )
+#: A block that opens lower-case (or with an opening quote or bracket) is a
+#: continuation of the sentence above, not a new paragraph.
 _CONTINUES_LOWER = re.compile(r"^\s*[a-z0-9(\"'“‘]")
+# why: an orphan must be SHORT to be merged backwards. A long block that
+# happens to start lower-case is far more likely to be a real paragraph whose
+# first word is a brand name or a continuation of an argument than a stray
+# line split off by a page break, and merging two real paragraphs creates a
+# text that no annotator can give one label to.
+# why: UNDOCUMENTED - 25 words specifically. No measurement is recorded; it
+# sits between the 8-word paragraph floor and ordinary paragraph length.
 _ORPHAN_MAX_WORDS = 25
 
 
@@ -191,6 +269,18 @@ def near_duplicate_hash(text: str) -> str:
         A 16-character hex digest. Empty or punctuation-only text hashes
         consistently to the digest of the empty string.
     """
+    # why: digits are KEPT while case, punctuation, accents and whitespace are
+    # discarded. The asymmetry is the whole design: normalisation has to be
+    # aggressive enough that a forwarded copy of a paragraph collides with the
+    # original (mail clients re-wrap, re-quote and re-punctuate), and
+    # conservative enough that "revenue of $4.5M" and "revenue of $5.5M" do
+    # NOT collide -- those are different facts, and in this corpus the number
+    # is often the confidential part. Dropping digits, as a generic text
+    # fingerprint would, could silently delete the distinct positive.
+    # why: NFKD then dropping combining marks, rather than a simple .lower(),
+    # because the extracted text mixes accented forms and their decomposed
+    # equivalents across sources, and two spellings of one name would
+    # otherwise fail to collide.
     normalised = unicodedata.normalize("NFKD", text or "").lower()
     kept = [
         ch
@@ -199,6 +289,11 @@ def near_duplicate_hash(text: str) -> str:
         and unicodedata.category(ch)[0] not in _PUNCT_OR_SYMBOL
     ]
     collapsed = " ".join("".join(kept).split())
+    # why: sha1 truncated to 16 hex characters (64 bits). Not a security
+    # choice -- this is a de-duplication key, never a checksum of record (the
+    # manifests use sha256 of the raw text for that). 64 bits is ample against
+    # accidental collision at this corpus's scale (thousands of paragraphs),
+    # and the short digest is readable in a metadata column and in a diff.
     return hashlib.sha1(collapsed.encode("utf-8")).hexdigest()[:16]
 
 
@@ -299,6 +394,13 @@ def to_paragraphs(
             group_id = company_id
         else:
             raise ValueError(f"group_by must be 'doc' or 'company', got {group_by!r}")
+    # why: this fails loudly instead of defaulting, because `group_id` is the
+    # anti-leakage key and a null one defeats the group-aware split silently.
+    # Litigation productions contain many near-duplicate copies of the same
+    # thread, so a paragraph whose group is missing could put a near-copy of
+    # a test paragraph into training and inflate every reported number with
+    # nothing to show that it happened. Decision F-3: `group_id` may never be
+    # null, and `schema.validate()` enforces it again at every stage boundary.
     if not group_id:
         raise ValueError(
             "group_id resolved to an empty value; group-aware splits depend on it"
@@ -313,6 +415,15 @@ def to_paragraphs(
         body, removals = strip_email_structure(body)
         structural = [r.rule for r in removals]
 
+    # why: the order here -- document-level surgery, then split, then clean
+    # each block -- is not interchangeable with cleaning the whole document
+    # and splitting afterwards, which is what `clean.clean` does. Cleaning per
+    # block is what lets each paragraph carry its OWN
+    # `had_production_stamp`/`has_author_marker` instead of inheriting a
+    # document-wide flag, and those per-paragraph flags are what the marker
+    # ablation and the leakage audit are computed from. Only the email surgery
+    # stays document-level, because reply-chain truncation has to see the
+    # whole document to tell a quoted reply from the document's own header.
     # 2-3. Split, then clean each block so flags stay per-paragraph.
     blocks = split_blocks(body, unwrap=unwrap)
     cleaned: list[CleanResult] = [clean_block(b) for b in blocks]
@@ -356,9 +467,12 @@ def to_paragraphs(
     # 5. Drop fragments and garbage, carrying the flags of anything dropped
     #    onto the next surviving paragraph.
     #
-    #    An author-typed marker is often a line of its own -- the Mallinckrodt
-    #    sample's "CONFIDENTIAL -- do not forward" is five words -- so the
-    #    minimum word count would drop it and the signal with it. The line is
+    # why: the flag-carrying in the loop below exists because of a specific
+    #    observed line. An author-typed marker is often a line of its own --
+    #    the Mallinckrodt sample's "CONFIDENTIAL -- do not forward" is five
+    #    words -- so the minimum word count would drop it and the signal with
+    #    it, and the marker ablation would silently lose exactly the cases it
+    #    exists to measure. The line is
     #    not itself a labellable paragraph (it carries no business content), so
     #    it is still dropped from the text, but `has_author_marker` moves to
     #    the paragraph it governs. Without this, the marker ablation would
