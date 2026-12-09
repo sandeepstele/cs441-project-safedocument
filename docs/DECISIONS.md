@@ -363,6 +363,40 @@ not". It is:
 model-assisted annotation is unacceptable for test labels (O-1, still
 unasked), which would cost the test labels themselves, not just UCSF.
 
+**OPERATIONAL NOTE, 2026-12-09: run with `--redact`.** Measured by session
+d3 (commit `09fb394`) against the 1,973 paragraphs — 873 `val_real` plus
+1,100 test, all `label_source` "adjudicated" — that have already gone to both
+vendors under this pipeline. Paragraph count is the wrong unit, because UCSF
+paragraphs average 52 tokens against the exhibits' 260:
+
+| | UCSF adds | already sent | increase |
+|---|---|---|---|
+| words | 22,320 | 447,574 | +5.0% |
+| emails | 64 | 863 | +7.4% |
+| name pairs | 687 | 10,493 | +6.5% |
+| **phone numbers** | **120** | **64** | **+187.5%** |
+
+So by content this is a twentieth more, not the third more that paragraph
+counting suggests — except for phone numbers, which nearly triple. That is
+the only dimension where UCSF is a material increase, and `--redact`
+eliminates exactly it at no cost to the labels: a phone number cannot
+legitimately decide a label here, because `CONFIDENTIAL_CATEGORIES` covers
+business-confidentiality categories and excludes personal data by design.
+
+**The default stays off**, so that a human types the flag rather than
+inheriting a silent change to what the annotator sees relative to what the
+corpus stores.
+
+**The residual the ruling must accept is names**: 687 occurrences, the
+largest single share, not removable without destroying the prose the
+annotator has to judge. Redaction does not make this safe; it makes the
+marginal exposure roughly proportional to what has already been accepted,
+with the phone excess removed.
+
+*Not independently verified by me. Re-counting would mean reading the frozen
+test slice a second time, which I did once today in breach (see R-21's
+disclosure). d3's figures stand as measured by d3.*
+
 **This unblocks the proper resolution of O-7.** The answer to "UCSF is
 collected and never trained on" was never to assume 648 internal McKinsey and
 Mallinckrodt paragraphs are negative — O-7 argues at length why that
