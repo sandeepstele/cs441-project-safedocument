@@ -1,6 +1,6 @@
 # SafeDocument labelling guideline
 
-**Version 1.0 — frozen 2026-12-09.** Any change after the first test paragraph is
+**Version 1.1 — frozen 2026-12-09.** Any change after the first test paragraph is
 labelled must be recorded in the changelog at the bottom, with the date and the
 reason, and the affected paragraphs must be relabelled.
 
@@ -99,22 +99,53 @@ These exist so that two annotators reach the same answer without conferring.
    label columns beside the adjudicated one; the adjudicated column is gold.
 5. **Never** relabel a test paragraph after seeing a model's prediction on it.
 
-## 5. Disclosure
+## 5. Who labels, and what the agreement number means
 
-The first-pass annotators on the real-internal slice are large language models
-from two different families, each labelling independently under this guideline
-with no access to the other's output; human team members adjudicate every
-disagreement and audit a random sample of the agreements. This is recorded in
-the report as model-assisted annotation with human adjudication, and the
-agreement statistics are reported between the two model annotators and between
-the models and the human audit.
+The real-internal slice is labelled in two stages.
 
-A known limitation, stated plainly in the report: the people who wrote this
-guideline also built the system, which inflates agreement relative to
-independent coders.
+**Stage 1 — model-assisted first pass.** Two LLM annotators from different
+families label every paragraph independently under this guideline, each blind
+to the other's output, at temperature 0. This produces a complete label set in
+minutes rather than six person-hours.
+
+**Stage 2 — human adjudication and a human reliability sample.** Human team
+members adjudicate every paragraph the two models disagreed on, and audit a
+random sample of the paragraphs they agreed on (agreement is not correctness:
+two models can be confidently wrong together).
+
+**The reliability coefficient must come from humans.** Agreement between two
+LLM annotators at temperature 0 is *not* an inter-annotator reliability
+statistic and must never be reported as one. Reliability measures how much a
+judgment varies across independent judges drawn from a population; two
+deterministic decoders have no sampling variability to measure, and their
+agreement mostly reflects shared pre-training, not the clarity of this
+guideline. Reporting an LLM-LLM kappa as if it were Cohen's kappa over human
+coders would misrepresent the method.
+
+So: **two human team members must independently double-label a random sample
+of at least 50 paragraphs from the real-internal slice**, blind to each other
+and to the model labels. Cohen's kappa with a document-level bootstrap
+interval is computed on *that* sample and is the number the report quotes.
+This sample cannot be reconstructed after the fact — once anyone has seen the
+model labels, independence is gone — so it must be collected before or during
+the adjudication round, not after.
+
+Three numbers are reported, clearly distinguished:
+
+| Number | What it is | What it is not |
+|---|---|---|
+| Human-human Cohen's kappa on the >=50-paragraph sample, with interval | The reliability coefficient | — |
+| Model-model raw agreement on the full slice | A consistency check on the first pass | Not a reliability coefficient |
+| Model-vs-adjudicated agreement | How good the first pass was | Not an accuracy ceiling |
+
+**Disclosure.** The report states plainly that first-pass labels on the real
+slice were model-assisted with human adjudication, names both model families,
+and states the limitation that the people who wrote this guideline also built
+the system, which inflates agreement relative to independent coders.
 
 ## Changelog
 
 | Date | Change | Reason |
 |---|---|---|
 | 2026-12-09 | v1.0 frozen | Initial version, before any test paragraph was labelled |
+| 2026-12-09 | v1.1: §5 rewritten | LLM-LLM agreement at temperature 0 is not a reliability coefficient. Added a mandatory human-human double-labelled sample of >=50 paragraphs as the source of the reported kappa. |

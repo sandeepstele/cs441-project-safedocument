@@ -36,7 +36,17 @@ the address goes to a third party, so it is his call.
 **Action:** set `SEC_IDENTITY="<name> <netid>@illinois.edu"` in `.env`. EDGAR is
 then a ~10-minute pull. Not on the critical path.
 
-### O-3. Group contributions
+### O-3. Human-human double-labelled sample `TIME-SENSITIVE`
+Two human team members must independently label a random sample of at least 50
+paragraphs from the real-internal test slice, blind to each other and to the
+model labels. This is the source of the Cohen's kappa the report quotes.
+
+It **cannot be reconstructed afterwards**: once anyone has seen the model
+labels, independence is gone. Roughly one hour per person. See
+`labelling_guideline.md` §5 for why an LLM-LLM agreement number cannot stand in
+for it.
+
+### O-4. Group contributions
 The rubric subtracts 10 points if group attribution and contributions are not
 listed. Four collaborators are on the repo (`sandeepstele`, `jrats`,
 `Panda-d3v`, `geethu26`); who did what is not recorded anywhere.
@@ -96,11 +106,20 @@ Equal shares of the bulk generation. Mixing families counters the narrow style
 of any single model. Reversible: the generation layer is provider-agnostic.
 
 ### P-2. Labels on real paragraphs are model-assisted with human adjudication
-*2026-12-09.* Two LLM annotators from different families label independently
-under the frozen guideline; humans adjudicate every disagreement and audit a
-sample of agreements. Chosen because the deadline left no time for two humans
-to label ~150 paragraphs twice. Disclosed in the report and in
-`labelling_guideline.md` §5.
+*2026-12-09, revised same day.* Two LLM annotators from different families
+label independently under the frozen guideline; humans adjudicate every
+disagreement and audit a sample of agreements. Chosen because the deadline left
+no time for two humans to label ~150 paragraphs twice.
+
+**Revision (guideline v1.1):** the first version intended to report the
+LLM-LLM kappa as the inter-annotator reliability statistic. That was wrong.
+Reliability measures variation across independent judges drawn from a
+population; two deterministic decoders at temperature 0 have no sampling
+variability to measure, and their agreement largely reflects shared
+pre-training rather than the clarity of the guideline. The reported kappa now
+comes from a mandatory human-human sample of at least 50 paragraphs (O-3), and
+the model-model number is reported separately and labelled as a consistency
+check.
 
 ### P-3. Frozen encoder, not fine-tuned
 *2026-12-09.* Training text is largely LLM-written and test text is real; a
