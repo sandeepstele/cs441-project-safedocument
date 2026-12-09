@@ -1,0 +1,202 @@
+"""Per-slice metrics, reported with prevalence beside every number.
+
+Slices are never pooled into a single headline. Precision and average
+precision both move with the class ratio — a random scorer's average precision
+equals the positive fraction — so a number from the synthetic slice and a
+number from the exhibit slice are not comparable, and averaging them produces
+a quantity that describes no population.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, asdict
+
+import numpy as np
+import pandas as pd
+from sklearn.metrics import (
+    average_precision_score,
+    brier_score_loss,
+    confusion_matrix,
+    precision_recall_curve,
+    roc_auc_score,
+)
+
+
+@dataclass
+class SliceMetrics:
+    """Everything reported for one model on one slice."""
+
+    slice_name: str
+    model: str
+    n_documents: int
+    n_paragraphs: int
+    n_positive: int
+    prevalence: float
+    threshold: float
+    tp: int
+    fp: int
+    fn: int
+    tn: int
+    precision: float
+    recall: float
+    f1: float
+    f2: float
+    false_positive_rate: float
+    average_precision: float | None
+    roc_auc: float | None
+    brier: float | None
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def fbeta(precision: float, recall: float, beta: float = 2.0) -> float:
+    """F-beta from precision and recall, returning 0.0 when both are 0."""
+    if precision <= 0 and recall <= 0:
+        return 0.0
+    b2 = beta * beta
+    denom = b2 * precision + recall
+    return 0.0 if denom == 0 else (1 + b2) * precision * recall / denom
+
+
+def evaluate_slice(
+    y_true: np.ndarray,
+    y_score: np.ndarray,
+    *,
+    threshold: float,
+    slice_name: str,
+    model: str,
+    doc_ids: np.ndarray | None = None,
+) -> SliceMetrics:
+    """Score one model on one slice at a fixed threshold.
+
+    `threshold` must have been chosen on validation data. Reading a threshold
+    off this slice's own curve produces an optimistic oracle number, which is
+    a legitimate diagnostic but must be labelled as one.
+    """
+    y_true = np.asarray(y_true).astype(int)
+    y_score = np.asarray(y_score, dtype=float)
+    y_pred = (y_score >= threshold).astype(int)
+
+    labels_present = set(np.unique(y_true))
+    tn, fp, fn, tp = confusion_matrix(y_true, y_pred, labels=[0, 1]).ravel()
+
+    precision = tp / (tp + fp) if (tp + fp) else 0.0
+    recall = tp / (tp + fn) if (tp + fn) else float("nan")
+    fpr = fp / (fp + tn) if (fp + tn) else float("nan")
+
+    # An all-negative slice supports a false-alarm rate and nothing else: on
+    # scikit-learn 1.9.1, average_precision returns 0.0 there and ROC-AUC is
+    # undefined. Returning None keeps those cells honestly empty in the table
+    # rather than filled with a meaningless 0.0.
+    single_class = labels_present in ({0}, {1})
+    ap = None if single_class else float(average_precision_score(y_true, y_score))
+    auc = None if single_class else float(roc_auc_score(y_true, y_score))
+    brier = (
+        float(brier_score_loss(y_true, np.clip(y_score, 0, 1)))
+        if y_score.min() >= 0 and y_score.max() <= 1
+        else None
+    )
+
+    n_docs = int(len(np.unique(doc_ids))) if doc_ids is not None else 0
+
+    return SliceMetrics(
+        slice_name=slice_name,
+        model=model,
+        n_documents=n_docs,
+        n_paragraphs=int(len(y_true)),
+        n_positive=int(y_true.sum()),
+        prevalence=float(y_true.mean()),
+        threshold=float(threshold),
+        tp=int(tp), fp=int(fp), fn=int(fn), tn=int(tn),
+        precision=float(precision),
+        recall=float(recall),
+        f1=fbeta(precision, recall, beta=1.0),
+        f2=fbeta(precision, recall, beta=2.0),
+        false_positive_rate=float(fpr),
+        average_precision=ap,
+        roc_auc=auc,
+        brier=brier,
+    )
+
+
+def choose_threshold(
+    y_true: np.ndarray,
+    y_score: np.ndarray,
+    *,
+    target_recall: float = 0.94,
+) -> float:
+    """Highest threshold whose recall still meets `target_recall`.
+
+    The target defaults above the stated 0.90 requirement on purpose. The
+    threshold is fitted on validation data and applied to test data drawn from
+    different companies and a different industry, and calibration is known to
+    degrade under exactly that kind of shift. Aiming at 0.94 on validation
+    leaves margin for the transfer; aiming at 0.90 would mean arriving at the
+    test set already at the edge.
+
+    MUST be called on real validation paragraphs. The synthetic class ratio is
+    an arbitrary design choice, so a threshold tuned on synthetic text carries
+    no information about where to cut real text.
+    """
+    y_true = np.asarray(y_true).astype(int)
+    if y_true.sum() == 0:
+        raise ValueError("cannot choose a threshold on a slice with no positives")
+
+    precision, recall, thresholds = precision_recall_curve(y_true, y_score)
+    # precision_recall_curve returns len(thresholds) == len(recall) - 1
+    ok = np.where(recall[:-1] >= target_recall)[0]
+    if len(ok) == 0:
+        # Target unreachable; fall back to the threshold with the best recall.
+        return float(thresholds[int(np.argmax(recall[:-1]))])
+    return float(thresholds[ok[-1]])
+
+
+def oracle_threshold(y_true: np.ndarray, y_score: np.ndarray,
+                     *, target_recall: float = 0.90) -> float:
+    """Threshold read off the TEST curve. An optimistic diagnostic only.
+
+    The gap between what this delivers and what the validation-frozen
+    threshold delivers is the measurement of how well the threshold
+    transferred. It is never the headline.
+    """
+    return choose_threshold(y_true, y_score, target_recall=target_recall)
+
+
+def results_table(metrics: list[SliceMetrics]) -> pd.DataFrame:
+    """One row per (model, slice), ordered for the report."""
+    df = pd.DataFrame([m.to_dict() for m in metrics])
+    order = ["test_real_internal", "test_real_public", "test_synthetic", "val_real", "train"]
+    df["_o"] = df["slice_name"].map({s: i for i, s in enumerate(order)}).fillna(99)
+    return df.sort_values(["_o", "model"]).drop(columns="_o").reset_index(drop=True)
+
+
+def document_level(
+    y_true: np.ndarray, y_score: np.ndarray, doc_ids: np.ndarray, *, threshold: float,
+    rule: str = "any", k: int = 1,
+) -> dict:
+    """Document-level sensitivity and specificity under an any-flag or k-of-n rule.
+
+    Reported separately and never offered as evidence for the paragraph-level
+    target. The asymmetry is severe: if paragraph errors were independent, a 2%
+    paragraph false-positive rate would flag 18% of clean 10-paragraph
+    documents, 33% at 20 paragraphs and 45% at 30, while paragraph recall of
+    0.80 would still catch 96% of documents holding two confidential
+    paragraphs.
+    """
+    df = pd.DataFrame(
+        {"doc": doc_ids, "y": np.asarray(y_true).astype(int),
+         "p": (np.asarray(y_score) >= threshold).astype(int)}
+    )
+    grouped = df.groupby("doc").agg(true_pos=("y", "sum"), pred_pos=("p", "sum"))
+    need = 1 if rule == "any" else k
+    doc_true = (grouped["true_pos"] >= 1).astype(int)
+    doc_pred = (grouped["pred_pos"] >= need).astype(int)
+    tn, fp, fn, tp = confusion_matrix(doc_true, doc_pred, labels=[0, 1]).ravel()
+    return {
+        "rule": f"{rule}" if rule == "any" else f"{k}-of-n",
+        "n_documents": int(len(grouped)),
+        "doc_sensitivity": float(tp / (tp + fn)) if (tp + fn) else float("nan"),
+        "doc_specificity": float(tn / (tn + fp)) if (tn + fp) else float("nan"),
+        "tp": int(tp), "fp": int(fp), "fn": int(fn), "tn": int(tn),
+    }

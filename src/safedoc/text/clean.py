@@ -1,0 +1,1163 @@
+"""Production-artifact removal: the one cleaner every data source must use.
+
+Why this module exists
+----------------------
+Every internal document in this corpus reached the public through litigation,
+and litigation leaves marks: Bates numbers, exhibit stickers, page-level
+confidentiality stamps, redaction legends, archive provenance footers. Those
+marks correlate *perfectly* with the "internal" class, because only internal
+documents were produced in discovery. A model trained on un-stripped text
+learns to detect litigation production rather than confidentiality, and the
+evaluation stops measuring the thing the project claims to measure. A published
+before/after on a comparable corpus put inline classification codes at 99.0%
+accuracy and the same task without them at 86.26% -- the markers were doing
+almost all the work.
+
+So the contract of this module is narrow and strict:
+
+    strip production artifacts, preserve author-typed content.
+
+The distinction is load-bearing, not cosmetic:
+
+* A page-level stamp (a line reading only ``CONFIDENTIAL``) is furniture
+  applied by a producing party. It is stripped, and the paragraph it sat
+  against records ``had_production_stamp=True``.
+* A sentence the author typed (``CONFIDENTIAL -- do not forward``, "please
+  keep this between us") is content. Real users' documents contain exactly
+  this, so it survives cleaning and records ``has_author_marker=True``. That
+  flag drives the reported marker ablation (main run keeps the words, ablation
+  masks them via :func:`mask_author_markers`), because the phrase is weaker
+  evidence than it looks: in an IBM study of internal documents that all
+  contained such a cue, the cue alone gave only 57% precision.
+
+Implementation note on that distinction: a stand-alone stamp is recognised by
+*exact whole-line match against a closed vocabulary* (see
+:data:`STAMP_PHRASES`). Anything the author added beyond that vocabulary --
+``-- do not forward`` -- makes the line fail the match, so it survives. This is
+deliberately the conservative direction: a missed stamp shows up in the
+leakage diagnostics, whereas a deleted sentence is silent damage.
+
+Every removal is recorded in a :class:`Removal`, so the stripping is auditable
+after the fact and ``had_production_stamp`` can be populated per paragraph
+rather than guessed.
+
+All models in the project consume :attr:`Paragraph.text` produced through this
+module. Identical cleaning for every model is what makes the model comparison
+a comparison of models.
+
+Public entry points
+-------------------
+:func:`clean`                  document-level pipeline, returns :class:`CleanResult`
+:func:`clean_block`            one paragraph-sized block (used by ``segment.to_paragraphs``)
+:func:`detect_author_markers`  does the author-typed confidentiality language exist
+:func:`mask_author_markers`    the ablation condition
+:func:`looks_like_garbage`     drop unusable OCR pages
+:func:`rejoin_hard_wrapped`    undo 75-80 character Word wrapping
+"""
+
+from __future__ import annotations
+
+import re
+import statistics
+from dataclasses import dataclass, field
+
+__all__ = [
+    "BATES_GENERAL_PATTERN",
+    "BATES_SOURCE_PATTERNS",
+    "CleanResult",
+    "PRODUCTION_KINDS",
+    "REPLY_DELIMITERS",
+    "Removal",
+    "STAMP_PHRASES",
+    "STRIP_RULES",
+    "StripRule",
+    "author_marker_spans",
+    "bates_pattern",
+    "clean",
+    "clean_block",
+    "detect_author_markers",
+    "looks_hard_wrapped",
+    "looks_like_email",
+    "looks_like_garbage",
+    "mask_author_markers",
+    "rejoin_hard_wrapped",
+    "strip_email_structure",
+]
+
+
+# --- Removal records ---------------------------------------------------------
+
+#: Kinds of removal that mean "a litigation/production artifact was present".
+#: Structural email surgery (headers, reply chains, signatures) is *not* in
+#: this set: cutting a quoted reply says nothing about whether the document was
+#: stamped, and conflating the two would make ``had_production_stamp`` true for
+#: every email in the corpus and therefore useless as a diagnostic.
+PRODUCTION_KINDS: frozenset[str] = frozenset(
+    {
+        "bates",
+        "page_id",
+        "stamp_line",
+        "redaction",
+        "exhibit_sticker",
+        "case_number",
+        "page_number",
+        "provenance",
+        "placeholder",
+    }
+)
+
+STRUCTURAL_KINDS: frozenset[str] = frozenset(
+    {"email_header", "reply_chain", "signature", "disclaimer"}
+)
+
+_MATCH_PREVIEW_CHARS = 160
+
+
+@dataclass(frozen=True, slots=True)
+class Removal:
+    """One thing the cleaner took out, kept so the stripping can be audited.
+
+    Attributes:
+        rule: Name of the rule that fired, e.g. ``"bates_mckinsey"``.
+        kind: Coarse category; membership in :data:`PRODUCTION_KINDS` is what
+            decides ``had_production_stamp``.
+        matched: The removed text, truncated for storage in a metadata column.
+    """
+
+    rule: str
+    kind: str
+    matched: str
+
+    @classmethod
+    def of(cls, rule: str, kind: str, matched: str) -> Removal:
+        text = " ".join(matched.split())
+        if len(text) > _MATCH_PREVIEW_CHARS:
+            text = text[:_MATCH_PREVIEW_CHARS] + "..."
+        return cls(rule=rule, kind=kind, matched=text)
+
+
+@dataclass(slots=True)
+class CleanResult:
+    """Cleaned text plus the audit trail of what was taken out and why."""
+
+    text: str
+    text_raw: str
+    removals: list[Removal] = field(default_factory=list)
+
+    @property
+    def had_production_stamp(self) -> bool:
+        """True if any litigation/production artifact was stripped.
+
+        Populates the schema column of the same name. Structural email surgery
+        does not count -- see :data:`PRODUCTION_KINDS`.
+        """
+        return any(r.kind in PRODUCTION_KINDS for r in self.removals)
+
+    @property
+    def has_author_marker(self) -> bool:
+        """True if author-typed confidentiality language survived cleaning.
+
+        Evaluated on the *cleaned* text on purpose. Evaluating the raw text
+        would count page stamps and the boilerplate privilege disclaimer at the
+        foot of every corporate email, neither of which the author typed as
+        part of the message.
+        """
+        return detect_author_markers(self.text)
+
+    @property
+    def rules_fired(self) -> tuple[str, ...]:
+        """Distinct rule names, in first-fired order. Handy for diagnostics."""
+        seen: dict[str, None] = {}
+        for r in self.removals:
+            seen.setdefault(r.rule, None)
+        return tuple(seen)
+
+    def kind_counts(self) -> dict[str, int]:
+        """Removal counts per kind, for the cleaning report table."""
+        counts: dict[str, int] = {}
+        for r in self.removals:
+            counts[r.kind] = counts.get(r.kind, 0) + 1
+        return counts
+
+
+# --- Strip rules -------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class StripRule:
+    """A single regex-based removal.
+
+    Attributes:
+        name: Stable identifier recorded in :class:`Removal`.
+        kind: See :data:`PRODUCTION_KINDS`.
+        pattern: Compiled regex. Every match is removed.
+        replacement: What to put in its place. A space by default, so that
+            deleting an inline artifact does not fuse the words either side of
+            it ("Redacted" between two sentences must not create "oneword").
+    """
+
+    name: str
+    kind: str
+    pattern: re.Pattern[str]
+    replacement: str = " "
+
+
+# Bates numbers ---------------------------------------------------------------
+#
+# Bates numbering is the sequential stamp a producing party applies to every
+# page. Prefixes are per-production, so new sources arrive regularly: add one
+# line to BATES_SOURCE_PATTERNS and nothing else changes.
+BATES_SOURCE_PATTERNS: dict[str, str] = {
+    # UCSF McKinsey Documents: one Bates near the end of each email body.
+    "mckinsey": r"MCK-MAAG-\d{7}",
+    # U.S. v. Google exhibits; ranges appear as GOOG-DOJ-03515216/17.
+    "google_doj": r"GOOG-DOJ-\d{8}(?:/\d{1,3})?",
+    # JUUL page footers pair the Bates with the word CONFIDENTIAL.
+    "juul": r"JLI\d{8}",
+    # Mallinckrodt litigation documents.
+    "mallinckrodt": r"MNK(?:-[A-Z]{2,})*-\d{6,}",
+}
+
+#: Catch-all for productions nobody has enumerated yet: two-or-more-letter
+#: segments joined by hyphens, then at least six digits. This already covers
+#: every entry in :data:`BATES_SOURCE_PATTERNS`; the named patterns exist so
+#: that the audit trail says *which* production a stamp came from, and so a
+#: narrower rule can be added for any source the general form misses.
+BATES_GENERAL_PATTERN = r"[A-Z]{2,}(?:-[A-Z]{2,})*-\d{6,}(?:/\d{1,3})?"
+
+
+def bates_pattern(extra: tuple[str, ...] = ()) -> re.Pattern[str]:
+    """Compile the full Bates alternation, longest-specific first.
+
+    Args:
+        extra: Additional raw patterns for a production not yet in
+            :data:`BATES_SOURCE_PATTERNS`.
+
+    The surrounding lookarounds reject partial matches inside a longer
+    alphanumeric token, which a plain ``\\b`` would allow after a hyphen.
+    """
+    alternatives = [*BATES_SOURCE_PATTERNS.values(), *extra, BATES_GENERAL_PATTERN]
+    body = "|".join(f"(?:{a})" for a in alternatives)
+    return re.compile(rf"(?<![A-Za-z0-9-])(?:{body})(?![A-Za-z0-9])")
+
+
+# Page / exhibit identifiers --------------------------------------------------
+#
+# Court exhibit numbering. Ordered longest-prefix-first for readability; the
+# leading boundary already stops "PX" from matching inside "UPX0072".
+PAGE_ID_PATTERN = re.compile(
+    r"(?<![A-Za-z0-9])"
+    r"(?:"
+    r"UPXD\d{3,4}"
+    r"|UPX\d{4}"
+    r"|PTX\d{4}"
+    r"|PSX\d{4}"
+    r"|PX\d{4}-\d{3}"
+    r"|PX\d{4}"
+    r"|RX\d{4}"
+    r"|DX\d{4}"
+    r"|JX\d{4}"
+    r")"
+    r"(?:\.\d{3,4})?"
+    r"(?![A-Za-z0-9])"
+)
+
+
+# Stand-alone confidentiality stamps -----------------------------------------
+#
+# A closed vocabulary. A line is a stamp only if the *whole* line is built from
+# these phrases plus punctuation; author-typed additions defeat the match,
+# which is the behaviour we want (see module docstring).
+_STAMP_ENTITIES = (
+    "MICROSOFT",
+    "GOOGLE",
+    "ACTIVISION",
+    "ACTIVISION BLIZZARD",
+    "MCKINSEY",
+    "MCKINSEY & COMPANY",
+    "MALLINCKRODT",
+    "JUUL LABS",
+    "PURDUE",
+    "COMPANY",
+)
+"""Entity names seen prefixing a page stamp ("Microsoft Highly Confidential").
+
+Enumerated rather than matched as "any capitalised words" on purpose: a
+permissive prefix would swallow author-typed lines such as "Please Keep This
+Confidential", which must survive. Add a client name here when a new source
+brings one.
+"""
+
+_STAMP_CORE = (
+    # confidentiality family
+    r"(?:HIGHLY|STRICTLY|EXTREMELY|COMPANY|BUSINESS|TRADE\s+SECRET)?\s*"
+    r"CONFIDENTIAL"
+    r"(?:\s+(?:INFORMATION|MATERIAL|TREATMENT\s+REQUESTED|BUSINESS\s+INFORMATION))?",
+    # protective-order family
+    r"(?:SUBJECT\s+TO\s+)?PROTECTIVE\s+ORDER",
+    r"SUBJECT\s+TO\s+(?:THE\s+)?PROTECTIVE\s+ORDER",
+    # counsel-only family
+    r"ATTORNEYS?['’]?\s+EYES\s+ONLY",
+    r"OUTSIDE\s+COUNSEL\s+(?:EYES\s+)?ONLY",
+    r"ATTORNEY\s+WORK\s+PRODUCT",
+    r"ATTORNEY[\s-]CLIENT\s+PRIVILEGED?",
+    # miscellaneous page furniture
+    r"PRIVILEGED",
+    r"PROPRIETARY(?:\s+AND\s+CONFIDENTIAL)?",
+    r"TRADE\s+SECRET",
+    r"RESTRICTED",
+    r"(?:FOR\s+)?INTERNAL\s+USE\s+ONLY",
+    r"INTERNAL\s+ONLY",
+    r"DO\s+NOT\s+(?:COPY|REPRODUCE)",
+    r"DRAFT",
+    r"FILED\s+UNDER\s+SEAL",
+    r"UNDER\s+SEAL",
+)
+
+STAMP_PHRASES: tuple[str, ...] = (
+    *(e.replace(" ", r"\s+") + r"\s+" + _STAMP_CORE[0] for e in _STAMP_ENTITIES),
+    *_STAMP_CORE,
+)
+"""The closed stamp vocabulary, as raw regex fragments."""
+
+_STAMP_ALTERNATION = "|".join(f"(?:{p})" for p in STAMP_PHRASES)
+
+#: A whole line made only of stamp phrases joined by punctuation, e.g.
+#: ``** HIGHLY CONFIDENTIAL - ATTORNEYS' EYES ONLY **``.
+STAMP_LINE_PATTERN = re.compile(
+    rf"^[\s\W_]*(?:{_STAMP_ALTERNATION})"
+    rf"(?:[\s\W_]+(?:{_STAMP_ALTERNATION}))*"
+    rf"[\s\W_]*$",
+    re.IGNORECASE,
+)
+
+
+# Inline artifacts ------------------------------------------------------------
+
+STRIP_RULES: tuple[StripRule, ...] = (
+    # Archive and litigation-release provenance footers. Most specific first:
+    # these contain URLs and IDs that later rules would only partly eat.
+    StripRule(
+        "provenance_juul_consent",
+        "provenance",
+        re.compile(r"NC-JLI-Consent\s+Judgment\s+Source:\s*\S+", re.IGNORECASE),
+    ),
+    StripRule(
+        "provenance_idl_source",
+        "provenance",
+        re.compile(
+            r"Source:\s*https?://\S*industrydocuments\.ucsf\.edu\S*",
+            re.IGNORECASE,
+        ),
+    ),
+    StripRule(
+        "redaction_public_filing",
+        "redaction",
+        re.compile(r"REDACTED\s+FOR\s+PUBLIC\s+FILING", re.IGNORECASE),
+    ),
+    StripRule(
+        "redaction_ucsf_office",
+        "redaction",
+        re.compile(r"UCSF\s+Redaction[^\n]*", re.IGNORECASE),
+    ),
+    StripRule(
+        "redaction_bracketed",
+        "redaction",
+        re.compile(r"[\[\(<]\s*REDACTED[^\]\)>\n]{0,40}[\]\)>]", re.IGNORECASE),
+    ),
+    # Exhibit stickers.
+    StripRule(
+        "exhibit_sticker_ex_no",
+        "exhibit_sticker",
+        re.compile(r"Ex\.?\s*No\.?\s*[A-Z]{1,5}[-\s]?\d{3,5}", re.IGNORECASE),
+    ),
+    StripRule(
+        "exhibit_sticker_party",
+        "exhibit_sticker",
+        re.compile(
+            r"(?:PLAINTIFF|DEFENDANT|GOVERNMENT|JOINT|TRIAL)(?:['’]S)?\s+EXHIBIT"
+            r"(?:\s+(?:NO\.?\s*)?[A-Z0-9-]{1,10})?",
+            re.IGNORECASE,
+        ),
+    ),
+    StripRule("exhibit_sticker_word", "exhibit_sticker", re.compile(r"\bSTICKER\b")),
+    StripRule(
+        "document_placeholder",
+        "placeholder",
+        re.compile(r"Document\s+Placeholder(?:\s+Page)?", re.IGNORECASE),
+    ),
+    # Docket numbers printed in the sticker, e.g. 1:20-cv-03010-APM.
+    StripRule(
+        "case_number",
+        "case_number",
+        re.compile(
+            r"(?<![\w-])\d{1,2}:\d{2}-cv-\d{3,6}(?:-[A-Z]{2,5})?(?![\w-])"
+            r"|(?<![\w-])\d{2}-cv-\d{4,6}(?:-[A-Z]{2,5})?(?![\w-])",
+            re.IGNORECASE,
+        ),
+    ),
+    # Bates numbers and exhibit page identifiers.
+    StripRule("bates", "bates", bates_pattern()),
+    StripRule("page_id", "page_id", PAGE_ID_PATTERN),
+    # Page-number furniture.
+    StripRule(
+        "page_number",
+        "page_number",
+        re.compile(r"\bPage\s+\d{1,4}\s+of\s+\d{1,4}\b", re.IGNORECASE),
+    ),
+    StripRule(
+        "page_number_bare_line",
+        "page_number",
+        re.compile(r"^[\s\-–—\[\(]*(?:Page\s+)?\d{1,4}[\s\-–—\]\)]*$", re.MULTILINE | re.IGNORECASE),
+    ),
+    # Bare redaction tokens. Matched case-sensitively: an author writing about
+    # redaction in prose types "redacted" in lower case ("the redacted version
+    # was filed"), while the production token is capitalised. The sentence-
+    # initial "Redacted documents were produced." is the known false positive
+    # and is accepted as rarer than the artifact.
+    StripRule("redaction_token", "redaction", re.compile(r"\bREDACTED\b")),
+    StripRule("redaction_token_title", "redaction", re.compile(r"\bRedacted\b")),
+    StripRule(
+        "redaction_email",
+        "redaction",
+        re.compile(r"\bRedacted@\S+", re.IGNORECASE),
+    ),
+    # Dot-leader debris left where a redaction box used to be.
+    StripRule("dot_leader", "redaction", re.compile(r"\.{4,}")),
+)
+
+
+# --- Email structure ---------------------------------------------------------
+
+_HEADER_FIELD = re.compile(
+    r"^\s*(?:From|To|Sent|Subject|Cc|CC|Bcc|BCC|Date|Reply-To|Attachments?|"
+    r"Importance|Sensitivity|Received|Message)\s*:",
+    re.IGNORECASE,
+)
+_MESSAGE_SENTINEL = re.compile(r"^\s*Message\s*$", re.IGNORECASE)
+
+#: Reply-chain delimiters, each named so a test can assert on the form it
+#: covers. Truncating at the earliest one is what keeps each paragraph labelled
+#: exactly once: a forwarded thread otherwise contributes the same text to the
+#: corpus several times, inflating agreement and leaking across splits.
+REPLY_DELIMITERS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "original_message_rule",
+        re.compile(r"^[ \t>]*-{2,}\s*Original\s+Message\s*-{2,}", re.IGNORECASE | re.MULTILINE),
+    ),
+    (
+        "forwarded_message_rule",
+        re.compile(
+            r"^[ \t>]*-{2,}\s*Forwarded\s+(?:message|by)\b[^\n]*",
+            re.IGNORECASE | re.MULTILINE,
+        ),
+    ),
+    (
+        "begin_forwarded_message",
+        re.compile(r"^[ \t>]*Begin\s+forwarded\s+message\s*:", re.IGNORECASE | re.MULTILINE),
+    ),
+    # "On Thu, Sep 21, 2017 at 3:38 PM, Jane Doe <jane@x.com> wrote:" --
+    # optionally wrapped over a second line, as mail clients often do.
+    (
+        "on_wrote",
+        re.compile(
+            r"^[ \t>]*On\b[^\n]{0,200}(?:\n[ \t>]*[^\n]{0,200})?\bwrote\s*:[ \t]*$",
+            re.MULTILINE,
+        ),
+    ),
+    # Lotus Notes banner, the McKinsey mail form:
+    #   Jane Doe/McKinsey---05/02/2014 10:37:45 AM---From: ...
+    (
+        "lotus_notes_banner",
+        re.compile(
+            r"^[^\n]{0,160}?-{2,}\s*\d{1,2}/\d{1,2}/\d{2,4}\s+"
+            r"\d{1,2}:\d{2}(?::\d{2})?\s*[AP]\.?M\.?\s*-{2,}",
+            re.IGNORECASE | re.MULTILINE,
+        ),
+    ),
+    # Lotus Notes also emits a bare "Sender/Org" + date banner without the
+    # trailing rule, followed by a Notes-style To:/Subject: block.
+    (
+        "notes_sender_banner",
+        re.compile(
+            r"^[ \t]*\"?[A-Z][^\n\"]{0,60}\"?\s*(?:<[^>\n]+>)?\s*\n"
+            r"[ \t]*\d{1,2}/\d{1,2}/\d{2,4}\s+\d{1,2}:\d{2}(?::\d{2})?\s*[AP]\.?M\.?[ \t]*\n",
+            re.MULTILINE,
+        ),
+    ),
+    # A From:/Sent: header block appearing mid-body is a quoted message: the
+    # document's own header block was already cut before this runs.
+    (
+        "quoted_header_block",
+        re.compile(
+            r"^[ \t>]*From\s*:[ \t]*\S[^\n]*\n(?:[^\n]*\n){0,4}?[ \t>]*(?:Sent|Date|To|Subject)\s*:",
+            re.IGNORECASE | re.MULTILINE,
+        ),
+    ),
+    # Outlook's horizontal rule above a quoted reply.
+    (
+        "outlook_separator",
+        re.compile(r"^[ \t]*_{10,}[ \t]*$", re.MULTILINE),
+    ),
+)
+
+_SIGNATURE_MARKERS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("sig_rfc_delimiter", re.compile(r"^-- ?$", re.MULTILINE)),
+    (
+        "sig_mobile_footer",
+        re.compile(
+            r"^[ \t]*(?:Sent|Get)\s+(?:from|using|via)\s+(?:my\s+)?"
+            r"(?:iPhone|iPad|iPod|Android|BlackBerry|Blackberry|Windows\s+\w+|Outlook|Samsung)\b[^\n]*",
+            re.IGNORECASE | re.MULTILINE,
+        ),
+    ),
+)
+
+_SIGNOFF_LINE = re.compile(
+    r"^[ \t]*(?:Thanks|Thank\s+you|Thanks\s+(?:again|so\s+much)|Many\s+thanks|"
+    r"Best|Best\s+regards|Kind\s+regards|Warm\s+regards|Regards|Sincerely|"
+    r"Cheers|Best\s+wishes|Yours|All\s+the\s+best|Talk\s+soon)"
+    r"[ \t]*[,.!]?[ \t]*$",
+    re.IGNORECASE,
+)
+
+#: Openers of the corporate privilege/confidentiality disclaimer. These repeat
+#: thousands of times across a mail corpus; left in, they are both a strong
+#: spurious cue and a near-duplicate flood. The disclaimer always runs to the
+#: end of the message, so matching the opener is enough.
+_DISCLAIMER_OPENERS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "disclaimer_this_message",
+        re.compile(
+            r"^[ \t>]*(?:This|The)\s+(?:e-?mail|email|message|communication|transmission|"
+            r"information\s+(?:contained\s+)?in\s+this)\b[^\n]{0,300}?"
+            r"\b(?:confidential|privileged|proprietary|intended\s+(?:only|solely|recipient))",
+            re.IGNORECASE | re.MULTILINE,
+        ),
+    ),
+    (
+        "disclaimer_notice_heading",
+        re.compile(
+            r"^[ \t>]*(?:CONFIDENTIALITY|PRIVACY|LEGAL)\s+(?:NOTICE|NOTE|STATEMENT|DISCLAIMER)\b",
+            re.IGNORECASE | re.MULTILINE,
+        ),
+    ),
+    (
+        "disclaimer_not_intended_recipient",
+        re.compile(
+            r"^[ \t>]*If\s+you\s+(?:are\s+not\s+the\s+intended|have\s+received\s+this)\b",
+            re.IGNORECASE | re.MULTILINE,
+        ),
+    ),
+    (
+        "disclaimer_any_attachments",
+        re.compile(
+            r"^[ \t>]*This\s+(?:e-?mail|email|message)\s+and\s+any\s+"
+            r"(?:files|attachments|documents)\b",
+            re.IGNORECASE | re.MULTILINE,
+        ),
+    ),
+)
+
+_CONTACT_LINE = re.compile(
+    r"^[ \t]*(?:"
+    r"(?:\+?\d[\d\s().-]{7,}\d)"                       # phone number
+    r"|(?:[\w.+-]+@[\w-]+\.[\w.]+)"                    # bare email address
+    r"|(?:(?:https?://|www\.)\S+)"                     # bare URL
+    r"|(?:(?:Tel|Phone|Mobile|Cell|Fax|Direct|Office|Email|E-?mail|Web)\b[ \t]*[:.]?[^\n]*)"
+    r"|(?:[A-Z][\w.'-]*(?:[ \t]+[A-Z][\w.'-]*){0,4})"  # a bare name line
+    r"|(?:[^\n]{0,60}\|[^\n]{0,60})"                   # "Title | Company"
+    r")[ \t]*$"
+)
+
+
+def looks_like_email(text: str) -> bool:
+    """Heuristic: does this document open with a mail header block?
+
+    Used to gate the email surgery so that a Word memo containing the word
+    "From:" in its body is not decapitated.
+    """
+    for line in (text or "").splitlines()[:20]:
+        if not line.strip():
+            continue
+        if _MESSAGE_SENTINEL.match(line) or _HEADER_FIELD.match(line):
+            return True
+    return False
+
+
+def _cut_email_headers(text: str) -> tuple[str, list[Removal]]:
+    """Drop the leading header block, up to the blank line that ends it.
+
+    Header values wrap onto indented continuation lines (long recipient
+    lists), so the block ends at the first blank line *after* the last field,
+    not at the first blank line.
+    """
+    lines = text.splitlines()
+    i = 0
+    last_field = -1
+    # Skip a leading "Message" sentinel and any blank lines.
+    while i < len(lines) and (not lines[i].strip() or _MESSAGE_SENTINEL.match(lines[i])):
+        if _MESSAGE_SENTINEL.match(lines[i]):
+            last_field = i
+        i += 1
+    saw_field = False
+    while i < len(lines):
+        line = lines[i]
+        if _HEADER_FIELD.match(line):
+            saw_field = True
+            last_field = i
+            i += 1
+            continue
+        if saw_field and line.strip() and (line[:1].isspace() or line.lstrip().startswith(("<", ">"))):
+            # Continuation of the previous header field.
+            last_field = i
+            i += 1
+            continue
+        break
+    if last_field < 0:
+        return text, []
+    cut = lines[: last_field + 1]
+    rest = lines[last_field + 1 :]
+    while rest and not rest[0].strip():
+        rest.pop(0)
+    return "\n".join(rest), [Removal.of("email_header_block", "email_header", "\n".join(cut))]
+
+
+def _truncate_at_reply(text: str) -> tuple[str, list[Removal]]:
+    """Cut everything from the earliest reply/forward delimiter onwards."""
+    best: tuple[int, str] | None = None
+    for name, pattern in REPLY_DELIMITERS:
+        m = pattern.search(text)
+        if m is None:
+            continue
+        # A delimiter at the very start means the body is nothing but a quoted
+        # thread; keep the cut anyway so the thread is not relabelled.
+        if best is None or m.start() < best[0]:
+            best = (m.start(), name)
+    if best is None:
+        return text, []
+    index, name = best
+    return text[:index].rstrip(), [Removal.of(name, "reply_chain", text[index : index + 200])]
+
+
+def _strip_disclaimers(text: str) -> tuple[str, list[Removal]]:
+    """Cut the legal disclaimer, which always runs to the end of the message."""
+    best: tuple[int, str] | None = None
+    for name, pattern in _DISCLAIMER_OPENERS:
+        m = pattern.search(text)
+        if m is not None and (best is None or m.start() < best[0]):
+            best = (m.start(), name)
+    if best is None:
+        return text, []
+    index, name = best
+    return text[:index].rstrip(), [Removal.of(name, "disclaimer", text[index : index + 200])]
+
+
+def _strip_signature(text: str) -> tuple[str, list[Removal]]:
+    """Remove the signature block.
+
+    Three cues, in decreasing confidence: an explicit marker ("-- ", "Sent
+    from my iPhone"); a sign-off line ("Regards,") followed only by short
+    contact-ish lines; and a trailing run of contact-ish lines. The last two
+    require every following line to be short, which is what stops a real
+    closing paragraph from being eaten.
+    """
+    removals: list[Removal] = []
+    for name, pattern in _SIGNATURE_MARKERS:
+        m = pattern.search(text)
+        if m is not None:
+            removals.append(Removal.of(name, "signature", text[m.start() : m.start() + 200]))
+            text = text[: m.start()].rstrip()
+
+    lines = text.splitlines()
+
+    def _is_short(line: str) -> bool:
+        return len(line.split()) <= 6
+
+    # Sign-off followed only by short lines.
+    for i in range(len(lines) - 1, -1, -1):
+        if not _SIGNOFF_LINE.match(lines[i]):
+            continue
+        tail = [ln for ln in lines[i + 1 :] if ln.strip()]
+        if all(_is_short(ln) for ln in tail):
+            removals.append(Removal.of("sig_signoff_block", "signature", "\n".join(lines[i:])))
+            lines = lines[:i]
+            break
+
+    # Trailing contact-ish lines with no sign-off above them.
+    end = len(lines)
+    while end > 0:
+        line = lines[end - 1]
+        if not line.strip():
+            end -= 1
+            continue
+        if _is_short(line) and _CONTACT_LINE.match(line) and not line.rstrip().endswith((".", "?", "!")):
+            end -= 1
+            continue
+        break
+    if end < len(lines):
+        dropped = "\n".join(lines[end:]).strip()
+        if dropped:
+            removals.append(Removal.of("sig_contact_block", "signature", dropped))
+        lines = lines[:end]
+
+    return "\n".join(lines).rstrip(), removals
+
+
+def strip_email_structure(text: str) -> tuple[str, list[Removal]]:
+    """Run the full email surgery: headers, reply chain, disclaimer, signature.
+
+    Order matters. Headers go first so a mid-body ``From:``/``Sent:`` block can
+    be recognised as a quoted reply. The reply chain goes next so that the
+    signature and disclaimer rules only ever look at the top message -- "Sent
+    from my iPhone" in the middle of a thread is followed by more quoted text,
+    not by the end of the document.
+
+    Returns:
+        The surviving top message, and the removals performed.
+    """
+    removals: list[Removal] = []
+    text, rem = _cut_email_headers(text)
+    removals += rem
+    text, rem = _truncate_at_reply(text)
+    removals += rem
+    text, rem = _strip_disclaimers(text)
+    removals += rem
+    text, rem = _strip_signature(text)
+    removals += rem
+    return text, removals
+
+
+# --- Hard-wrap repair --------------------------------------------------------
+
+_TERMINAL_PUNCT = re.compile(r"[.!?:;…][\"'”’)\]]?\s*$")
+_BULLET_START = re.compile(
+    r"^\s*(?:[-*•·¦§–—+>]|\(?\d{1,2}[.)]|[a-z][.)]|[ivxIVX]{1,4}[.)])\s+"
+)
+_ALL_CAPS_HEADING = re.compile(r"^\s*[A-Z0-9][A-Z0-9 '&/,.()\-]{2,}\s*$")
+_CONTINUES_LOWER = re.compile(r"^\s*[a-z0-9(\"'“‘$%]")
+
+_WRAP_MIN = 48
+_WRAP_MAX = 100
+
+
+def _is_page_furniture(line: str) -> bool:
+    """True if the line holds nothing but production artifacts.
+
+    Such a line is a page boundary printed into the text. During hard-wrap
+    repair it must not be treated as prose, or it welds a page footer into the
+    middle of a sentence.
+    """
+    stripped = line.strip()
+    if not stripped:
+        return False
+    probe = stripped
+    for rule in STRIP_RULES:
+        probe = rule.pattern.sub(" ", probe)
+    probe = probe.strip()
+    if not probe:
+        return True
+    return bool(STAMP_LINE_PATTERN.match(probe))
+
+
+def looks_hard_wrapped(text: str) -> bool:
+    """Detect text hard-wrapped at a fixed column.
+
+    McKinsey's Word memos arrive wrapped at roughly 75-80 characters with only
+    single newlines inside a paragraph, so splitting on newlines shreds them.
+    The signature of such text is that most lines cluster just under a fixed
+    width and few of them end a sentence; born-digital email, by contrast, puts
+    a whole paragraph on one long line.
+    """
+    lines = [ln for ln in (text or "").splitlines() if ln.strip()]
+    if len(lines) < 5:
+        return False
+    # Ignore the last line of each block: it is legitimately short.
+    lengths = [len(ln.rstrip()) for ln in lines]
+    if max(lengths) > _WRAP_MAX + 30:
+        return False
+    median = statistics.median(lengths)
+    if not _WRAP_MIN <= median <= _WRAP_MAX:
+        return False
+    near_width = sum(1 for n in lengths if n >= median - 15)
+    if near_width / len(lengths) < 0.6:
+        return False
+    unterminated = sum(1 for ln in lines if not _TERMINAL_PUNCT.search(ln))
+    return unterminated / len(lines) >= 0.35
+
+
+def rejoin_hard_wrapped(text: str, *, force: bool | None = None) -> str:
+    """Re-join hard-wrapped lines and mark real paragraph breaks.
+
+    Within a run of consecutive non-blank lines, a line is judged a *wrap* of
+    the previous one when the previous line does not end a sentence and either
+    it reached the wrap column or this line starts in lower case. That is the
+    documented rule for this corpus, strengthened with the column test so that
+    a wrapped line continuing onto a capitalised proper noun is still joined.
+
+    Anything judged a real break becomes a blank line, so downstream
+    blank-line paragraph splitting works on memos and on email alike.
+
+    Args:
+        text: Document text.
+        force: Override the auto-detection; ``None`` means auto-detect.
+
+    Returns:
+        Text with wraps joined by spaces and paragraph breaks as blank lines.
+    """
+    text = text or ""
+    if force is False or (force is None and not looks_hard_wrapped(text)):
+        return text
+
+    lines = text.splitlines()
+    widths = [len(ln.rstrip()) for ln in lines if ln.strip()]
+    wrap_width = max(widths) if widths else _WRAP_MAX
+
+    out: list[str] = []
+    buffer: list[str] = []
+
+    def flush() -> None:
+        if buffer:
+            out.append(" ".join(buffer))
+            buffer.clear()
+
+    for raw_line in lines:
+        line = raw_line.rstrip()
+        if not line.strip():
+            flush()
+            continue
+        if _is_page_furniture(line):
+            # Keep it as its own block: deleting it here would lose the audit
+            # trail. `segment.to_paragraphs` strips it, records the removal and
+            # re-merges the two halves of any sentence it interrupted.
+            flush()
+            out.append(line.strip())
+            continue
+        if not buffer:
+            buffer.append(line.strip())
+            continue
+        prev = buffer[-1]
+        wrapped_at_column = len(prev) >= wrap_width - 12
+        continues = (
+            not _TERMINAL_PUNCT.search(prev)
+            and not _BULLET_START.match(line)
+            and not _ALL_CAPS_HEADING.match(line)
+            and (wrapped_at_column or bool(_CONTINUES_LOWER.match(line)))
+        )
+        if continues:
+            buffer[-1] = prev + " " + line.strip()
+        else:
+            flush()
+            buffer.append(line.strip())
+    flush()
+    return "\n\n".join(out)
+
+
+# --- Author-typed confidentiality language -----------------------------------
+
+#: Tier 1: directives aimed at a human reader. Unambiguously author-typed --
+#: no producing party stamps "do not forward" on a page.
+_AUTHOR_DIRECTIVES: tuple[re.Pattern[str], ...] = tuple(
+    re.compile(p, re.IGNORECASE)
+    for p in (
+        r"\b(?:do\s+not|don'?t|please\s+do\s+not|please\s+don'?t)\s+"
+        r"(?:forward|distribute|share|circulate|copy|print|re-?send|"
+        r"pass\s+(?:this|it)?\s*(?:on|along)|send\s+(?:this|it)?\s*(?:on|along)|"
+        r"discuss|repeat|mention|put\s+this\s+in\s+writing)\b",
+        r"\bnot\s+for\s+(?:distribution|circulation|publication|external|"
+        r"wider\s+distribution|further\s+distribution|the\s+file)\b",
+        r"\b(?:keep|keeping|hold)\s+(?:this|it|that|these)\s+"
+        r"(?:between\s+us|quiet|confidential|internal|close|tight|"
+        r"to\s+your\s*self|under\s+wraps|off\s+the\s+record)\b",
+        r"\bbetween\s+(?:you\s+and\s+me|us\s+only|the\s+two\s+of\s+us|you\s+and\s+i)\b",
+        r"\bfor\s+your\s+eyes\s+only\b",
+        r"\b(?:treat|regard)\s+(?:this|it|the\s+below|the\s+attached)\s+as\s+"
+        r"(?:strictly\s+|highly\s+)?(?:confidential|sensitive|privileged|private)\b",
+        r"\b(?:please\s+)?keep\s+(?:this|it)\s+(?:strictly\s+)?(?:confidential|private)\b",
+        r"\bneed[\s-]to[\s-]know\b",
+        r"\boff\s+the\s+record\b",
+        r"\bdelete\s+(?:this|after\s+reading)\b",
+        r"\binternal(?:\s+use)?\s+only\b",
+        r"\bpre[\s-]?decisional\b",
+        r"\bdo\s+not\s+forward\b",
+    )
+)
+
+#: Tier 2: the words "confidential"/"proprietary"/"privileged" used inside a
+#: sentence. Only counted when prose surrounds them, which is what separates an
+#: author's "this is highly confidential" from a page stamp. Stamps and
+#: disclaimers are already gone by the time this runs.
+_INLINE_CONFIDENTIALITY = re.compile(
+    r"\b(?:strictly\s+|highly\s+|extremely\s+|business\s+)?"
+    r"(?:confidential|confidentially|proprietary|privileged)\b",
+    re.IGNORECASE,
+)
+_PROSE_FUNCTION_WORD = re.compile(
+    r"\b(?:a|an|the|this|that|is|are|was|were|be|been|please|we|i|you|our|your|"
+    r"my|their|it|its|as|to|of|for|and|but|so|very|keep|treat|stay|remain)\b",
+    re.IGNORECASE,
+)
+_MIN_PROSE_WORDS = 6
+
+
+def author_marker_spans(text: str, *, strict: bool = False) -> list[tuple[int, int]]:
+    """Return character spans of author-typed confidentiality language.
+
+    Spans are what the marker ablation needs: the main run keeps these words,
+    the ablation masks them (:func:`mask_author_markers`) and the difference is
+    the reported number.
+
+    Args:
+        text: Cleaned paragraph or document text.
+        strict: Use only the tier-1 directive patterns, skipping the inline
+            "confidential"-in-prose rule.
+
+    Returns:
+        Non-overlapping ``(start, end)`` spans, in order.
+    """
+    text = text or ""
+    spans: list[tuple[int, int]] = []
+    for pattern in _AUTHOR_DIRECTIVES:
+        spans.extend(m.span() for m in pattern.finditer(text))
+
+    if not strict:
+        for m in _INLINE_CONFIDENTIALITY.finditer(text):
+            line_start = text.rfind("\n", 0, m.start()) + 1
+            line_end = text.find("\n", m.end())
+            line = text[line_start : line_end if line_end != -1 else len(text)]
+            # Prose test: enough words, and at least one ordinary function
+            # word. A stamp line fails both.
+            if len(line.split()) >= _MIN_PROSE_WORDS and _PROSE_FUNCTION_WORD.search(line):
+                spans.append(m.span())
+
+    if not spans:
+        return []
+    spans.sort()
+    merged = [spans[0]]
+    for start, end in spans[1:]:
+        last_start, last_end = merged[-1]
+        if start <= last_end:
+            merged[-1] = (last_start, max(last_end, end))
+        else:
+            merged.append((start, end))
+    return merged
+
+
+def detect_author_markers(text: str, *, strict: bool = False) -> bool:
+    """True if the author typed confidentiality language in the body.
+
+    This populates ``has_author_marker``. It is a legitimate signal -- real
+    users' documents carry these phrases -- and simultaneously a label leak,
+    which is why the project reports the ablation rather than picking a side.
+
+    Args:
+        text: Cleaned text. Calling this on raw text would also count page
+            stamps and the boilerplate footer disclaimer.
+        strict: See :func:`author_marker_spans`.
+    """
+    return bool(author_marker_spans(text, strict=strict))
+
+
+def mask_author_markers(text: str, *, placeholder: str = "[MARKER]", strict: bool = False) -> str:
+    """Replace author-typed confidentiality language: the ablation condition.
+
+    A placeholder rather than deletion keeps sentence length and position
+    comparable between the two arms, so the ablation measures the words rather
+    than the length change.
+    """
+    spans = author_marker_spans(text, strict=strict)
+    if not spans:
+        return text or ""
+    out: list[str] = []
+    cursor = 0
+    for start, end in spans:
+        out.append(text[cursor:start])
+        out.append(placeholder)
+        cursor = end
+    out.append(text[cursor:])
+    return "".join(out)
+
+
+# --- OCR garbage detection ---------------------------------------------------
+
+_VOWELS = frozenset("aeiouyAEIOUY")
+_SHORT_WORDS_OK = frozenset({"a", "i", "&", "%", "$", "no", "to", "of", "in", "on", "at"})
+
+
+def _alpha_core(token: str) -> str:
+    return "".join(ch for ch in token if ch.isalpha())
+
+
+def _is_wordlike(token: str) -> bool:
+    """Dictionary-free word plausibility.
+
+    No dictionary on purpose: the exhibits are full of real OCR errors
+    (``Windovvs``, ``goog1e.com``) that the project explicitly does not try to
+    correct, and a dictionary would reject them. An English word of three or
+    more letters practically always contains a vowel, so vowel presence
+    separates damaged-but-readable text from character soup.
+    """
+    core = _alpha_core(token)
+    if not core:
+        # Pure number, currency amount or punctuation: not evidence either way.
+        return any(ch.isdigit() for ch in token)
+    if len(core) <= 2:
+        return True
+    if not any(ch in _VOWELS for ch in core):
+        return False
+    return not re.search(r"(.)\1{3,}", core)
+
+
+def looks_like_garbage(
+    text: str,
+    *,
+    min_alpha_ratio: float = 0.55,
+    max_single_char_ratio: float = 0.30,
+    min_wordlike_ratio: float = 0.55,
+    min_tokens: int = 4,
+) -> bool:
+    """True if the text is OCR soup and the page should be dropped.
+
+    Three independent heuristics, any one of which condemns the text: too few
+    letters among the non-space characters, too many stray single characters,
+    or too many implausible tokens. Thresholds are parameters because the right
+    cut-off differs between born-digital mail and OCR'd exhibit pages.
+
+    Correcting OCR is out of scope; the only requirement is that the cleaner
+    survives the noise and that unusable pages can be identified. Text shorter
+    than ``min_tokens`` returns ``False``: shortness is handled by the minimum
+    word count in segmentation, and judging a three-word line as garbage would
+    be guessing.
+    """
+    text = (text or "").strip()
+    if not text:
+        return True
+    tokens = text.split()
+    if len(tokens) < min_tokens:
+        return False
+
+    non_space = [ch for ch in text if not ch.isspace()]
+    if non_space:
+        alpha_ratio = sum(ch.isalpha() for ch in non_space) / len(non_space)
+        if alpha_ratio < min_alpha_ratio:
+            return True
+
+    singles = sum(1 for t in tokens if len(t) == 1 and t.lower() not in _SHORT_WORDS_OK)
+    if singles / len(tokens) > max_single_char_ratio:
+        return True
+
+    wordlike = sum(1 for t in tokens if _is_wordlike(t))
+    return wordlike / len(tokens) < min_wordlike_ratio
+
+
+# --- Core cleaning -----------------------------------------------------------
+
+_WS_RUN = re.compile(r"[ \t ]{2,}")
+_BLANK_RUN = re.compile(r"\n{3,}")
+_SPACE_BEFORE_PUNCT = re.compile(r"\s+([,.;:!?])")
+_CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def _normalise_whitespace(text: str) -> str:
+    """Tidy the holes left by removals without changing the words."""
+    text = _CONTROL_CHARS.sub(" ", text)
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    lines = [_WS_RUN.sub(" ", ln).strip() for ln in text.split("\n")]
+    text = "\n".join(lines)
+    text = _SPACE_BEFORE_PUNCT.sub(r"\1", text)
+    text = _BLANK_RUN.sub("\n\n", text)
+    return text.strip()
+
+
+def _strip_inline_artifacts(text: str) -> tuple[str, list[Removal]]:
+    """Apply every inline :data:`STRIP_RULES` rule, recording what matched."""
+    removals: list[Removal] = []
+    for rule in STRIP_RULES:
+        found = rule.pattern.findall(text)
+        if not found:
+            continue
+        for item in found:
+            if isinstance(item, tuple):
+                item = next((part for part in item if part), "")
+            if str(item).strip():
+                removals.append(Removal.of(rule.name, rule.kind, str(item)))
+        text = rule.pattern.sub(rule.replacement, text)
+    return text, removals
+
+
+def _strip_stamp_lines(text: str) -> tuple[str, list[Removal]]:
+    """Remove lines made only of stamp vocabulary.
+
+    Runs *after* the inline pass so that a footer reading
+    ``CONFIDENTIAL MCK-MAAG-1281663`` has already lost its Bates number and is
+    recognisable as a stamp-only line. The line is replaced by an empty line,
+    never deleted outright, because a stamp sits on a page boundary and
+    deleting the line would fuse the paragraphs either side of it.
+    """
+    removals: list[Removal] = []
+    out: list[str] = []
+    for line in text.split("\n"):
+        if line.strip() and STAMP_LINE_PATTERN.match(line):
+            removals.append(Removal.of("stamp_line", "stamp_line", line))
+            out.append("")
+        else:
+            out.append(line)
+    return "\n".join(out), removals
+
+
+def clean_block(text: str) -> CleanResult:
+    """Clean one paragraph-sized block: inline artifacts and stamp lines only.
+
+    No email surgery and no hard-wrap repair -- both are document-level and
+    have already run by the time ``segment.to_paragraphs`` calls this. Keeping
+    them apart is what lets each paragraph carry its own
+    ``had_production_stamp`` instead of inheriting a document-wide flag.
+    """
+    raw = text or ""
+    body, removals = _strip_inline_artifacts(raw)
+    body, stamp_removals = _strip_stamp_lines(body)
+    removals += stamp_removals
+    return CleanResult(text=_normalise_whitespace(body), text_raw=raw, removals=removals)
+
+
+def clean(text: str, *, is_email: bool | None = None, unwrap: bool | None = None) -> CleanResult:
+    """Clean a whole document: the single entry point for every data source.
+
+    Pipeline, in the order the steps must run:
+
+    1. Email surgery -- header block, reply-chain truncation, disclaimer,
+       signature (only when the document looks like mail).
+    2. Inline artifact removal -- Bates numbers, exhibit stickers, page
+       identifiers, redaction tokens, provenance footers, page numbers.
+    3. Stand-alone stamp lines, now that step 2 has taken the Bates numbers
+       off them.
+    4. Hard-wrap repair, on prose that no longer has page furniture in it.
+    5. Whitespace normalisation.
+
+    Args:
+        text: Raw extracted document text. ``None`` is tolerated: OCR loaders
+            hand back nulls and this module must not be the thing that crashes.
+        is_email: Force or suppress the email surgery. ``None`` auto-detects
+            with :func:`looks_like_email`.
+        unwrap: Force or suppress hard-wrap repair. ``None`` auto-detects with
+            :func:`looks_hard_wrapped`.
+
+    Returns:
+        A :class:`CleanResult` carrying the cleaned text, the original, and
+        every :class:`Removal` performed.
+    """
+    raw = text or ""
+    body = raw.replace("\r\n", "\n").replace("\r", "\n")
+    removals: list[Removal] = []
+
+    if is_email is True or (is_email is None and looks_like_email(body)):
+        body, rem = strip_email_structure(body)
+        removals += rem
+
+    body, rem = _strip_inline_artifacts(body)
+    removals += rem
+    body, rem = _strip_stamp_lines(body)
+    removals += rem
+
+    body = rejoin_hard_wrapped(body, force=unwrap)
+    return CleanResult(text=_normalise_whitespace(body), text_raw=raw, removals=removals)
