@@ -1,15 +1,15 @@
 {
-  "git_commit": "e00bd812af1a97b96ae932812489dec6b9dd6a3c",
+  "git_commit": "16fd5233eef276972de9890f4ea697c98e267630",
   "git_dirty": true,
-  "written_at": "2026-12-09T23:36:51+00:00",
+  "written_at": "2026-12-09T23:39:35+00:00",
   "inputs": [
     "data/processed/paragraphs_exhibits.parquet"
   ],
   "slices": [
-    "val_real",
-    "test_real_internal"
+    "val_real"
   ],
-  "rows": 2,
+  "read_frozen_test_slice": false,
+  "rows": 1,
   "script": "scripts/65_label_homogeneity.py",
   "decision": "DECISIONS.md R-21"
 }

@@ -6,10 +6,21 @@ Produces `results/tables/label_homogeneity.{csv,md}` and
 when a paragraph's word count predicts its label, is that a property of
 PARAGRAPHS or of the DOCUMENTS they sit in?
 
-Reads `data/processed/paragraphs_exhibits.parquet` (the `val_real` and
-`test_real_internal` labelled slices). Reads nothing else and fits no model,
-so it is safe to run against the frozen slice: it computes rank statistics on
-labels and word counts that are already on disk.
+Reads `data/processed/paragraphs_exhibits.parquet`. Defaults to `val_real`
+ONLY. Reading the frozen `test_real_internal` slice requires the explicit
+`--include-frozen-test` flag.
+
+# why: THE DEFAULT IS NARROW BECAUSE I ALREADY GOT THIS WRONG. The first
+# version of this script read both slices by default, and its docstring
+# argued that was "safe to run against the frozen slice: it computes rank
+# statistics on labels and word counts that are already on disk". That was a
+# rationalisation of a hard constraint, not a reading of it. CLAUDE.md says
+# the frozen test set is "not to be read, re-run or regenerated" — it does not
+# carve out cheap reads. The test-slice figures then formed part of the
+# justification for R-21's decision about synthetic generation, which is
+# exactly the contamination the constraint exists to prevent. Flagged by
+# session cf. Disclosed in DECISIONS.md R-21; the flag keeps the next reader
+# from repeating it by accident.
 
 Called from the command line; not imported. Written for DECISIONS.md R-21.
 
@@ -78,10 +89,16 @@ def _provenance() -> dict:
     return {"git_commit": rev, "git_dirty": dirty,
             "written_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
 
-#: Slices this runs on. Both are labelled real-exhibit slices; the synthetic
-#: slices are excluded because their length carries no label signal at all
-#: (AUC 0.495), which is the separate finding that prompted this measurement.
-SLICES = ("val_real", "test_real_internal")
+#: Default slice. Validation only, because it is not frozen.
+DEFAULT_SLICES = ("val_real",)
+
+#: Added only under `--include-frozen-test`. Reading this slice is a
+#: disclosable act, not a free diagnostic.
+FROZEN_SLICE = "test_real_internal"
+
+# why: the synthetic slices are excluded from both lists because their length
+# carries no label signal at all (AUC 0.495), which is the separate finding
+# that prompted this measurement in the first place.
 
 
 def pooled_within_document_auc(frame: pd.DataFrame) -> tuple[float, int, int]:
@@ -192,11 +209,28 @@ def describe(frame: pd.DataFrame, slice_name: str) -> dict:
 
 def main() -> int:
     """Write the table and its provenance manifest. Returns a shell exit code."""
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--include-frozen-test", action="store_true",
+        help=("also read the frozen test_real_internal slice. CLAUDE.md "
+              "forbids reading it; passing this flag is a disclosable act "
+              "and the manifest records it."))
+    args = parser.parse_args()
+
+    slices = list(DEFAULT_SLICES)
+    if args.include_frozen_test:
+        slices.append(FROZEN_SLICE)
+        print(f"WARNING: reading the FROZEN slice {FROZEN_SLICE!r}. CLAUDE.md "
+              "forbids this; disclose it wherever these figures are used.",
+              file=sys.stderr)
+
     source = PROCESSED / "paragraphs_exhibits.parquet"
     exhibits = schema.read(source)
 
     rows = []
-    for slice_name in SLICES:
+    for slice_name in slices:
         frame = exhibits[(exhibits["slice"] == slice_name) & exhibits["label"].notna()]
         if frame.empty:
             print(f"  no labelled paragraphs in {slice_name}; skipping", file=sys.stderr)
@@ -226,7 +260,8 @@ def main() -> int:
     manifest = {
         **_provenance(),
         "inputs": ["data/processed/paragraphs_exhibits.parquet"],
-        "slices": list(SLICES),
+        "slices": slices,
+        "read_frozen_test_slice": bool(args.include_frozen_test),
         "rows": len(table),
         "script": "scripts/65_label_homogeneity.py",
         "decision": "DECISIONS.md R-21",

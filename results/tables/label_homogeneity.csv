@@ -1,3 +1,2 @@
 slice,n_paragraphs,n_documents,n_single_label_documents,single_label_document_share,share_paragraphs_in_single_label_docs,marginal_auc_length,pooled_within_doc_auc,pooled_within_doc_pairs,n_mixed_label_documents,mean_per_document_auc,within_doc_rank_auc,within_doc_rank_p,n_paragraphs_in_mixed_docs,between_doc_corr_logw_prevalence
 val_real,873,81,72,0.8889,0.4582,0.7935,0.3541,7291,9,0.6214,0.4814,0.6242,473,0.3441
-test_real_internal,1100,242,205,0.8471,0.4264,0.7301,0.761,2132,37,0.7826,0.7067,0.0,631,0.4632
