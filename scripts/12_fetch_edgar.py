@@ -8,6 +8,7 @@ sending a placeholder.
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 
 import pandas as pd
@@ -16,6 +17,28 @@ from safedoc import schema
 from safedoc.config import PROCESSED
 from safedoc.data.edgar import TEST_TICKERS, TRAIN_TICKERS, fetch_filings, to_paragraphs
 from safedoc.eval.report import save_table
+
+
+def _normalise(text: str) -> str:
+    """Casefold and collapse every non-word run, for duplicate comparison.
+
+    Args:
+        text: Raw paragraph text.
+
+    Returns:
+        A comparison key. Case, punctuation and whitespace are discarded, so
+        "Item 7. Management's..." and "ITEM 7 - MANAGEMENT’S..." map
+        together.
+
+    # why: this exact function is duplicated in
+    # `tests/test_data_contract.py`, deliberately rather than shared. The test
+    # is the contract and this is a producer that must satisfy it; importing
+    # the test's helper here would let a change to the producer silently
+    # redefine the contract it is checked against. Two copies that must agree
+    # is the point -- if they drift, the test fails, which is the outcome we
+    # want.
+    """
+    return re.sub(r"\W+", " ", text.lower()).strip()
 
 
 def main() -> int:
@@ -59,17 +82,25 @@ def main() -> int:
         # contamination in the slice whose entire purpose is to be a clean
         # negative control.
         #
-        # why: compared on exact text, matching tests/test_data_contract.py
-        # rather than a normalised form of our own -- a dedup that is stricter
-        # or looser than the contract it satisfies will drift from it.
+        # why: compared on NORMALISED text, and the contract test was
+        # strengthened to match rather than this loosened to match it. Exact
+        # matching left 7 copies of the "Item 7. Management's Discussion and
+        # Analysis..." section heading in the test slice, differing from their
+        # training twins only in case, in a hyphen, or in a curly apostrophe:
+        # "Item 7." against "Item 7 -" against "ITEM 7.". Exact comparison
+        # calls those distinct; nothing about the contamination they cause is
+        # distinct. Keeping the two definitions in step is right, but the
+        # right level to agree on is the stricter one.
         if slice_name.startswith("test"):
             train_text: set[str] = set()
             for shard in sorted(PROCESSED.glob("*.parquet")):
                 other = schema.read(shard)
-                train_text |= set(
+                train_text |= {
+                    _normalise(t) for t in
                     other.loc[other["slice"] == "train", "text"].dropna().astype(str)
-                )
-            collides = df["text"].astype(str).isin(train_text)
+                }
+            collides = df["text"].astype(str).map(
+                lambda t: _normalise(t) in train_text)
             if collides.any():
                 print(f"  dropping {int(collides.sum())} paragraph(s) that also "
                       f"appear in a training slice")

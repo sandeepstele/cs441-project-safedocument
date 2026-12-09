@@ -13,6 +13,8 @@ invalid and no amount of later analysis repairs it.
 from __future__ import annotations
 
 import pandas as pd
+import re
+
 import pytest
 
 from safedoc import config
@@ -156,19 +158,46 @@ def test_no_group_straddles_two_slices():
     )
 
 
-def test_no_exact_duplicate_text_across_train_and_test():
-    """Near-duplicate boilerplate across the split inflates every metric."""
+def _dup_key(text: str) -> str:
+    """Casefold and collapse non-word runs, so punctuation cannot hide a copy.
+
+    Args:
+        text: Raw paragraph text.
+
+    Returns:
+        A comparison key.
+    """
+    return re.sub(r"\W+", " ", str(text).lower()).strip()
+
+
+def test_no_duplicate_text_across_train_and_test():
+    """Near-duplicate boilerplate across the split inflates every metric.
+
+    # why: NORMALISED comparison, strengthened 2026-12-09 from exact equality.
+    # Exact matching passed a slice that still held 7 copies of the
+    # "Item 7. Management's Discussion and Analysis..." filing heading, each
+    # differing from its training twin only in case, a hyphen or a curly
+    # apostrophe. The contamination those cause is identical; only the bytes
+    # differ. The EDGAR fetcher's dedup was raised to the same rule in the
+    # same change, so producer and contract still agree -- at the stricter
+    # level, which is the one worth agreeing on.
+    #
+    # why: this matters most for the false-alarm slice. Its entire purpose is
+    # to be a clean negative control, so a flag rate measured partly on text
+    # the model trained on is the one number here that cannot afford even a
+    # small leak.
+    """
     df = _load_all()
     df = df.dropna(subset=["text", "slice"])
     if df.empty:
         pytest.skip("no text on disk yet")
-    train_text = set(df.loc[df["slice"] == "train", "text"])
+    train_text = {_dup_key(t) for t in df.loc[df["slice"] == "train", "text"]}
     if not train_text:
         pytest.skip("no training text yet")
     test = df[df["slice"].str.startswith("test")]
-    overlap = test[test["text"].isin(train_text)]
+    overlap = test[test["text"].map(lambda t: _dup_key(t) in train_text)]
     assert overlap.empty, (
-        f"{len(overlap)} test paragraph(s) appear verbatim in train, e.g.\n"
+        f"{len(overlap)} test paragraph(s) duplicate training text, e.g.\n"
         f"{overlap[['para_id', 'slice']].head(5).to_string(index=False)}"
     )
 
