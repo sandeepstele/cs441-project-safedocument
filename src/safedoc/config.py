@@ -93,9 +93,17 @@ SLICES = (
     "test_real_internal",
     "test_real_public",
     "test_synthetic",
+    "unsampled",
 )
 """Frozen split names. `test_*` slices are evaluated exactly once per
-pre-declared configuration."""
+pre-declared configuration.
+
+`unsampled` holds paragraphs from test documents that the labelling budget
+never reached. They are deliberately NOT part of any test slice: a test set
+is the set of paragraphs that will be scored, and calling 1,570 unlabelled
+paragraphs "test" would misstate what the headline number describes. They
+cannot become training data either, since they come from test documents and
+would leak."""
 
 SOURCES = (
     "synthetic",
