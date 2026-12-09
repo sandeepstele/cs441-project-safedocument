@@ -11,6 +11,135 @@ on but cheap to change · `OPEN` needs a human.
 
 ## RULED
 
+### R-22. MEASURED `HEADLINE RISK`: the RCPS threshold is sensitive to the split seed
+*2026-12-09. Found by session cf; verified independently on `val_real` only.
+No frozen-slice data was read for this entry; the test figure below is the
+already-published one, quoted not recomputed.*
+
+The served arm's score is substantially length-mediated, **and the
+calibration half that fixes its threshold is atypically length-predictable.**
+
+On `tfidf+lr [real-only]` at threshold 0.338 (commit `6ba70ed`), scored on
+the calibration half it did not train on (n = 283, 32 positive, 41 groups):
+
+| | |
+|---|---|
+| Spearman(score, word count) | **+0.482** (p = 7e-18) |
+| AUC(score → label) | 0.960 |
+| **AUC(word count ALONE → label)** | **0.945** |
+| AUC(score residualised on log length → label) | 0.787 |
+
+Word count alone very nearly matches the served model on the exact half where
+its operating point is chosen, and removing length costs the score 0.173 AUC.
+
+**Re-splitting `val_real` across 80 seeds**, measuring the calibration half:
+
+| | |
+|---|---|
+| calib AUC(length → label) | min 0.577 · p25 0.741 · **median 0.807** · p75 0.900 · max 0.989 |
+| calib prevalence | min 0.077 · median 0.141 · **max 0.691** |
+| **SEED = 441 (ours)** | **0.945** — upper tail (84th percentile here; cf measured 91st on a different sweep) |
+| full `val_real` | 0.794 |
+| published test slice | 0.730 |
+
+So the RCPS threshold is partly a function of split luck. `SEED = 441`
+happens to carve a calibration half where length alone reaches 0.945, while
+the slice the threshold is applied to sits at 0.730 — and calibration
+prevalence swings from 0.077 to 0.691 on nothing but the seed.
+`models/splits.py`'s own docstring warns to check both halves before trusting
+a cross-half comparison. Nobody had.
+
+**Decision: report the sensitivity; do not re-pick the seed.** Recalibrate
+across N splits and publish the spread of the resulting threshold and
+certification figures as a declared diagnostic. `SEED` stays 441 and the
+reported threshold stays 0.338; what changes is the disclosed uncertainty
+around it. **Choosing a better-looking split would be threshold shopping
+against a frozen slice and is explicitly forbidden** — far worse than the
+current state, and the reason this entry names the prohibition rather than
+only the finding.
+
+**Not a claim that the model is a length detector.** Within the 250+ word
+band the score clearly beats length (0.985 against 0.594, n = 26). The claim
+is that a large component of its ranking is length, not all of it.
+
+**Caveats, load-bearing:** 32 positives and 41 documents, so every figure is
+noisy; the residualisation is a linear fit on log length, a crude control;
+`tfidf+lr` only, the embedding arms are untested.
+
+**Owner:** session 13 — the split is at `55_training_mix.py:149` and the
+threshold logic is in its files. The diagnostic should cover every arm, not
+only the exploratory ones.
+
+---
+
+### R-23. The O-1 fallback is dead: UCSF cannot be a test set
+*2026-12-09. From the court-exhibit source research; primary sources named.*
+
+O-1 records the project's largest unretired risk — the TA has never been
+asked whether self-labelled trial exhibits are acceptable as a test set — and
+states the fallback: "UCSF documents minus every ID appearing in the OIDA-QA
+release". **That fallback no longer exists.**
+
+UCSF is not a corpus that has been used in ML once. It is the foundational
+corpus of modern document-AI benchmarking:
+
+- IIT-CDIP Test Collection ← Legacy Tobacco Documents Library
+- **RVL-CDIP** (400k images) ← IIT-CDIP; on HuggingFace as `aharley/rvl_cdip`
+  with ~12 derivatives
+- **DocVQA** (WACV 2021, arXiv:2007.00398): 12,767 images from 6,071 UCSF IDL
+  documents, 50k questions, all five industries
+- **OCR-IDL** (arXiv:2202.12985)
+- **`pixparse/idl-wds`**: **19 million IDL pages** on HuggingFace, 22,089
+  downloads, last modified 2026-11-17
+- **OIDA-QA** confirmed real: arXiv:2511.09914, AAAI 2026, CC BY-NC 4.0
+
+Excluding OIDA-QA's `PDF_NAME` ids would address one dataset out of six-plus,
+against a 19-million-page public mirror of the library.
+
+**Consequence.** O-1 is now a single-point risk with no fallback. If the TA
+rejects trial exhibits, there is no prepared substitute. This raises the
+value of asking, which remains unasked. **The trial-exhibit lane is clean** —
+a HuggingFace search for `antitrust` returns zero results, and nothing was
+found for Epic v. Apple, FTC v. Meta, FTC v. Amazon, the state AG cases or
+the congressional releases. But `MTSlive/musk-v-altman-exhibits` (CC-BY-4.0,
+2026-05-08) shows per-case exhibit corpora now appear within months of trial,
+so the lane is clean *now* and not durably.
+
+This does not affect UCSF's use as training and diagnostic data, which is
+what it is used for (O-7, R-20).
+
+---
+
+### R-24. The synthetic generator never controlled paragraph length
+*2026-12-09. Found and measured by session cf. Recorded because the work it
+would have justified was cancelled — see R-21 — and an uncontrolled generator
+that nobody mentions reads as an oversight rather than a known property.*
+
+`LENGTH_BANDS` in `data/synthetic/attributes.py:96-99` controls **paragraphs
+per document** (6-15). Nothing in the pipeline controls **words per
+paragraph**. Measured consequence:
+
+| Source | median | p90 | p99 | max | AUC(length → label) |
+|---|---|---|---|---|---|
+| `synthetic_train` | 52 | 67 | 79 | **91** | **0.495** |
+| real exhibits | 28 | 371 | 1,896 | **59,399** | 0.794 (`val_real`) |
+| `edgar_train` | 58 | 166 | 344 | 716 | — |
+
+The synthetic corpus caps at 91 words and carries **no length-label signal at
+all** (0.495; positives and negatives both median 52, r = -0.011, p = 0.50),
+against 0.794 in real validation paragraphs. **84% of real positives in the
+calibration half exceed 91 words**, at prevalence 0.675 there against 0.024
+inside synthetic's whole length support.
+
+This is a measured property of the training data and it explains the
+synthetic arm's behaviour. It belongs in the report's limitations as such.
+Regeneration was considered and **cancelled** — R-21 for the reasoning; in
+short, the collapse is a ranking failure (lift 1.68x against 7.16x on the
+same paragraphs), so no length distribution fixes it.
+
+---
+
+
 ### R-21. MEASURED: 85-89% of documents carry a single label, and the length signal is a slice discrepancy
 *2026-12-09. Traceable to `scripts/65_label_homogeneity.py`,
 `results/tables/label_homogeneity.md`,
