@@ -34,9 +34,11 @@ guideline we wrote before looking at any results.
 Our reading of the rule is that it forbids a dataset where someone else has
 already defined the ML problem and the labels, and that raw public documents
 we collect and label ourselves are fine. We would like to confirm that
-reading. We specifically avoided the UCSF opioid archive for testing because
-it was turned into an ML benchmark (OIDA-QA) in November 2025; we use it for
-training only.
+reading. We specifically avoided the UCSF Industry Documents Library for
+testing. It is not merely used in one benchmark: it is the source corpus
+behind IIT-CDIP, RVL-CDIP and DocVQA, and roughly 19 million of its pages are
+published as a HuggingFace dataset. We use it for training and diagnostics
+only.
 
 **3. Model-assisted annotation.** Our test paragraphs are first labelled
 independently by two LLMs from different families, and then every
@@ -47,9 +49,13 @@ human sample only — we do not treat agreement between the two models as a
 reliability statistic. Is that acceptable, and is there a form of disclosure
 you would like in the report?
 
-If any of these is a problem, we would rather hear now. Our fallback for (2)
-is the UCSF opioid documents with any ID appearing in the OIDA-QA release
-removed.
+If any of these is a problem, we would rather hear now, and Q2 is the one we
+are most anxious about. We have looked for a substitute test set and have not
+found one: the obvious candidate, the UCSF archive, is ruled out for the
+reason above, and other antitrust exhibit collections would take longer to
+collect and label than we have left. So if our reading of the rule is wrong,
+we would rather restructure the evaluation this week than discover it in the
+report.
 
 Thank you,
 [names]
@@ -58,7 +64,20 @@ Thank you,
 
 ## If the TA says no to Q2
 
-Fallback is already scoped in `docs/DECISIONS.md` (F-1). Use UCSF opioid
-documents, dropping any ID in the OIDA-QA release's `PDF_NAME` column. It is a
-weaker test because training and test then share a source, and the report
-should say so plainly.
+**SUPERSEDED (fallback is dead — see `DECISIONS.md` R-23, commit `d65f0ff`).**
+The old plan was UCSF opioid documents minus every ID in the OIDA-QA release's
+`PDF_NAME` column. That no longer works. UCSF is not a corpus used in ML once;
+it is the foundation of document-AI benchmarking — IIT-CDIP, then RVL-CDIP,
+then DocVQA (12,767 images from 6,071 IDL documents), plus `pixparse/idl-wds`
+publishing roughly 19 million IDL pages on HuggingFace, last updated
+2026-11-17. Excluding OIDA-QA's ids addresses one dataset out of six-plus.
+
+**There is no prepared substitute.** O-1 is now a single-point risk. The
+antitrust trial-exhibit lane is clean — a HuggingFace search for `antitrust`
+returns nothing, and no benchmark was found on Epic v. Apple, FTC v. Meta,
+FTC v. Amazon, the state AG cases or the congressional releases — but
+collecting and labelling a new collection is a multi-day job we do not have
+room for.
+
+**This is why the email goes today rather than this week.** The cost of asking
+is five minutes; the cost of a late "no" is the evaluation.
