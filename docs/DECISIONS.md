@@ -11,6 +11,77 @@ on but cheap to change · `OPEN` needs a human.
 
 ## RULED
 
+### R-21. MEASURED: 85-89% of documents carry a single label, and the length signal is a slice discrepancy
+*2026-12-09. Traceable to `scripts/65_label_homogeneity.py`,
+`results/tables/label_homogeneity.md`,
+`data/manifests/label_homogeneity.json`.*
+
+Measured because session cf found that the synthetic corpus caps at 91 words
+while real paragraphs run to 59,399, and I claimed that gap explained the
+length-only baseline. **That claim was wrong** and cf was right to refuse it:
+the length-only baseline ranks real paragraphs by word count, calibrated on
+`val_real` and scored on the frozen slice, and never touches synthetic data.
+Regenerating synthetic cannot move it. What follows is what the measurement
+found instead.
+
+| | val_real | test_real_internal |
+|---|---|---|
+| documents entirely one label | **72 / 81 (88.9%)** | **205 / 242 (84.7%)** |
+| paragraphs in such documents | 45.8% | 42.6% |
+| marginal AUC(length → label) | 0.794 | 0.730 |
+| within-document rank AUC | **0.481** (p = 0.62) | **0.707** (p < 0.0001) |
+| pooled within-document AUC | 0.354 | 0.761 |
+| corr(mean log length, document prevalence) | 0.344 | 0.463 |
+
+**The robust finding is the first row.** Between 85% and 89% of documents
+carry one label throughout. The paragraph-level task is, in this corpus,
+substantially a document-level task, and that is the mechanism behind the ICC
+of 0.5007 that `55_training_mix.py` reports — it was a number without an
+explanation until now.
+
+**The within-document length signal is a slice discrepancy, not a finding
+about paragraphs.** It is strong and significant on the test slice (0.707,
+p < 0.0001) and absent on validation (0.481, p = 0.62). Both estimators agree
+within each slice and disagree across them. This matters operationally:
+**RCPS thresholds are calibrated on `val_real` and applied to the test
+slice**, so any length-mediated component of a model is calibrated against a
+relationship that does not hold where it is scored. That is a limitation of
+the calibration design, and it is new.
+
+**A fragile number, recorded so nobody rediscovers and reports it.** Pooling
+all within-document concordant pairs on `val_real` gives AUC 0.354 — below
+chance, implying longer paragraphs are *less* likely to be confidential once
+the document is fixed. It is a striking number and it is 98% driven by two
+documents (n=186 contributing 4,553 pairs; n=211 contributing 2,574). The
+document-weighted estimator gives 0.481 at p = 0.62. **No direction is
+claimed for the within-document component on `val_real`.** The script prints
+both estimators side by side for this reason; do not reduce it to one.
+
+**Decision taken on the back of this (supersedes the fork cf raised).** The
+synthetic regeneration keeps paragraph length **decorrelated from the
+label** — marginal distribution fixed, conditional left alone. The rejected
+alternative was to draw length conditional on the confidential flag so
+synthetic reproduces the real relationship. That is rejected because the
+relationship it would reproduce has no verified paragraph-level component:
+it is largely between-document, measured over 81 and 242 documents, and its
+within-document part flips between our two slices. Reproducing it would
+install a confound in the training data that the shortcut battery exists to
+detect.
+
+**What would reverse it:** a within-document length signal that replicates on
+both slices in the same direction. `scripts/65_label_homogeneity.py` is the
+test; re-run it if the corpus grows.
+
+**Consequence for the report.** The length-only baseline's AP of 0.532 should
+not be read as "length is a useful paragraph feature". With 85-89% of
+documents single-labelled, it is substantially a statement that the slice's
+document composition is partly recoverable from length. Limitation 11-18
+block in `REPORT_DRAFT.md` needs this; so does any claim that the task is
+paragraph-level.
+
+---
+
+
 ### R-20. Hosted models annotate; they do not score. UCSF labelling unblocked
 *Ruled by Sandeep, 2026-12-09.* The hard constraint in `CLAUDE.md` read "Real
 internal paragraphs never go into a third-party or hosted API prompt." Taken
