@@ -1,0 +1,4 @@
+probe,asks,auc,coverage,passes,note
+length_only,does length alone predict the label,0.609572192513369,,,
+keyword_only,how far obvious vocabulary gets alone,0.6013903743315507,0.03436426116838488,,
+label_shuffle_control,does the harness leak (must be ~0.5),0.47304812834224597,,True,AUC must sit near 0.5; anything higher means the harness leaks

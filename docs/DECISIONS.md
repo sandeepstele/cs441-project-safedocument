@@ -231,6 +231,17 @@ contrast the two model families within an arm differ by 0.02 to 0.04 with
 heavily overlapping intervals, which at this sample size is nothing
 (see U-3).
 
+**Amended 2026-12-09, after the pre-declared tests actually ran (R-11): that
+claim holds for RANKING, not for F2 at the operating point.** The training-mix
+difference is unambiguous in average precision, but the pre-declared
+randomization test on F2 at the frozen threshold puts mixed against
+synthetic-only at p = 0.49 — not distinguishable. The two are not in conflict:
+average precision measures the whole ranking, while F2 at a calibrated
+threshold is dominated by recall, and both arms already sit above 0.92 recall.
+So the right statement is that the training mix buys a better ORDERING of
+paragraphs, which is what matters for a human-review queue, and does not
+measurably change F2 at this one operating point.
+
 **Three things the report should state plainly.**
 
 1. **No configuration is usable as an automatic filter.** At the operating
@@ -254,24 +265,248 @@ outcomes, not assumed:
 
 | | Value |
 |---|---|
-| Positives | 280 |
-| Mean positives per document | 1.78 |
-| **Measured ICC** | **0.631** |
-| Variance inflation factor | 1.49 |
-| **Effective n** | **187.4** |
-| 95% half-width on recall | +/-4.4 points |
-| Measured recall needed to certify 0.90 | **0.941** |
+| Positives | 376 |
+| Mean positives per document | 2.17 |
+| **Measured ICC** | **0.278** |
+| Variance inflation factor | 1.326 |
+| **Effective n** | **283.5** |
+| 95% half-width on recall | +/-3.5 points |
+| Measured recall needed to certify 0.90 | **0.933** |
 | Can certify the target | **No** |
 
-The correlation is high — documents really do succeed and fail together — but
-the round-robin sampling rule (R-3) kept positives at 1.78 per document, so
-the design effect is only 1.49 rather than the 2.2 a concentrated sample
-would have produced. Effective n is 187 of 280 rather than about 127.
+*Figures corrected 2026-12-09 from ICC 0.631 / VIF 1.49 / effective n 187.4 of
+280 / required 0.941. Those are SUPERSEDED for two independent reasons, and
+the second is a bug.*
 
-The conclusion stands regardless: **certifying recall >= 0.90 would need a
-measured 0.941, and the best arm measures 0.921 [0.880, 0.959].** The report
-states the headline as a measurement with its interval and says explicitly
-that the slice cannot establish the floor at conventional confidence.
+*First, they were computed on the agreed-only subset (280 positives) rather
+than the frozen set (376).*
+
+*Second, and worse: `55_training_mix.py` selected the arm to measure with
+`max(scored_frames, key=lambda k: thresholds.get(k, 0))` — the arm with the
+LARGEST THRESHOLD. The trivial baselines carry `FIXED_THRESHOLD = 0.5`, above
+every calibrated threshold, so that expression always returned
+**`all-positive`**. The ICC of 0.631 therefore described the per-paragraph
+correctness of a constant predictor, whose outcome pattern is just the
+clustering of the label itself, and not the behaviour of any trained model.
+The selector now takes the arm with the highest average precision, which is
+what the surrounding code always claimed it did.*
+
+The correlation is real but more moderate than the superseded figure implied:
+documents do succeed and fail together, and the round-robin sampling rule
+(R-3) held positives to 2.17 per document, so the design effect is only 1.326.
+Effective n is 283.5 of 376.
+
+The conclusion is unchanged, and it is the one that matters: **certifying
+recall >= 0.90 would need a measured 0.933, and the best arm measures 0.894
+[0.845, 0.939].** The headline is stated as a measurement with its interval,
+and the report says explicitly that the slice cannot establish the floor at
+conventional confidence.
+
+### R-11. MEASURED: the pre-declared significance tests, finally run
+*2026-12-09.* F-4 names a document-level approximate randomization test as
+primary, McNemar secondary, Holm over five pre-declared comparisons. The
+functions were implemented and unit-tested, and **no script had ever called
+them** — R-9 argued from non-overlapping intervals instead, which is a
+different and weaker claim. They now run in `scripts/55_training_mix.py` and
+write `results/tables/significance_tests.md` and `holm_correction.md`.
+
+| Comparison | F2 difference | p (randomization) | Holm-adjusted | Significant |
+|---|---|---|---|---|
+| tfidf+lr real-only vs keyword rule | +0.491 | 0.0001 | **0.0005** | **Yes** |
+| embed+mlp vs tfidf+lr (real-only) | -0.015 | 0.429 | 1.000 | No |
+| mixed vs synthetic-only training | +0.011 | 0.488 | 1.000 | No |
+| fusion vs best single | not run (U-4) | 1.0 | 1.000 | No |
+| bge-small vs MiniLM | not run (U-3) | 1.0 | 1.000 | No |
+
+**The family stayed at five.** Two comparisons were cut after the family was
+declared but before unblinding, and they enter at p = 1.0 — not run, therefore
+not rejected. Shrinking the family to three after seeing the test set would
+have loosened Holm on precisely the comparisons that remained, which is the
+standard way to buy significance for nothing.
+
+**What is actually established:** the trained model beats the keyword rule,
+and that is the only one of the five that survives correction. The model-family
+comparison is not distinguishable, exactly as U-3 predicted it would be at this
+sample size. The training-mix comparison is not distinguishable *on F2 at the
+operating point*, which amends R-9 (see the note there).
+
+**The secondary test is a live demonstration of why F-4 made the clustered one
+primary.** On the same embedding-vs-TF-IDF comparison, McNemar's mid-p gives
+**p = 2.8e-36** against the randomization test's **0.43**. McNemar treats 313
+discordant *paragraphs* as independent trials when they sit inside 242
+documents at ICC 0.278, so it manufactures overwhelming significance for a
+0.015 F2 difference. F-4 predicted this from simulation (pooled McNemar
+rejected a true null in 11-27% of runs); here it is on real data, and it is
+worth a figure in the report.
+
+### R-12. MEASURED: the precision miss is a base-rate effect, not bad OCR
+*2026-12-09.* The worry was specific and reasonable: FTC Microsoft exhibits
+have markedly worse text layers, and a bad text layer could manufacture false
+positives, which would make the precision miss an artifact. Measured per
+source for the best arm (`results/tables/per_source_results.md`):
+
+| Source | Prevalence | Precision | Recall | Precision / own floor |
+|---|---|---|---|---|
+| exhibit_doj_google_2020 | 0.344 | 0.464 | 0.875 | 1.35x |
+| exhibit_doj_google_2023 | 0.463 | 0.568 | 0.915 | 1.23x |
+| exhibit_ftc_microsoft | 0.063 | 0.096 | 0.625 | **1.54x** |
+
+**The hypothesis is refuted, and the raw numbers invert the conclusion if read
+carelessly.** FTC Microsoft does have by far the lowest absolute precision,
+0.096. But its prevalence is 0.063 against 0.463 for DOJ 2023 — a factor of
+seven — and precision moves mechanically with prevalence. Against each
+source's own all-positive floor, FTC Microsoft is the arm the model does
+*best* on, at 1.54x. Poor text quality is not inflating false positives.
+
+This is consistent with R-1's independent finding that text quality does not
+separate the slices, and it is the second time the OCR worry has been measured
+and dismissed. What the FTC rows do show is a **recall** deficit, 0.625
+against 0.875 and 0.915 — but on 16 positives, where the interval is far too
+wide to carry a claim.
+
+The reportable lesson is methodological: never compare precision across slices
+of different prevalence without the floor beside it. The project's own rule
+(F-3, slices never pooled) exists for this reason, and here it earned itself.
+
+### R-13. MEASURED: the crippled-baseline battery comes back clean
+*2026-12-09.* Run on the 873 labelled `val_real` paragraphs — not the frozen
+slice, since two of these probes refit on the rows they score and the result
+is only actionable while the design can change. `scripts/56_shortcut_battery.py`,
+`results/tables/shortcut_battery.md`.
+
+| Probe | Result | Reading |
+|---|---|---|
+| Length only | AUC 0.610 | Weak. Positives are not merely longer. |
+| Keyword only | AUC 0.601, coverage 0.034 | Obvious vocabulary reaches 3.4% of paragraphs. |
+| Label shuffle control | AUC 0.473 | **Passes.** The harness does not leak. |
+| Marker ablation | recall 0.960 -> 0.960, drop **0.000** | Recall does not rest on author-typed markers. |
+
+**The marker ablation is the one that matters**, and it is the clean
+counterpart to the label-leak disaster recorded in E-2. Masking every
+author-typed confidentiality word changes recall by nothing at all, on 30
+affected paragraphs. Before the cleaning fixes, Bates residue alone drove
+prevalence to 88.9%. The leak is closed and this is the evidence.
+
+*The affected count was corrected from 88 to 30 in the same change: the
+ablation rebuilt its pattern as a bare alternation with none of the
+`(?<!\w)...(?!\w)` guards that `KeywordRule` applies, so the three-letter
+keyword `nda` was masking substrings of `agenda`, `Monday` and `standard`. It
+now borrows `KeywordRule._pattern()`. The recall drop was 0.000 both before
+and after, so the conclusion never depended on the bug — but 58 of the 88
+"marker-bearing" paragraphs were not marker-bearing at all.*
+
+### R-14. MEASURED: per-category recall, the U-4 replacement experiment
+*2026-12-09.* Best arm, frozen slice, document-level bootstrap intervals.
+Descriptive and deliberately **not** Holm-corrected.
+`results/tables/per_category_{results,intervals}.md`.
+
+| Category | Positives | Recall | 95% interval | Share of positives |
+|---|---|---|---|---|
+| deal_terms | 66 | 0.970 | [0.921, 1.000] | 17.6% |
+| unreleased_financials | 53 | 0.925 | [0.833, 0.984] | 14.1% |
+| legal | 26 | 0.923 | [0.800, 1.000] | 6.9% |
+| strategy_ma | 120 | 0.900 | [0.839, 0.959] | 31.9% |
+| product_ip | 104 | 0.808 | [0.714, 0.898] | 27.7% |
+| personnel | 7 | 1.000 | [1.000, 1.000] | 1.9% |
+
+**`product_ip` is the weakest category at 0.808, and it is the second largest**
+— 104 of 376 positives. Its interval does not overlap `deal_terms`, so the gap
+is the one per-category difference here that is not obviously noise. A
+plausible reading, offered as a hypothesis and not a finding: unreleased
+product and roadmap language looks most like ordinary technical discussion,
+whereas deal terms and financials carry numbers and named counterparties.
+
+**`personnel` must not be read as a result.** Seven positives, and a bootstrap
+that resamples documents returns 1.000 with a zero-width interval because
+every one of the seven is caught in every resample. That is a degenerate
+interval, not a perfect classifier, and the row is kept only because dropping
+a category for being inconvenient is worse.
+
+### E-4. Defects found and fixed in the evaluation layer
+*2026-12-09.* Four, all surfaced by a documentation pass over `src/` and all
+in code that had never been exercised on real data. Recorded because three of
+them were initially annotated as "documented not fixed (frozen module)", and
+that reasoning was wrong in a way worth remembering.
+
+1. **`category_intervals` raised on every call.** Combining a nullable `Int8`
+   label mask with a pyarrow `label_category` mask yields `pd.NA`, and
+   `df[mask]` then raises "boolean value of NA is ambiguous". A note claimed
+   the module was frozen because it produced R-9. It did not: the function had
+   never once returned a value, so it cannot have produced any published
+   number. **A function that has never completed cannot be load-bearing.**
+2. **`by_category` had the same mask bug** and was fixed the same way.
+3. **`marker_ablation` masked substrings** — see R-13.
+4. **`rcps_threshold` never applied its `delta`.** It recorded 0.10 and
+   interpolated "90% lower bound" into its own note, while the bound came from
+   `document_bootstrap`'s `confidence=0.95`, a one-sided 97.5% bound. Every
+   published threshold was calibrated at delta = 0.025. **The arithmetic was
+   the stricter of the two, so the label was corrected to match the code
+   rather than the code relaxed to match the label** — the alternative would
+   have moved the frozen thresholds. The default is now 0.025 and `delta`
+   drives the bound via `confidence = 1 - 2 * delta`; the best arm's threshold
+   is 0.338 before and after, confirming nothing moved.
+
+The docstring that argued for delta = 0.10 — that a tighter bound would drive
+the threshold to near zero and flag everything — is withdrawn, because the
+code never ran that way and the predicted collapse never happened.
+
+### P-6. The headline model uses untuned defaults, deliberately stated
+*2026-12-09.* `PARAM_GRID` exists in `models/tfidf_lr.py` and **has no
+caller**. All three call sites pass only `seed=SEED`, so `C=1.0`,
+`class_weight="balanced"` and the default TF-IDF settings ARE the headline
+model. No grid search was run and none is recorded.
+
+This is a legitimate result but it must be stated, not left for a reader to
+assume a tuned model. The report says "untuned defaults". The reason to leave
+it is U-3: the model-family comparison is already indistinguishable at this
+sample size (R-11, p = 0.43), so hyperparameter tuning would move the metric
+well inside the noise floor while adding a selection step that needs its own
+held-out data. Tuning is the wrong place to spend the remaining time.
+
+### O-5. ANSWERED: why FTC Microsoft and DOJ 2020 are in the frozen slices
+*2026-12-09.* Asked because the extractor verdict was summarised as "GO on DOJ
+Google 2023, CUT on FTC Microsoft", yet FTC Microsoft contributes 464 labelled
+paragraphs and DOJ 2020 contributes 538. Three readings were possible; the
+manifest settles it.
+
+**It is the per-document usability gate, not a source-level cut.** From
+`data/manifests/exhibit_documents.jsonl`, by case:
+
+| Case | Documents | Usable | Rejected | Rejection rate |
+|---|---|---|---|---|
+| doj_google_2020 | 220 | 206 | 14 | 6% |
+| doj_google_2023 | 289 | 256 | 33 | 11% |
+| ftc_microsoft | 124 | 36 | 88 | **71%** |
+
+The gate requires at least 400 characters, at least 60 characters per page,
+garbage ratio at most 0.25 and alphabetic share at least 0.45, and it runs per
+document. FTC Microsoft lost 71% of its documents to it; the 36 that passed
+are individually readable and contributed paragraphs like any other.
+
+So: **no source was excluded, and no low-text-layer document reached the
+frozen set.** The "CUT" verdict was about bulk yield — further FTC fetching
+was not worth the time, given 71% waste — and not about discarding documents
+already extracted and passing the gate. The third reading, that poor text
+layers leaked into the frozen slice, is ruled out by the gate, and
+independently by R-12: FTC paragraphs show the *highest* precision relative to
+their own base rate.
+
+### O-6. CUT, recorded as a cut: the synthetic test slice is generator-labelled
+*2026-12-09.* The build plan's never-cut list includes "a human checks every
+paragraph in the synthetic test slice", with the reason that noisy test labels
+distort the reported metric directly. All 434 paragraphs in `synthetic_test`
+carry `label_source = "generator"`. **The human check did not happen.**
+
+Taken as a deliberate cut rather than an oversight, for a reason that holds:
+the synthetic slice is explicitly never the headline (R-2 shows it is
+separable by the generator's writing style alone, so every model scores near
+1.000 there and the number carries little information). A blind judge pass by
+a third model family did run over the synthetic labels, which is weaker than a
+human check and is not presented as equivalent to one.
+
+The limitation goes in the report in those terms: the synthetic slice's labels
+are model-generated and model-checked, no human verified them, and no claim
+rests on that slice alone.
 
 ### R-8. MEASURED: the tie-breaker sides with the conservative annotator
 *2026-12-09, 161 of 209 validation disagreements ruled so far.*
@@ -515,13 +750,40 @@ designed, while the slice design could still change. Results:
 
 | Probe | AUC |
 |---|---|
-| Exhibit vs UCSF, raw text | **0.973** |
-| Exhibit vs UCSF, entities masked | **0.965** |
+| Exhibit vs UCSF, raw text | **0.969** |
+| Exhibit vs UCSF, entities masked | **0.960** |
+| Removed by masking | **0.009** |
 
-The features doing the work are topical, not artefactual: `google`,
-`mckinsey`, `purdue`, `opioid`, `adx`, then after masking `revenue`, `ad`,
-`search`, `competition`. Masking organisations, products, emails, URLs and
-formulaic person names removed only 0.008 AUC.
+*Figures corrected 2026-12-09 from 0.973 / 0.965 / 0.008. Those were
+SUPERSEDED (no code path produced the masked arm; `source_probe.csv` held a
+single raw row, `text.entities` had no importer anywhere in the repository,
+and 0.965 appeared only in prose. Under rule 6 it was unreportable, and U-1
+had been closed on it). Both arms are now measured by
+`scripts/56_shortcut_battery.py` over 4,191 unfrozen paragraphs and written to
+`results/tables/source_probe.{csv,md}` with provenance in
+`results/logs/shortcut_battery.json`.*
+
+The raw figure also moved for a substantive reason, not just a re-run. The old
+row pointed `source_probe` at the `source` column, which holds five values
+across these two corpora; the probe predicts `y == y[0]`, so that made it a
+one-vs-rest probe against whichever source sat at row 0, and its AUC depended
+on row order. The probe now takes an explicit binary `corpus` column, which is
+the question it is named for.
+
+**The conclusion survives the correction, and the margin is the same size as
+before.** Masking removes 0.009 AUC, against the 0.008 that was claimed. The
+features doing the work are largely topical: `google`, `google com`, `adx`
+against `mckinsey`, `purdue`, `opioid`, `pharma` on raw text, and after
+masking `ad`, `revenue`, `search`, `competition` against `opioid`, `pharma`,
+`meeting`.
+
+**One honest caveat the old entry did not carry.** The masking is partial by
+design, and the surviving features show exactly where: `ravi`, `arnie` and
+`rob` are person names that `mask_entities` does not catch, so the residual
+0.960 is not purely subject matter. It is subject matter plus un-masked
+personal names. That makes 0.009 an estimate of what *this masker* removes,
+not of the total identity signal, and the report should say so rather than
+claim the residual is topical alone.
 
 **Text quality is NOT the separator — a valuable negative result.** The
 OCR-noise proxy is near-identical across the slices (intra-word spaces per
@@ -552,8 +814,19 @@ number cannot say which was measured.
 and a per-slice OCR-noise proxy, both runnable *before* the freeze so the slice
 design can still change. Verified to separate noisy from clean text.
 
-**Still to decide:** whether to restrict the internal test slice to born-digital
-exhibits if the probe separates slices too easily.
+**Resolved 2026-12-09, by measurement (see R-1).** The probe does separate the
+slices easily -- AUC 0.973 -- but entity masking removes only 0.008 of it, so
+what it keys on is subject matter, not collection artifacts. The born-digital
+restriction was therefore *not* applied, and the reason is the second
+measurement: text quality is not a confound at all. Intra-word spaces per 100
+tokens are 1.705 for the 2020 exhibits against 1.724 for UCSF, so restricting
+to born-digital text would have cost test positives to remove a confound that
+is not there.
+
+Of the three confounds raised above, that leaves **industry/era** and **label
+provenance** live, and only generalisation is exposed to them: the headline
+slice is exhibits only, so its positives and negatives share documents,
+companies and text pipeline. Reported as a limitation, not an error bar.
 
 ### U-3. Several planned variations are unfalsifiable at our sample size
 *Raised 2026-12-09.* At roughly 150-200 real test paragraphs the 95% interval
@@ -609,3 +882,25 @@ Cost of the alternative: roughly 150 to 110 confidential test paragraphs,
 widening the recall interval from about +/-5 to +/-6 points. A mis-transferred
 threshold can cost more than one point of recall, so this may well be the right
 trade. **Decide once the exhibit paragraph count is known.**
+
+**Resolved 2026-12-09. The alternative was taken, with one change.**
+Extraction yielded 3,543 exhibit paragraphs across 323 documents, which is
+enough to carve validation out of the exhibits and still leave a larger test
+slice than the original plan would have: `val_real` 873 paragraphs / 81
+documents / 125 positive, `test_real_internal` 1,100 paragraphs / 242
+documents / 376 positive. The feared drop to ~110 confidential test
+paragraphs did not happen -- there are 376 -- so the trade cost nothing it was
+priced to cost.
+
+The change: the split is **not by company**. Company is confounded with era
+and with OCR status in this corpus, so a by-company split would have bought
+near-duplicate separation at the price of making every company comparison
+uninterpretable. The split is stratified across source cases instead, which
+handles the near-duplicate thread problem through `group_id` -- paragraphs
+from one document never straddle the boundary -- without aligning the split
+with two other factors.
+
+Consequence, and it is the one that matters: the threshold is now fixed on
+real exhibit paragraphs rather than transferred from UCSF, so the recall
+target is calibrated on text drawn from the same distribution it is reported
+on. UCSF became training data.

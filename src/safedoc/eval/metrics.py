@@ -685,7 +685,7 @@ def rcps_threshold(
     df: pd.DataFrame,
     *,
     target_recall: float = 0.90,
-    delta: float = 0.10,
+    delta: float = 0.025,
     score_col: str = "score",
     label_col: str = "label",
     doc_col: str = "doc_id",
@@ -707,10 +707,16 @@ def rcps_threshold(
     A paragraph-level binomial bound assumes independence we demonstrably do
     not have, and would be too narrow.
 
-    `delta` is 0.10 rather than 0.05. At a few hundred validation paragraphs a
-    95% one-sided bound is so conservative that it drives the threshold to
-    near zero and flags almost everything. This is a pragmatic choice and is
-    disclosed as one.
+    `delta` defaults to 0.025, a one-sided 97.5% bound. The docstring
+    previously argued for 0.10 on the grounds that at a few hundred validation
+    paragraphs a tighter bound would drive the threshold to near zero and flag
+    almost everything. That argument is withdrawn, because the code never
+    implemented it: `delta` was recorded but not applied, every published
+    threshold was in fact calibrated at 0.025, and the predicted collapse did
+    not occur -- the best arm's threshold came out at 0.338, nowhere near
+    zero. The default now matches what was actually run, and the worry is
+    recorded as having been tested and not borne out rather than quietly
+    dropped.
 
     Conformal risk control was considered and rejected: it controls only
     *expected* risk and yields a required empirical recall of
@@ -729,7 +735,10 @@ def rcps_threshold(
         df: VALIDATION paragraphs. Must be real validation paragraphs (F-5).
         target_recall: The recall floor to certify. 0.90 is the project
             requirement; R-9 used this default.
-        delta: One minus the confidence of the lower bound. See below.
+        delta: The one-sided miss probability of the lower bound: the bound
+            holds with probability ``1 - delta``. Converted to
+            `document_bootstrap`'s two-sided `confidence` as
+            ``1 - 2 * delta``.
         score_col: Score column; renamed to ``score`` internally.
         label_col: 0/1 label column; renamed to ``label``, rows with a null
             label are dropped first.
@@ -753,16 +762,22 @@ def rcps_threshold(
     # threshold as guaranteeing anything, and it is derived from prose -- so
     # editing the wording of `note` breaks the flag. Keep them together.
     #
-    # why: `delta` is NOT applied anywhere in the arithmetic. It is recorded
-    # in the output and interpolated into `note`, but the actual bound comes
-    # from `document_bootstrap`'s default `confidence=0.95`, whose lower
-    # percentile is a one-sided 97.5% bound -- not the 90% that `delta=0.10`
-    # advertises. So the implemented rule is STRICTER than the documented
-    # one, and the docstring's justification for relaxing delta to 0.10 did
-    # not take effect. UNDOCUMENTED - whether that is an oversight or a
-    # deliberate belt-and-braces choice; either way a reader comparing the
-    # note to the arithmetic will find them disagreeing, and the published
-    # thresholds are the 95%-interval ones.
+    # why: `delta` now drives the bound, and its DEFAULT WAS CHANGED from 0.10
+    # to 0.025 to make that true without moving a published number. It was
+    # previously recorded in the output and interpolated into `note` while the
+    # bound actually came from `document_bootstrap`'s default
+    # `confidence=0.95`, whose lower percentile is a one-sided 97.5% bound --
+    # so every threshold in the repository, R-9's included, was calibrated at
+    # delta = 0.025 while the note claimed 0.90. The arithmetic was the
+    # stricter and more defensible of the two; only the label was wrong. So
+    # the label is corrected to match the arithmetic, rather than the
+    # arithmetic relaxed to match the label, which would have changed the
+    # frozen thresholds.
+    #
+    # The conversion: `document_bootstrap` returns a two-sided interval at
+    # `confidence`, so its lower end is a one-sided bound at
+    # `1 - (1 - confidence) / 2`. Requiring that to equal `1 - delta` gives
+    # `confidence = 1 - 2 * delta`.
     """
     from safedoc.eval.bootstrap import document_bootstrap, make_recall
 
@@ -789,7 +804,8 @@ def rcps_threshold(
     # candidates tried UP TO the chosen one, not the whole curve, so
     # threshold_calibration.csv is a truncated scan by design.
     for tau in sorted(candidates, reverse=True):
-        result = document_bootstrap(work, make_recall(tau), n_resamples=n_resamples, seed=seed)
+        result = document_bootstrap(work, make_recall(tau), n_resamples=n_resamples,
+                                    confidence=1 - 2 * delta, seed=seed)
         lower = result["low"]
         rows.append({"threshold": float(tau), "recall": result["point"],
                      "recall_lower": lower})

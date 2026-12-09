@@ -398,23 +398,23 @@ def marker_ablation(df: pd.DataFrame, model, *, threshold: float) -> dict:
     # that describes real use. The pair together bound how much of the result
     # rests on author-typed cues.
     """
-    from safedoc.models.keyword import DEFAULT_KEYWORDS
+    from safedoc.models.keyword import KeywordRule
 
-    # why: DEFECT, documented not fixed (frozen module). This pattern has NO
-    # word boundaries, while the KeywordRule that supplies the vocabulary
-    # wraps every alternative in `(?<!\w)...(?!\w)`. So the ablation masks
-    # substrings inside unrelated words: verified on the pinned interpreter,
-    # "agenda" -> "age[MASKED]", "Monday" -> "Mo[MASKED]y" and "Rwanda" ->
-    # "Rwa[MASKED]" -- all from the three-letter keyword "nda". Two
-    # consequences for reading the result: the ablation damages more text than
-    # the keyword list implies, so `recall_drop` is an UPPER bound on the true
-    # marker dependence rather than an estimate of it; and
-    # `n_paragraphs_affected` overcounts, because a paragraph containing only
-    # the word "agenda" is counted as marker-bearing. The fix is to reuse
-    # KeywordRule._pattern() rather than rebuild the alternation here.
-    pattern = re.compile(
-        "|".join(re.escape(k) for k in DEFAULT_KEYWORDS), re.IGNORECASE
-    )
+    # why: the pattern is BORROWED from `KeywordRule._pattern()`, never
+    # rebuilt. An earlier version joined the keywords with no word boundaries,
+    # while the rule that supplies the vocabulary wraps every alternative in
+    # `(?<!\w)...(?!\w)`. The ablation therefore masked substrings of
+    # unrelated words -- "agenda" -> "age[MASKED]", "Monday" -> "Mo[MASKED]y",
+    # "Rwanda" -> "Rwa[MASKED]", all from the three-letter keyword "nda" --
+    # which made `recall_drop` an upper bound on marker dependence rather than
+    # an estimate of it, and made `n_paragraphs_affected` overcount every
+    # paragraph that merely said "agenda".
+    #
+    # why: sharing the baseline's own pattern is what keeps the two in step.
+    # The keyword list does double duty as the baseline's vocabulary and this
+    # ablation's mask list, so a second copy of the matching rule would drift
+    # from it silently.
+    pattern = KeywordRule()._pattern()
     masked = df["text"].astype(str).str.replace(pattern, "[MASKED]", regex=True)
     y = df["label"].astype(int).to_numpy()
 

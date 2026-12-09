@@ -4,6 +4,12 @@ These arm themselves when `results/tables/*.csv` appears. They are deliberately
 tolerant about column naming and skip when a table isn't recognisably a model
 comparison, because a check that fires on the wrong table gets switched off.
 
+A table counts as a model comparison only when it names TWO OR MORE models;
+see `_is_model_comparison` for why that clause exists and what it deliberately
+excludes. The reason is recorded there because a guardrail that gets loosened
+without a written rationale is indistinguishable from one disabled to make a
+number pass.
+
 The one that matters is `test_a_trivial_baseline_is_reported`. In the closest
 published study to ours, the all-positive baseline reached F1 79.3 and beat
 every trained classifier. If that happens on our test set and we haven't
@@ -44,10 +50,46 @@ def _name_column(df: pd.DataFrame) -> str | None:
 
 
 def _is_model_comparison(df: pd.DataFrame) -> bool:
-    if _name_column(df) is None:
+    """True for a table that compares two or more named models.
+
+    The two-distinct-names requirement is the load-bearing clause, and it was
+    added deliberately rather than to make a failing table pass. Without it
+    this predicate fired on any table with a `model` column and a metric,
+    which caught two single-model DIAGNOSTIC tables:
+
+    - `per_category_results.csv`, one arm's recall broken out over six
+      categories -- the same model on every row;
+    - `marker_ablation.csv`, one arm's recall with and without markers -- one
+      row.
+
+    Demanding a trivial baseline and an interval on those two would have made
+    the report worse, not better. An all-positive row on per-category recall
+    is 1.000 in every category by construction and says nothing, and
+    per-category intervals DO exist, in
+    `per_category_intervals.csv`, split out precisely because `personnel` has
+    seven positives and its interval is degenerate (R-14). Padding the
+    diagnostic tables to satisfy a predicate aimed at comparison tables would
+    have been cargo-culting the guardrail.
+
+    What the guardrail still covers is unchanged: `training_mix_results.csv`
+    with nine models, and any future comparison table, both still fire. The
+    narrowing removes two tables that were never in scope, and nothing that
+    was.
+
+    Args:
+        df: A loaded results table.
+
+    Returns:
+        True if it has a model-name column, a metric column, and more than one
+        distinct model.
+    """
+    col = _name_column(df)
+    if col is None:
         return False
     cols = " ".join(df.columns).lower()
-    return any(h in cols for h in METRIC_HINTS)
+    if not any(h in cols for h in METRIC_HINTS):
+        return False
+    return df[col].nunique(dropna=True) >= 2
 
 
 def _comparisons() -> list[tuple[str, pd.DataFrame]]:

@@ -31,10 +31,20 @@ import pandas as pd
 from safedoc import schema
 from safedoc.config import PROCESSED, SEED
 from safedoc.eval import bootstrap as bs
-from safedoc.eval.metrics import evaluate_slice, rcps_threshold, results_table
+from safedoc.eval.metrics import (
+    by_category,
+    fbeta,
+    category_intervals,
+    evaluate_slice,
+    rcps_threshold,
+    results_table,
+)
 from safedoc.eval.report import save_table
 from safedoc.eval.significance import (
+    document_randomization_test,
+    holm_correction,
     intraclass_correlation,
+    mcnemar,
     minimum_detectable_difference,
 )
 from safedoc.models.embed_mlp import SeedAveragedMLP, class_weights, encode
@@ -185,8 +195,143 @@ def main() -> int:
     print()
     print(intervals.to_string(index=False))
 
+    # Per-category recall for the best arm. This is the U-4 replacement
+    # experiment: descriptive, deliberately NOT Holm-corrected, with raw
+    # counts beside every rate so a reader can see how thin a cell is.
+    # why: `personnel` has 7 positives in the whole slice, so its rate moves
+    # by 0.14 per paragraph and must not be read as a per-category ranking.
+    trained = [m for m in metrics if "[" in m.model]
+    best = max(trained or metrics, key=lambda m: m.average_precision).model
+    print(f"\nPER-CATEGORY, best arm by average precision: {best}")
+    cats = by_category(scored_frames[best], threshold=thresholds[best], model=best)
+    save_table(cats, "per_category_results",
+               caption=f"Per-category counts and rates on the frozen test slice, "
+                       f"{best}. Descriptive; not Holm-corrected.")
+    print(cats.to_string(index=False))
+
+    cat_ci = category_intervals(scored_frames[best], threshold=thresholds[best],
+                                model=best, n_resamples=5000)
+    save_table(cat_ci, "per_category_intervals",
+               caption=f"Per-category recall with document-level bootstrap "
+                       f"intervals, {best}")
+    print()
+    print(cat_ci.to_string(index=False))
+
+    # Per-source precision for the best arm. This answers a specific
+    # challenge: FTC Microsoft documents have markedly worse text layers --
+    # the per-document usability gate rejected 88 of 124 of them against 14 of
+    # 220 for DOJ 2020 -- and a bad text layer could manufacture false
+    # positives. Precision is the metric that misses target, so if poor OCR
+    # drives it, that shows up as a per-source precision gap.
+    src_rows = []
+    frame = scored_frames[best]
+    for source, part in frame.groupby("source", observed=True):
+        y = part["label"].astype(int).to_numpy()
+        pred = part["pred"].to_numpy()
+        tp = int(((pred == 1) & (y == 1)).sum())
+        fp = int(((pred == 1) & (y == 0)).sum())
+        fn = int(((pred == 0) & (y == 1)).sum())
+        src_rows.append({
+            "source": source, "n_paragraphs": len(part), "n_positive": int(y.sum()),
+            "prevalence": float(y.mean()),
+            "tp": tp, "fp": fp, "fn": fn,
+            "precision": tp / (tp + fp) if (tp + fp) else float("nan"),
+            "recall": tp / (tp + fn) if (tp + fn) else float("nan"),
+        })
+    by_source = pd.DataFrame(src_rows)
+    # why: raw precision is NOT comparable across these three rows, because
+    # prevalence differs by a factor of seven (0.063 to 0.463) and precision
+    # moves mechanically with it. The comparable quantity is precision divided
+    # by the source's own all-positive floor, which IS its prevalence. Without
+    # this column the FTC row reads as a text-quality failure when it is
+    # mostly a base-rate effect.
+    by_source["precision_lift_over_floor"] = (
+        by_source["precision"] / by_source["prevalence"])
+    save_table(by_source, "per_source_results",
+               caption=f"Precision and recall by source case, {best}. Prevalence "
+                       f"sits beside precision because the two move together.")
+    print(f"\nPER-SOURCE, {best}")
+    print(by_source.to_string(index=False))
+
+    # The pre-declared significance tests (F-4). These had never been run:
+    # the functions were implemented and unit-tested, and no script called
+    # them, so R-9 argued from non-overlapping intervals instead. Interval
+    # overlap and a hypothesis test are different claims, and the report
+    # names Holm and approximate randomization, so they are produced here.
+    #
+    # why: the FAMILY STAYS AT FIVE even though only three comparisons are
+    # runnable. `fusion_vs_best_single` and `bge_small_vs_minilm` were cut
+    # (U-3, U-4) after the family was declared but before the test set was
+    # unblinded. Shrinking the family to three after unblinding would make
+    # Holm less conservative on exactly the comparisons that remain, which is
+    # the standard way to buy significance for free. The two cut comparisons
+    # enter as p = 1.0 -- not run, therefore not rejected -- so the surviving
+    # three are held to the stricter threshold that was promised.
+    comparisons = {
+        "embedding_vs_tfidf": ("embed+mlp [real-only]", "tfidf+lr [real-only]"),
+        "mixed_vs_synthetic_only_training": ("tfidf+lr [mixed]",
+                                             "tfidf+lr [synthetic-only]"),
+        "tfidf_vs_keyword_rule": ("tfidf+lr [real-only]", "keyword-rule"),
+    }
+    CUT = {"fusion_vs_best_single": "fusion arm cut (U-4)",
+           "bge_small_vs_minilm": "encoder swap cut (U-3)"}
+
+    def f2_of(pred, labels):
+        """F2 from hard predictions. Argument order is the randomization
+        test's own: predictions first, labels second."""
+        pred = np.asarray(pred).astype(int)
+        labels = np.asarray(labels).astype(int)
+        tp = int(((pred == 1) & (labels == 1)).sum())
+        fp = int(((pred == 1) & (labels == 0)).sum())
+        fn = int(((pred == 0) & (labels == 1)).sum())
+        prec = tp / (tp + fp) if (tp + fp) else 0.0
+        rec = tp / (tp + fn) if (tp + fn) else 0.0
+        return fbeta(prec, rec, beta=2.0)
+
+    sig_rows, p_values = [], {}
+    for label, (a, b) in comparisons.items():
+        if a not in scored_frames or b not in scored_frames:
+            p_values[label] = 1.0
+            sig_rows.append({"comparison": label, "note": "an arm was not trained"})
+            continue
+        paired = test[["doc_id"]].copy()
+        paired["label"] = test["label"].astype(int).to_numpy()
+        paired["pred_a"] = scored_frames[a]["pred"].to_numpy()
+        paired["pred_b"] = scored_frames[b]["pred"].to_numpy()
+        rand = document_randomization_test(paired, metric_fn=f2_of)
+        mc = mcnemar(paired["label"].to_numpy(), paired["pred_a"].to_numpy(),
+                     paired["pred_b"].to_numpy())
+        p_values[label] = float(rand["p_value"])
+        sig_rows.append({
+            "comparison": label, "model_a": a, "model_b": b,
+            "f2_a": f2_of(paired["pred_a"], paired["label"]),
+            "f2_b": f2_of(paired["pred_b"], paired["label"]),
+            "f2_difference": rand["observed_difference"],
+            "p_randomization": rand["p_value"],
+            "n_permutations": rand["n_permutations"],
+            "p_mcnemar_mid": mc.get("p_value_mid"),
+            "n_discordant": mc.get("n_discordant"),
+        })
+    for label, why in CUT.items():
+        p_values[label] = 1.0
+        sig_rows.append({"comparison": label, "note": f"NOT RUN: {why}; "
+                                                      "enters the family at p = 1.0"})
+
+    save_table(pd.DataFrame(sig_rows), "significance_tests",
+               caption="Pre-declared comparisons on F2 at the frozen threshold, "
+                       "real internal slice. Primary test: document-level "
+                       "approximate randomization. McNemar mid-p secondary.")
+    holm = holm_correction(p_values)
+    save_table(holm, "holm_correction",
+               caption="Holm step-down over the five pre-declared comparisons. "
+                       "Two were cut before unblinding and enter at p = 1.0, "
+                       "which keeps the family size as declared.")
+    print("\nPRE-DECLARED COMPARISONS (F2, document randomization)")
+    print(pd.DataFrame(sig_rows).to_string(index=False))
+    print()
+    print(holm.to_string(index=False))
+
     # What this test set can show at all.
-    best = max(scored_frames, key=lambda k: thresholds.get(k, 0))
     outcome = scored_frames[best].assign(
         correct=lambda d: (d["pred"] == d["label"].astype(int)).astype(int))
     rho = intraclass_correlation(outcome, outcome_col="correct")

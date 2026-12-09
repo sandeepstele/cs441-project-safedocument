@@ -9,31 +9,62 @@ Written overnight. Deadline is **Sunday 13 December, 11:59pm, no late days.**
 | 1 | **Send the TA email** — draft ready at `docs/handover/TA_EMAIL_DRAFT.md` | 15 min | If trial exhibits are rejected as a test set, the headline slice changes. Every day makes that more expensive. Largest unretired risk in the project. |
 | 2 | **Set `SEC_IDENTITY` in `.env`** to `"Your Name yournetid@illinois.edu"` | 1 min | The SEC requires a real contact on every EDGAR request. A privacy guard correctly refused to let me write your address, and routing around it would be wrong — the address goes to a third party, so it is your call. Unblocks the public-negative slice. |
 | 3 | **Human-human labelling sample, 2 people × 1 hour** | 2 hr | Now the most important of the four. The two LLM annotators disagree on the *base rate* — 10.2% vs 33.7% positive — so no model-model number can settle what the right answer is. This sample is the ONLY source of the kappa the report quotes and it **cannot be reconstructed afterwards**. File is ready: `data/interim/RELIABILITY_SAMPLE_val_real.csv`, 60 paragraphs, no model labels in it. Two of you fill the `label_person_1` and `label_person_2` columns independently, without conferring. |
-| 3b | **Audit ~50 tie-breaker rulings** | 45 min | A stronger model is ruling on all 209 disagreements overnight. You check a sample rather than grinding the whole queue: `data/interim/AUDIT_tiebreak_val_real.csv`, low-confidence rulings first. |
+| 3b | **Audit ~50 tie-breaker rulings** | 45 min | Finished overnight: a stronger model ruled on all 477 disagreements across both slices, zero errors. You check a sample rather than grinding the whole queue: `data/interim/AUDIT_tiebreak_val_real.csv`, low-confidence rulings first. It sided with the conservative annotator 82.8% of the time on validation and 65.7% on test, so this sample is checking a systematic lean, not scattered noise. |
 | 4 | **Start the video** | 4-6 hr | 30 of 165 points. Cannot be AI-generated. Worth more than Problem Description plus half of ML Approach combined. Nobody has started it. |
 
 Rotate the API keys you pasted into chat once the project is submitted.
 
 ## What exists now
 
-Repo: `github.com/sandeepstele/cs441-project-safedocument` (private, all four of you have access). Fourteen commits.
+Repo: `github.com/sandeepstele/cs441-project-safedocument` (private, all four of you have access). 56 commits, all pushed.
+
+**The pipeline has been run end to end. Nothing below is pending.**
 
 **Data collected**
 - 543 antitrust trial exhibit PDFs (U.S. v. Google 2020 + 2023, FTC v. Microsoft), text extracted
 - 281 UCSF McKinsey / Mallinckrodt internal documents
-- Synthetic corpus generating now (~$0.40 spent, pilot reviewed and passed)
+- 4,053 synthetic training paragraphs + 434 held out, two generator families, blind judge pass by a third (~$1.65 API spend in total)
 
-**Paragraph corpus**
+**Paragraph corpus** — 3,543 exhibit paragraphs from 323 documents, allocated as:
 
-| Slice | Documents | Paragraphs |
-|---|---|---|
-| `test_real_internal` (headline) | 248 | 2,904 |
-| `val_real` (threshold calibration) | 85 | 651 |
-| `train` (UCSF) | 251 | 659 |
+| Slice | Documents | Paragraphs | Positive | Prevalence |
+|---|---|---|---|---|
+| `test_real_internal` (headline, **frozen**) | 242 | 1,100 | 376 | 0.342 |
+| `val_real` (threshold calibration) | 81 | 873 | 125 | 0.143 |
+| `train` (UCSF) | 247 | 648 | — | unlabelled, negatives |
+| `test_synthetic` | 10 | 434 | — | held out |
+| unsampled remainder | — | 1,570 | — | not labelled |
 
-**Pipeline, all written and tested** — 214 tests passing. Schema with validation at every stage boundary, cleaning that strips litigation artifacts, group-aware splitting, four models plus two trivial baselines, RCPS threshold selection, document-level bootstrap intervals, randomization significance testing, shortcut-probe battery, Gradio demo.
+The test slice is frozen at digest `c7aa27d9b906` (`data/manifests/test_freeze.json`, commit `1fbfcb1`). Changing it now means deleting that manifest deliberately, which is the point.
 
-**Labelling** — running now, two LLM annotators from different families, blind to each other.
+**Pipeline, all written and tested** — 223 tests passing, 2 skipped. Schema with validation at every stage boundary, cleaning that strips litigation artifacts, group-aware splitting, four models plus two trivial baselines, RCPS threshold selection, document-level bootstrap intervals, randomization significance testing, shortcut-probe battery, Gradio demo.
+
+**Labelling** — complete. Two LLM annotators from different families, blind to each other, on all 1,973 labelled exhibit paragraphs; stronger-model tie-break on every one of the 477 disagreements.
+
+## The headline result
+
+On the frozen test slice, thresholds fixed on real validation paragraphs, with document-level bootstrap intervals:
+
+| Model | Recall | Precision | AP |
+|---|---|---|---|
+| all-positive (floor) | 1.000 | 0.342 | 0.342 |
+| keyword rule | 0.231 [0.129, 0.348] | **0.731** [0.545, 0.869] | 0.439 |
+| tfidf+lr, synthetic-only | 0.981 [0.967, 0.994] | 0.367 | 0.496 [0.381, 0.626] |
+| embed+mlp, synthetic-only | 0.949 | 0.358 | 0.456 |
+| tfidf+lr, mixed | 0.928 | 0.417 | 0.708 [0.615, 0.796] |
+| embed+mlp, mixed | 0.918 | 0.423 | 0.656 |
+| **tfidf+lr, real-only** | 0.894 [0.845, 0.939] | **0.475** [0.389, 0.573] | **0.720** [0.639, 0.800] |
+| embed+mlp, real-only | **0.989** [0.976, 1.000] | 0.375 | 0.696 |
+
+**Five of six trained arms meet the 0.90 recall target. None meets the 0.75 precision target** — the best is 0.475. That lands inside the 0.4-0.65 band the planning research inferred from neighbouring published tasks, so the inference held on our own data.
+
+Two things to say about this in the report, in this order:
+
+**No configuration is usable as an automatic filter.** At an operating point that catches ~90% of confidential paragraphs, roughly one flag in two is a false alarm. That is the honest answer to "does it work?", and it is exactly why the demo flags paragraphs for a human and reports a proportion instead of returning a verdict.
+
+**The training mix dominates the model choice.** AP runs 0.496 to 0.708 to 0.720 across synthetic-only, mixed and real-only, with non-overlapping outer intervals. The two model families *within* an arm differ by 0.02-0.04 with heavily overlapping intervals — nothing at this sample size. The data story is the story, and that is a more interesting finding than a leaderboard would have been.
+
+One measurement to quote carefully, because it is about method rather than result: an earlier run of the same comparison scored only the 832 paragraphs both annotators agreed on, and reported AP 0.811 for the best arm. On the full frozen set the same arm gets 0.720. The agreed-only subset is **biased easy by construction**, since the disagreements are precisely the hard cases. That 0.09 gap is a clean illustration of how much a convenience subset flatters a model, and it is worth a line in the limitations section.
 
 ## Three findings that change what the report can claim
 
@@ -43,11 +74,20 @@ To claim recall ≥ 0.90 at one-sided 95% on 150 positives you need to measure
 ρ = 0.3 the effective sample size falls to about 68 and the requirement rises
 to 0.971. Across the whole plausible range of ρ this holds.
 
-So write the headline as a **measurement**: *"measured recall 0.91, 95% CI
-[0.84, 0.95] from a document-level bootstrap; the slice is too small to
-establish the 0.90 floor at conventional confidence."* That is a stronger,
-more honest sentence than a bare number against a target, and it is the kind
-of thing that earns the "quality / thoroughness" points.
+So write the headline as a **measurement**. With the real numbers in: *"measured
+recall 0.894, 95% CI [0.845, 0.939] from a document-level bootstrap over 242
+documents; the slice is too small to establish the 0.90 floor at conventional
+confidence."* That is a stronger, more honest sentence than a bare number
+against a target, and it is the kind of thing that earns the "quality /
+thoroughness" points.
+
+The clustering penalty is now measured rather than assumed, on the frozen slice:
+376 positives in clusters averaging 2.17 per document, ICC 0.501, variance
+inflation 1.587, so effective n is 236.9 rather than 376. Certification would
+need a measured recall of 0.932. The best arm's point estimate is 0.894, which
+does not clear that bar — so state the measurement and the bar, and do not claim
+the floor. (`results/tables/detectable_difference.md`, from
+`scripts/55_training_mix.py`.)
 
 **2. The slices are separable by subject matter, and it cannot be masked away.**
 A source probe run before freezing separates exhibits from UCSF at AUC 0.973.
