@@ -9,8 +9,6 @@ have already done the thing the user was trying to avoid.
 from __future__ import annotations
 
 import argparse
-import json
-import sys
 from pathlib import Path
 
 from safedoc.app.demo import build_app
@@ -37,7 +35,7 @@ def load_model(encoder: str):
     from safedoc.models.keyword import KeywordRule
 
     print("WARNING: no trained model found; falling back to the keyword rule.")
-    print(f"         Train one first, or expect baseline-quality output.")
+    print("         Train one first, or expect baseline-quality output.")
     return KeywordRule().fit([]), encoder
 
 
