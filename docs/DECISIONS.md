@@ -186,6 +186,45 @@ Class weighting stays as a default but is not reported as a separate win.
 
 ## UNDER REVIEW
 
+### R-5. PROVISIONAL: synthetic-only training transfers very poorly
+*2026-12-09. Single annotator, half of the labelled validation slice. Treat
+the magnitude as real and the exact figures as provisional.*
+
+Models trained only on the synthetic corpus, scored on real exhibit
+paragraphs:
+
+| Model | AP on synthetic | AP on real | Prevalence floor |
+|---|---|---|---|
+| tfidf + logistic regression | **1.000** | **0.224** | 0.149 |
+| embeddings + MLP | 0.965 | **0.228** | 0.149 |
+| keyword rule | 0.353 | **0.527** | 0.149 |
+| all-positive | 0.318 | 0.149 | 0.149 |
+
+Two things stand out and both are results rather than bugs.
+
+**The gap is enormous.** Average precision falls from 1.000 to 0.224, barely
+above the 0.149 a random scorer achieves at this prevalence. This is the
+synthetic-to-real gap the project set out to measure, and it is at the severe
+end of the published range.
+
+**The keyword rule beats both trained models on real text** (0.527 against
+0.224 and 0.228), while losing badly to them on synthetic text. A model
+distilled from LLM-written documents is worse than a bag of obvious words on
+the documents that matter. This is exactly why the trivial and rule baselines
+are in every table.
+
+**Why, mechanically:** R-2 showed the synthetic classes are separable by the
+generator's writing style alone, surviving the masking of release channels,
+dates and every number. The models learned that style. Real exhibits do not
+have it, so what was learned does not apply.
+
+**Consequence, and the next experiment:** the documented mitigation is to mix
+hand-labelled real paragraphs into training. The three-way comparison —
+synthetic-only, real-only, mixed — is now the central experiment of the
+report rather than one row in a table. Note E-1: real data is worth this for
+MEASUREMENT and for anchoring provenance, and the expected training gain
+remains modest.
+
 ### R-4. MEASURED: the judge systematically under-applies guideline rule 1
 *2026-12-09.* The different-family judge relabelled all 4,487 synthetic
 paragraphs blind. Disagreement 4.2%, Cohen's kappa 0.906, positive-specific
