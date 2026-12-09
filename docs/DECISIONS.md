@@ -561,7 +561,10 @@ never presented as a reliability coefficient.
 
 **What this does not license.** No claim that annotator agreement bounds
 achievable precision. That result does not exist and the opposite has been
-simulated (Richie & Cohen 2022). The ceiling argument uses the prevalence
+simulated (Richie, Grover & Tsui 2022, BioNLP, DOI
+10.18653/v1/2022.bionlp-1.26 — *corrected: earlier versions of this record
+cited it as "Richie & Cohen 2022"; Cohen is a proceedings editor, not an
+author*). The ceiling argument uses the prevalence
 identity and the flat empirical frontier instead.
 
 ### R-18. MEASURED: the headline does not rest on the residual leak

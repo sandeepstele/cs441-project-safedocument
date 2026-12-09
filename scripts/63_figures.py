@@ -86,13 +86,12 @@ import argparse
 import json
 import re
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
 
 import matplotlib  # noqa: E402
-
 from freeze_lib import git_commit  # noqa: E402
 
 # why: the Agg backend is selected BEFORE pyplot is imported, because this
@@ -100,7 +99,7 @@ from freeze_lib import git_commit  # noqa: E402
 # otherwise probes for a GUI toolkit and can abort on a machine with no
 # display. Nothing here shows a window; every output is a file.
 # why: this call is why the imports below sit under it rather than in the block
-# above, and why they all carry `# noqa: E402`. Moving any of them up puts
+# above, and why they all carry an E402 suppression. Moving any of them up puts
 # pyplot's import before the backend is chosen and reintroduces the headless
 # failure.
 matplotlib.use("Agg")
@@ -303,6 +302,12 @@ def _rc() -> dict:
         "savefig.dpi": DPI,
         "savefig.bbox": "tight",
         "svg.fonttype": "none",
+        # why: any fixed string will do; what matters is that it is fixed.
+        # matplotlib derives SVG element ids from this salt, and with the
+        # default (None) it uses a fresh random one per process, so two runs
+        # over identical data emit different ids throughout the file. Pinned to
+        # the script name, which is stable and self-explanatory in a diff.
+        "svg.hashsalt": "63_figures",
     }
 
 
@@ -663,11 +668,22 @@ def save(fig: plt.Figure, stem: str) -> list[Path]:
 
     Returns:
         The paths written, in FORMATS order.
+
+    # why: the SVG is written with its Date metadata suppressed, and
+    # `svg.hashsalt` is pinned in `_rc`, so re-running this script on unchanged
+    # inputs produces BYTE-IDENTICAL files. Without the two, every run rewrote
+    # an embedded `<dc:date>` and a fresh batch of random element ids, which
+    # showed up as a 326-line diff across the four SVGs on a run that had
+    # changed nothing. That noise is not cosmetic here: rule 7 turns on being
+    # able to see that a figure moved, and a diff that is always loud hides
+    # exactly that. An empty `git diff` after a rerun now means the figure
+    # genuinely did not change. The PNGs were already reproducible.
     """
     paths = []
     for suffix in FORMATS:
         path = FIGURES / f"{stem}.{suffix}"
-        fig.savefig(path, format=suffix)
+        fig.savefig(path, format=suffix,
+                    metadata={"Date": None} if suffix == "svg" else None)
         paths.append(path)
     # why: closed explicitly rather than left to garbage collection. Four
     # figures is harmless, but pyplot keeps every unclosed figure alive in a
@@ -872,7 +888,7 @@ def figure_ap_by_mix(intervals: pd.DataFrame) -> tuple[list[Path], int]:
         fig, ax = plt.subplots(figsize=FIGSIZE_WIDE)
         positions = list(range(len(rows)))[::-1]
 
-        for pos, (arm, family, mix, point, low, high) in zip(positions, rows):
+        for pos, (_arm, family, mix, point, low, high) in zip(positions, rows, strict=True):
             ax.errorbar(
                 point, pos,
                 xerr=[[point - low], [high - point]],
@@ -931,8 +947,8 @@ def figure_ap_by_mix(intervals: pd.DataFrame) -> tuple[list[Path], int]:
         # being repeated on both tick labels. It groups the rows visually
         # without a second legend and without repeating "[synthetic-only]" six
         # times at the cost of the axis width.
-        for i, mix in enumerate(mixes):
-            pair = [p for p, r in zip(positions, rows) if r[2] == mix]
+        for mix in mixes:
+            pair = [p for p, r in zip(positions, rows, strict=True) if r[2] == mix]
             if not pair:
                 continue
             ax.annotate(
@@ -995,7 +1011,7 @@ def figure_prevalence_by_length(
             fontsize=8.5, color=INK_MUTED,
         )
 
-        for bar, (_, row) in zip(bars, quintiles.iterrows()):
+        for bar, (_, row) in zip(bars, quintiles.iterrows(), strict=True):
             ax.annotate(
                 f"{row['prevalence']:.3f}",
                 xy=(bar.get_x() + bar.get_width() / 2, row["prevalence"]),
@@ -1075,7 +1091,7 @@ def figure_test_contrast(significance: pd.DataFrame) -> tuple[list[Path], int]:
         fig, ax = plt.subplots(figsize=FIGSIZE_WIDE)
         positions = list(range(len(runnable)))[::-1]
 
-        for pos, (_, row) in zip(positions, runnable.iterrows()):
+        for pos, (_, row) in zip(positions, runnable.iterrows(), strict=True):
             # why: a thin connector between the two markers, in annotation
             # grey. It is the figure's whole subject -- the DISTANCE between
             # two tests of one comparison -- and without it the reader has to
@@ -1273,7 +1289,7 @@ def main() -> int:
     # scripts/55, 56 and 57.
     MANIFESTS.mkdir(parents=True, exist_ok=True)
     manifest = {
-        "run_at": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
+        "run_at": datetime.now(UTC).astimezone().isoformat(timespec="seconds"),
         "git_commit": git_commit(),
         "script": "scripts/63_figures.py",
         "inputs": {

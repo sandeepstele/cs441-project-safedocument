@@ -706,14 +706,14 @@ kappa 0.5525 on 150 double-judged records (McDonald, Macdonald & Ounis, ECIR
 2012); two FOIA-expert attorneys on paragraph-level deliberative-process
 privilege 0.67 (Baron, Sayed & Oard, ACM JOCCH 2021); and twelve trained law
 students on the Text Anonymization Benchmark's "confidential attribute" 0.30
-*at 0.97 observed agreement* (Pilan et al., Computational Linguistics 2022).
+*at 0.97 observed agreement* (Pilán et al., Computational Linguistics 2022).
 Our figure is machine-machine and is **not** comparable like-for-like to any of
 these; it is reported beside them as context, never as a reliability
 coefficient.
 
 **What this does not license.** We do not claim annotator agreement bounds
 achievable precision. No such result exists, and the opposite has been argued
-and simulated (Boguslav & Cohen 2017; Richie & Cohen 2022, which shows models
+and simulated (Boguslav & Cohen 2017; Richie, Grover & Tsui 2022, which shows models
 can exceed inter-annotator agreement). The ceiling argument rests on the
 prevalence identity and the flat empirical frontier below, not on kappa.
 
@@ -753,7 +753,7 @@ has no comparator and is not presented as best-in-class.
 Detection of FOIA Deliberative Process Privilege Content" (*Digit. Gov. Res.
 Pract.* 5(2), Article 15, DOI 10.1145/3651226) was the most likely location of
 a counterexample: MITRE and Maryland, same Clinton Library corpus, explicitly
-aimed at improving the Baron et al. numbers. It was read in full on
+aimed at improving the Baron et al. numbers. The publisher PDF was obtained by a team member and read in full on
 2026-12-09. **It contains no counterexample.** It adds a fourth method
 generation — word-count SVM/LR, then the same classifiers with 24 linguistic
 features (modals, subjectivity, aspect, named-entity substitution), then a
@@ -783,7 +783,8 @@ that model capacity is not the binding constraint on this task.
 define *not-always-deliberative* (NAD) paragraphs: paragraphs that are
 privileged only when read in the context of the whole document, and that are
 strictly factual read alone. **26.1% of BERT's errors fall on NAD paragraphs**
-(ranging 8.4% to 53.8% across splits), although NAD paragraphs are only 15.5%
+(ranging 8.4% to 53.8% across splits — Giannella et al. 2024, Table 2, COMB
+column), although NAD paragraphs are only 15.5% (ibid., footnote 20)
 of the corpus. Removing them raises median MCC significantly on four of five
 splits (for example 0.346 to 0.458 on K3, 0.371 to 0.471 on K1). Their own
 conclusion is that this is evidence about the cause of the error, not a
@@ -794,7 +795,8 @@ than from a weak classifier. It is a better explanation of our precision of
 0.475 than label noise is, and it is independently measured on a different
 corpus by a different group.
 
-It also bears directly on our own limitation 11: our annotators flagged 23.3%
+It also bears directly on our own limitation 11: on the frozen **test** slice
+annotator A flagged 23.3%
 of test paragraphs `uncertain`, several rationales saying explicitly that the
 paragraph "cannot be judged confidential without surrounding context". That is
 our corpus's version of NAD, and it is unreviewed because 154 of those
