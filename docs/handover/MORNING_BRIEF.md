@@ -8,7 +8,8 @@ Written overnight. Deadline is **Sunday 13 December, 11:59pm, no late days.**
 |---|---|---|---|
 | 1 | **Send the TA email** — draft ready at `docs/handover/TA_EMAIL_DRAFT.md` | 15 min | If trial exhibits are rejected as a test set, the headline slice changes. Every day makes that more expensive. Largest unretired risk in the project. |
 | 2 | **Set `SEC_IDENTITY` in `.env`** to `"Your Name yournetid@illinois.edu"` | 1 min | The SEC requires a real contact on every EDGAR request. A privacy guard correctly refused to let me write your address, and routing around it would be wrong — the address goes to a third party, so it is your call. Unblocks the public-negative slice. |
-| 3 | **Human-human labelling sample, 2 people × 1 hour** | 2 hr | This is the ONLY source of the inter-annotator kappa the report quotes, and it **cannot be reconstructed afterwards** — once anyone sees the model labels, independence is gone. Two of you label the same 50+ paragraphs from scratch, blind to each other and to the model labels. |
+| 3 | **Human-human labelling sample, 2 people × 1 hour** | 2 hr | Now the most important of the four. The two LLM annotators disagree on the *base rate* — 10.2% vs 33.7% positive — so no model-model number can settle what the right answer is. This sample is the ONLY source of the kappa the report quotes and it **cannot be reconstructed afterwards**. File is ready: `data/interim/RELIABILITY_SAMPLE_val_real.csv`, 60 paragraphs, no model labels in it. Two of you fill the `label_person_1` and `label_person_2` columns independently, without conferring. |
+| 3b | **Audit ~50 tie-breaker rulings** | 45 min | A stronger model is ruling on all 209 disagreements overnight. You check a sample rather than grinding the whole queue: `data/interim/AUDIT_tiebreak_val_real.csv`, low-confidence rulings first. |
 | 4 | **Start the video** | 4-6 hr | 30 of 165 points. Cannot be AI-generated. Worth more than Problem Description plus half of ML Approach combined. Nobody has started it. |
 
 Rotate the API keys you pasted into chat once the project is submitted.
@@ -64,6 +65,35 @@ OCR noise to separate the slices. Measured, it does not: intra-word spaces
 per 100 tokens are 1.705 for the 2020 exhibits against 1.724 for UCSF. OCR
 drops out of the error budget entirely. Report the null; it was worth
 checking and it is worth saying.
+
+## The finding that most changes your morning
+
+**The two LLM annotators disagree on the base rate, not at the margin.**
+
+| | Annotator A (Anthropic) | Annotator B (Google) |
+|---|---|---|
+| Calls confidential | **10.2%** | **33.7%** |
+| Flags "uncertain" | 10.9% | 1.0% |
+
+Cohen's kappa 0.353. And the disagreement is almost entirely one-directional:
+B flags 207 paragraphs that A calls clean; A flags **2** that B calls clean.
+
+Looking at what B adds: 139 of its 207 extra positives are
+`unreleased_financials`, and they run longer than the slice median. B appears
+to treat the presence of business figures as sufficient; A applies the harder
+test the guideline asks for — *was this unreleased at the time of writing?*
+
+**Why this matters to you specifically.** Which annotator you trust moves
+measured prevalence by a factor of three, and prevalence drives every
+precision number in the report. The current pipeline labels only where both
+agree, which inherits A's conservatism — a defensible choice, but a choice,
+and the report has to say which way it leans. Human judgement is what settles
+it, which is why tasks 3 and 3b moved up.
+
+It is also a genuine result worth reporting: two capable models reading the
+same written guideline disagree this much, which is evidence the construct is
+hard. kappa 0.353 sits at the bottom of the published range (0.33–0.67) for
+comparable annotation tasks.
 
 ## Two more findings from the overnight run
 
