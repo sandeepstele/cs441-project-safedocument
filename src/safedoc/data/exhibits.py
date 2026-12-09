@@ -822,11 +822,16 @@ numbers, and neither supports the paragraph as a unit of analysis.
 _EMAIL_HEADER_RE = re.compile(
     r"^[ \t>]*(From|To|Cc|Bcc|Sent|Subject|Date|Reply-To)[ \t]*:", re.IGNORECASE | re.MULTILINE
 )
-_EMAIL_STRONG_RE = re.compile(r"^[ \t>]*(Sent|From)[ \t]*:", re.IGNORECASE | re.MULTILINE)
+#: ``Sent:`` is the one header that is diagnostic of email rather than shared
+#: with memos: Outlook writes it, a memo letterhead never does. ``From:`` is
+#: deliberately *not* treated as email-only, because memos carry it too.
+_SENT_HEADER_RE = re.compile(r"^[ \t>]*Sent[ \t]*:", re.IGNORECASE | re.MULTILINE)
+_SUBJECT_HEADER_RE = re.compile(r"^[ \t>]*Subject[ \t]*:", re.IGNORECASE | re.MULTILINE)
 _MEMO_RE = re.compile(
     r"\b(MEMORANDUM|MEMO\s+TO|INTERNAL\s+MEMO|memorandum\s+to)\b", re.IGNORECASE
 )
-_MEMO_HEADER_RE = re.compile(r"^[ \t]*(Re|Subject)[ \t]*:", re.IGNORECASE | re.MULTILINE)
+#: Memos head their topic line ``Re:``; email clients write ``Subject:``.
+_RE_HEADER_RE = re.compile(r"^[ \t]*Re[ \t]*:", re.IGNORECASE | re.MULTILINE)
 _DECK_RE = re.compile(
     r"(click\s+to\s+edit|speaker\s+notes?|slide\s+\d+|agenda\b|appendix\b"
     r"|confidential\s*[|\u2013-]\s*(?:google|microsoft))",
@@ -838,14 +843,22 @@ _ADDRESS_RE = re.compile(r"[\w.\-]+@[\w.\-]+\.\w{2,}")
 def guess_doc_type(text: str, quality: Quality | None = None) -> str:
     """Guess the genre of an extracted exhibit from its header patterns.
 
-    The decision order is deliberate. Email headers (``From:``, ``Sent:``,
-    ``To:``, ``Subject:``) are the most reliable signal available in OCR text,
-    so they are tested first and a message header block wins even when a deck
-    is attached further down -- which is the common shape of these exhibits, an
-    email forwarding a presentation. Memo detection then looks for an explicit
-    ``MEMORANDUM`` caption or a ``To:``/``Re:`` block without the transport
-    headers an email would carry. Decks and tables are recognised last, from
-    slide furniture and from text that is mostly digits.
+    Email and memo are separated by one discriminator that survives OCR: the
+    ``Sent:`` header. Mail clients write it and memo letterheads do not, whereas
+    ``From:``, ``To:`` and ``Date:`` appear in both and so cannot carry the
+    distinction on their own. The order is therefore:
+
+    1. an explicit ``MEMORANDUM`` caption with no ``Sent:`` header is a memo --
+       checked first, because such memos otherwise look exactly like email;
+    2. a ``Re:`` topic line with no ``Sent:`` and no ``Subject:`` is a memo;
+    3. two or more distinct message headers, plus either ``Sent:`` or an email
+       address, is email -- a header block rather than prose with a colon in it;
+    4. mostly-digit text is a table, slide furniture or many sparse pages is a
+       deck, and anything else is ``other`` (contracts, filings, reports).
+
+    A forwarded presentation stays classified by its covering message, which is
+    the common shape of these exhibits: step 1 requires the absence of ``Sent:``,
+    so an email quoting the word "memorandum" is still email.
 
     ``quality`` short-circuits to ``"unusable"`` when supplied and failing, so
     an unreadable scan is never reported as a confident genre.
@@ -855,20 +868,20 @@ def guess_doc_type(text: str, quality: Quality | None = None) -> str:
 
     head = text[:6000]
     header_hits = len({m.group(1).lower() for m in _EMAIL_HEADER_RE.finditer(head)})
-    has_transport = bool(_EMAIL_STRONG_RE.search(head))
+    has_sent = bool(_SENT_HEADER_RE.search(head))
+    has_subject = bool(_SUBJECT_HEADER_RE.search(head))
+    has_re = bool(_RE_HEADER_RE.search(head))
     n_addresses = len(_ADDRESS_RE.findall(head))
 
-    # Two distinct headers plus either a transport header or an address: that is
-    # a message block, not prose that happens to contain a colon.
-    if header_hits >= 2 and (has_transport or n_addresses >= 1):
+    if _MEMO_RE.search(head) and not has_sent:
+        return "memo"
+    if has_re and not has_sent and not has_subject and header_hits >= 1:
+        return "memo"
+
+    if header_hits >= 2 and (has_sent or n_addresses >= 1):
         return "email"
     if header_hits >= 3:
         return "email"
-
-    if _MEMO_RE.search(head):
-        return "memo"
-    if header_hits >= 2 and _MEMO_HEADER_RE.search(head) and not has_transport:
-        return "memo"
 
     digits = sum(c.isdigit() for c in text)
     non_space = sum(not c.isspace() for c in text)

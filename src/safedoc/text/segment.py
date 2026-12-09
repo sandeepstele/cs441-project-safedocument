@@ -385,12 +385,10 @@ def to_paragraphs(
     return paragraphs
 
 
-def _carried_stamp():
+def _carried_stamp() -> Removal:
     """A stamp removal re-attached to a neighbouring paragraph.
 
-    Defined as a helper so the carried record is distinguishable in the audit
-    from a stamp found inside the paragraph's own text.
+    Named distinctly (``stamp_line_adjacent``) so the audit can tell a page
+    stamp that sat beside a paragraph from one found inside its own text.
     """
-    from safedoc.text.clean import Removal
-
     return Removal.of("stamp_line_adjacent", "stamp_line", "(stand-alone stamp line)")
