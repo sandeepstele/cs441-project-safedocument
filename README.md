@@ -55,15 +55,19 @@ right.
 
 ## Data
 
-| Slice | Source | Role |
-|---|---|---|
-| Train | LLM-generated documents for fictional companies (attribute grid + per-company fact sheets) | Bulk positives and negatives |
-| Train | UCSF Industry Documents Library — McKinsey and Mallinckrodt email and memos | Real internal register |
-| Train | SEC EDGAR filing and press-release text | Real public negatives |
-| Validation | Held-out UCSF documents, hand-labelled | Threshold and calibration — never synthetic |
-| **Test — real internal** | **Antitrust trial exhibits (FTC v. Microsoft, U.S. v. Google)** | **Headline result** |
-| Test — real public | 2025–2026 EDGAR filings, companies absent from training | False-alarm rate |
-| Test — synthetic | Unseen fictional companies, held-out generator | Stress test, not headline |
+| Slice | Source | Documents | Paragraphs | Role |
+|---|---|---:|---:|---|
+| Train | LLM-generated (attribute grid + per-company fact sheets) | ~350 | ~4,000 | Bulk positives and negatives |
+| Train | UCSF Industry Documents (McKinsey, Mallinckrodt) | 251 | 659 | Real internal register |
+| Train | SEC EDGAR filing text | — | — | Real public negatives |
+| Validation | Held-out trial exhibits | 85 | 651 | Threshold calibration — real, never synthetic |
+| **Test — real internal** | **U.S. v. Google trial exhibits** | **248** | **2,904** | **Headline result** |
+| Test — real public | 2025–26 EDGAR filings, companies absent from training | — | — | False-alarm rate only |
+| Test — synthetic | Unseen companies, held-out generator | ~40 | ~450 | Stress test, not headline |
+
+Counts are from the built corpus (`results/tables/paragraph_corpus.md`).
+Validation and test are split on `group_id`, which links documents sharing
+text, so an email thread cannot straddle the boundary.
 
 The test sources were chosen because nobody appears to have packaged them as an
 ML dataset. The UCSF opioid archive, by contrast, entered an ML benchmark
@@ -98,7 +102,22 @@ chosen on validation data, declared before test.
 - Primary significance test is a **document-level randomization test**;
   McNemar reported alongside with its independence assumption stated.
 - Shortcut battery: source probe, length-only and keyword-only models, marker
-  ablation, label-shuffle control.
+  ablation, label-shuffle control — all run **before** the test set is frozen,
+  so the slice design can still change if a probe comes back badly.
+- Trivial all-positive and all-negative rows in every results table. On the
+  closest published task an all-positive baseline beat every trained
+  classifier on F1, so a table without that row cannot be read.
+
+### What the measurement can and cannot show
+
+To claim recall >= 0.90 at one-sided 95% confidence on 150 positives you need
+to measure 0.947. Paragraphs cluster inside documents, which only makes it
+harder: at an intra-document correlation of 0.3 the effective sample size
+falls to about 68 and the requirement rises to 0.971.
+
+So the headline is reported as a **measurement, not a certification**: a point
+estimate with a document-level interval, and an explicit statement that the
+slice is too small to establish the 0.90 floor at conventional confidence.
 
 ## Layout
 
