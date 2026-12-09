@@ -577,6 +577,85 @@ cited it as "Richie & Cohen 2022"; Cohen is a proceedings editor, not an
 author*). The ceiling argument uses the prevalence
 identity and the flat empirical frontier instead.
 
+### R-19. MEASURED: the within-exhibit evaluation is blind to the failure that matters
+*2026-12-09. The most important result in the project, and the one it nearly
+shipped without.* `test_real_public` frozen at 16:06 with digest
+`32d09f281a4c`, BEFORE being scored (`bcb15c1`). 3,576 SEC EDGAR filing
+paragraphs, 36 documents, 12 companies, true prevalence **zero**: every flag
+is a false alarm by construction, no label decision involved.
+
+Flag rate at the same frozen thresholds as the headline
+(`results/tables/false_alarm_public.md`):
+
+| Arm | Flag rate on public filings | 95% interval |
+|---|---|---|
+| all-positive | 1.000 | — |
+| embed+mlp synthetic-only | 0.987 | [0.982, 0.991] |
+| tfidf+lr synthetic-only | 0.958 | [0.945, 0.970] |
+| embed+mlp mixed | 0.824 | [0.794, 0.848] |
+| embed+mlp real-only | 0.806 | [0.738, 0.862] |
+| tfidf+lr mixed | 0.767 | [0.734, 0.802] |
+| length-only | 0.681 | [0.647, 0.718] |
+| **tfidf+lr real-only (the headline arm)** | **0.408** | [0.354, 0.454] |
+| embed+mlp real+edgar [exploratory] | 0.204 | [0.156, 0.246] |
+| **tfidf+lr real+edgar [exploratory]** | **0.042** | [0.026, 0.059] |
+| keyword rule | 0.010 | [0.006, 0.016] |
+
+**The headline arm flags two paragraphs in every five of ordinary public
+business prose.** On text where the correct answer is always "not
+confidential", the configuration this project was about to recommend fires
+40.8% of the time. Nothing in the frozen internal evaluation could have shown
+that, because every negative in that slice comes from the same documents as
+the positives.
+
+**Training on real public negatives cuts it by a factor of ten, to 4.2%.**
+That is the one intervention measured here that moves the deployment-relevant
+number by an order of magnitude.
+
+**And the internal slice ranks that arm BELOW the one it beats.** On
+`test_real_internal` the exploratory arm looks slightly worse:
+
+| | AP | Precision | Recall | F2 | Public flag rate |
+|---|---|---|---|---|---|
+| tfidf+lr real-only | **0.720** | **0.475** | 0.894 | 0.759 | 0.408 |
+| tfidf+lr real+edgar | 0.664 | 0.420 | **0.973** | **0.770** | **0.042** |
+
+Lower average precision, lower precision, higher recall, the best F2 of any
+arm, and a tenth of the false alarms. **A reader with only the frozen internal
+table would pick the arm that is ten times worse at the actual task.**
+
+**What this says about the project, stated plainly.** The pre-declared
+evaluation was internally valid and measured the wrong thing for deployment.
+Its negatives were drawn from the same documents as its positives, so it could
+measure discrimination *within* a confidential corpus and was structurally
+incapable of measuring how often the system fires on ordinary text. U-1 named
+this as a bound on generalisation and recorded it as a limitation; the
+limitation turns out to be the headline.
+
+**Consequences adopted:**
+
+1. The false-alarm rate is reported beside every arm, and it is the number the
+   report leads with for the deployment question. Precision on a 34%-prevalence
+   internal slice is not the operating characteristic a user experiences.
+2. `tfidf+lr real-only` remains the arm the pre-declared comparison selected,
+   reported as such. The exploratory arm is **not** promoted into the Holm
+   family -- it arrived after unblinding and its comparisons are descriptive.
+3. The recommendation changes anyway, and the report says why: on the evidence
+   available, a system built for this task should train on real public
+   negatives. That conclusion rests on an exploratory arm and a frozen
+   false-alarm slice, not on a pre-declared test, and it is labelled that way.
+4. The keyword rule's 1.0% flag rate is reported honestly as the best
+   false-alarm behaviour of anything here -- bought, as always, by catching
+   only 23% of what it should.
+
+**The methodological lesson is the transferable one.** A negative class drawn
+from the same documents as the positive class cannot measure false alarms, and
+no amount of care inside that design fixes it. The project had the right
+instinct early (U-1, the source probe, "this bounds generalisation") and still
+could not see the size of the effect until a genuinely external all-negative
+slice existed. The slice cost one unblocked contact address and two minutes of
+fetching, and it changed the project's conclusion.
+
 ### R-18. MEASURED: the headline does not rest on the residual leak
 *2026-12-09.* R-13's withdrawal established that production-ID residue
 survives in the frozen test slice and that the marker ablation never tested

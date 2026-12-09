@@ -2,10 +2,12 @@ model,threshold
 all-negative,0.5
 all-positive,0.5
 embed+mlp [mixed],0.04624292753636837
+embed+mlp [real+edgar [exploratory]],0.14839041978120804
 embed+mlp [real-only],0.3011022999882698
 embed+mlp [synthetic-only],0.00010281706854584629
 keyword-rule,0.0001
 length-only,39.0
 tfidf+lr [mixed],0.240637482794309
+tfidf+lr [real+edgar [exploratory]],0.09644846758267553
 tfidf+lr [real-only],0.33780954251462963
 tfidf+lr [synthetic-only],0.16956710800995636

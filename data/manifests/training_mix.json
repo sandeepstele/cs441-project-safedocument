@@ -1,6 +1,12 @@
 {
-  "run_at": "2026-12-09T15:37:25-06:00",
-  "git_commit": "8fc849490f90856351d2d77b0b8e6a2327590061-dirty",
+  "run_at": "2026-12-09T16:15:27-06:00",
+  "git_commit": "6ba70ed6c118f1c67847b5c635a643e2b87d710c",
+  "code_paths": [
+    "scripts/55_training_mix.py",
+    "src/safedoc"
+  ],
+  "code_dirty": false,
+  "tree_dirty": true,
   "script": "scripts/55_training_mix.py",
   "test_slice": {
     "paragraphs": 1100,
@@ -11,7 +17,8 @@
   "train_sizes": {
     "synthetic-only": 4053,
     "real-only": 590,
-    "mixed": 4643
+    "mixed": 4643,
+    "real+edgar [exploratory]": 4886
   },
   "calibration_paragraphs": 283,
   "seed": 441,
@@ -30,7 +37,9 @@
     "tfidf+lr [real-only]": 0.33780954251462963,
     "embed+mlp [real-only]": 0.3011022999882698,
     "tfidf+lr [mixed]": 0.240637482794309,
-    "embed+mlp [mixed]": 0.04624292753636837
+    "embed+mlp [mixed]": 0.04624292753636837,
+    "tfidf+lr [real+edgar [exploratory]]": 0.09644846758267553,
+    "embed+mlp [real+edgar [exploratory]]": 0.14839041978120804
   },
   "best_arm_by_average_precision": "tfidf+lr [real-only]",
   "tables_written": [

@@ -208,6 +208,39 @@ before any model was fitted.
 
 ## 4. Experiments and analysis (40 points)
 
+### The result to lead with
+
+**At the operating point this project selected, the system flags 40.8% of
+ordinary public SEC filing paragraphs as confidential** — 95% CI
+[0.354, 0.454], measured on 3,576 paragraphs from 36 filings where the correct
+answer is always "not confidential".
+
+Nothing in the frozen internal evaluation could have revealed that, and that
+is the finding. Every negative in the internal slice comes from the same
+documents as the positives, so it measures discrimination *within* a
+confidential corpus and is structurally incapable of measuring how often the
+system fires on ordinary text.
+
+**Training on real public negatives cuts the false-alarm rate by a factor of
+ten, to 4.2%** [0.026, 0.059] — and the internal table ranks that arm *lower*:
+
+| | AP | Precision | Recall | F2 | **Public flag rate** |
+|---|---|---|---|---|---|
+| tfidf+lr real-only (selected arm) | **0.720** | **0.475** | 0.894 | 0.759 | 0.408 |
+| tfidf+lr real+edgar (exploratory) | 0.664 | 0.420 | **0.973** | **0.770** | **0.042** |
+
+A reader with only the frozen internal table picks the arm that is ten times
+worse at the actual task. That is what this report is about.
+
+Three things must be said precisely about it. The exploratory arm is
+**exploratory**: it arrived after the test set was unblinded, it is outside the
+pre-declared family, and its comparisons carry no significance claim. The
+false-alarm slice was **frozen before it was scored** (digest `32d09f281a4c`,
+16:06, commit `bcb15c1`) precisely so the number cannot be the product of
+fetching corpora until one flattered the model. And the pre-declared
+comparison stands exactly as reported — it was internally valid and it
+measured the wrong thing for deployment, which is a different criticism.
+
 ### What the target was worth, before any of our numbers
 
 The project's stated goal was recall >= 0.90 at precision >= 0.75, on

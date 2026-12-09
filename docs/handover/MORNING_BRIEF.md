@@ -7,7 +7,7 @@ Written overnight. Deadline is **Sunday 13 December, 11:59pm, no late days.**
 | # | Task | Time | Why it cannot wait |
 |---|---|---|---|
 | 1 | **Send the TA email** — draft ready at `docs/handover/TA_EMAIL_DRAFT.md` | 15 min | If trial exhibits are rejected as a test set, the headline slice changes. Every day makes that more expensive. Largest unretired risk in the project. |
-| 2 | **Set `SEC_IDENTITY` in `.env`** to `"Your Name yournetid@illinois.edu"` | 1 min | The SEC requires a real contact on every EDGAR request. A privacy guard correctly refused to let me write your address, and routing around it would be wrong — the address goes to a third party, so it is your call. Unblocks the public-negative slice. |
+| 2 | ~~Set `SEC_IDENTITY`~~ **DONE — and it produced R-19, the project's best finding** | — | The SEC requires a real contact on every EDGAR request. A privacy guard correctly refused to let me write your address, and routing around it would be wrong — the address goes to a third party, so it is your call. Unblocks the public-negative slice. |
 | 3 | **Human-human labelling sample, 2 people × 1 hour** | 2 hr | Now the most important of the four. The two LLM annotators disagree on the *base rate* — 10.2% vs 33.7% positive — so no model-model number can settle what the right answer is. This sample is the ONLY source of the kappa the report quotes and it **cannot be reconstructed afterwards**. File is ready: `data/interim/RELIABILITY_SAMPLE_val_real.csv`, 60 paragraphs, no model labels in it. Two of you fill the `label_person_1` and `label_person_2` columns independently, without conferring. |
 | 3b | **Audit ~50 tie-breaker rulings** | 45 min | Finished overnight: a stronger model ruled on all 477 disagreements across both slices, zero errors. You check a sample rather than grinding the whole queue: `data/interim/AUDIT_tiebreak_val_real.csv`, low-confidence rulings first. It sided with the conservative annotator 82.8% of the time on validation and 65.7% on test, so this sample is checking a systematic lean, not scattered noise. |
 | 4 | **Start the video** | 4-6 hr | 30 of 165 points. Cannot be AI-generated. Worth more than Problem Description plus half of ML Approach combined. Nobody has started it. |
@@ -80,6 +80,36 @@ The test slice is frozen at digest `c7aa27d9b906` (`data/manifests/test_freeze.j
 **Pipeline, all written and tested** — 223 tests passing, 2 skipped. Schema with validation at every stage boundary, cleaning that strips litigation artifacts, group-aware splitting, four models plus two trivial baselines, RCPS threshold selection, document-level bootstrap intervals, randomization significance testing, shortcut-probe battery, Gradio demo.
 
 **Labelling** — complete. Two LLM annotators from different families, blind to each other, on all 1,973 labelled exhibit paragraphs; stronger-model tie-break on every one of the 477 disagreements.
+
+## The result that changed the project's conclusion
+
+**The model you were about to recommend flags 40.8% of ordinary public SEC
+filing paragraphs as confidential** [0.354, 0.454]. Two in five, on text where
+the right answer is always no.
+
+The internal evaluation could never have shown this: every negative in it comes
+from the same documents as the positives, so it measures discrimination inside
+a confidential corpus and cannot measure how often the thing fires on normal
+business prose. We named that as a limitation early and it turned out to be the
+headline.
+
+**Training on real public negatives cuts it tenfold, to 4.2%** — and the
+internal table ranks that arm *lower*:
+
+| | AP | Precision | Recall | F2 | **Public flag rate** |
+|---|---|---|---|---|---|
+| tfidf+lr real-only (selected) | **0.720** | **0.475** | 0.894 | 0.759 | 0.408 |
+| tfidf+lr real+edgar (exploratory) | 0.664 | 0.420 | **0.973** | **0.770** | **0.042** |
+
+So a reader with only the frozen internal table picks the arm that is ten times
+worse at the job. That contrast is the most defensible thing in the project and
+the video should open on it.
+
+It cost one unblocked contact address and two minutes of fetching — thank you
+for setting `SEC_IDENTITY`. That single unblock is what made the finding
+possible, and the slice was frozen before being scored (digest `32d09f281a4c`,
+commit `bcb15c1`) so the number cannot be an artifact of shopping for a
+flattering corpus. Full detail in R-19.
 
 ## The headline result
 
