@@ -34,37 +34,55 @@ from safedoc.models.splits import grouped_folds
 
 # --- Text quality ------------------------------------------------------------
 
-_OCR_SUBSTITUTION = re.compile(r"\b\w*(?:[a-zA-Z][0-9]|[0-9][a-zA-Z])\w*\b")
-_REPEATED_CONSONANT = re.compile(r"\b\w*(?:vv|rn|ii|ll{2,})\w*\b")
+# Patterns measured on 51,091 tokens of real extracted exhibit text, not
+# assumed. An earlier version of this module looked for "Windovvs" and
+# "goog1e" on the strength of a single reported sample; those forms occur 1
+# and 3 times respectively in the corpus, while spurious intra-word spaces
+# occur 561 times and digits inside alphabetic words 96 times. Measuring first
+# changed which features this proxy is built on.
+_DIGIT_IN_WORD = re.compile(r"\b[A-Za-z]+[0-9][A-Za-z]+\b")
+_INTRA_WORD_SPACE = re.compile(r"\b[A-Z][a-z]? [a-z]{3,}\b")
+_DOUBLED_GLYPH = re.compile(r"\b\w*([a-zA-Z])\1{2,}\w*\b")
+_VV_FOR_W = re.compile(r"\b\w*vv\w*\b")
+_WELDED_WORD = re.compile(r"\b[a-z]+[A-Z][a-z]+\b")
 
 
 def ocr_noise_proxy(texts: list[str]) -> dict:
     """A character-error-rate proxy, so text quality is measured not assumed.
 
-    Exhibit text comes from an OCR layer with errors like "Windovvs" and
-    "goog1e.com"; EDGAR text is born-digital and clean. If that difference
-    alone separates the slices, a model can appear to detect confidentiality
-    while actually detecting scan quality.
+    Exhibit text comes from a PDF text layer of varying quality; EDGAR text is
+    born-digital and clean. If that difference alone separates the slices, a
+    model can appear to detect confidentiality while actually detecting scan
+    quality.
+
+    The dominant real artifacts, in measured order of frequency, are spurious
+    intra-word spaces ("J eff", "d isplay", "Produ.ced"), digits substituted
+    inside words, welded words ("PlaygroundGames") and doubled glyphs
+    ("SSaarraahh"). They concentrate in headers, email addresses and case
+    numbers rather than in body prose, which is a useful finding in itself:
+    body text is substantially cleaner than the raw rate suggests.
 
     Reported per slice as a quantity, with the gap stated in the report.
     """
-    rates = []
+    rows = []
     for t in texts:
-        tokens = str(t).split()
+        text = str(t)
+        tokens = text.split()
         if not tokens:
             continue
-        digit_letter = len(_OCR_SUBSTITUTION.findall(t))
-        garbled = len(_REPEATED_CONSONANT.findall(t))
-        alpha_ratio = sum(c.isalpha() or c.isspace() for c in t) / max(len(t), 1)
-        rates.append({
-            "digit_letter_per_100_tokens": 100 * digit_letter / len(tokens),
-            "garbled_per_100_tokens": 100 * garbled / len(tokens),
-            "alpha_ratio": alpha_ratio,
-            "mean_token_len": float(np.mean([len(x) for x in tokens])),
+        n = len(tokens)
+        rows.append({
+            "intra_word_space_per_100_tokens": 100 * len(_INTRA_WORD_SPACE.findall(text)) / n,
+            "digit_in_word_per_100_tokens": 100 * len(_DIGIT_IN_WORD.findall(text)) / n,
+            "welded_word_per_100_tokens": 100 * len(_WELDED_WORD.findall(text)) / n,
+            "doubled_glyph_per_100_tokens": 100 * len(_DOUBLED_GLYPH.findall(text)) / n,
+            "vv_for_w_per_100_tokens": 100 * len(_VV_FOR_W.findall(text)) / n,
+            "alpha_ratio": sum(c.isalpha() or c.isspace() for c in text) / max(len(text), 1),
+            "mean_token_len": float(sum(len(x) for x in tokens) / n),
         })
-    if not rates:
+    if not rows:
         return {}
-    df = pd.DataFrame(rates)
+    df = pd.DataFrame(rows)
     return {f"{c}_mean": float(df[c].mean()) for c in df.columns}
 
 

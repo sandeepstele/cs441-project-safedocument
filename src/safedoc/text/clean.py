@@ -691,21 +691,54 @@ def _cut_email_headers(text: str) -> tuple[str, list[Removal]]:
     return "\n".join(rest), [Removal.of("email_header_block", "email_header", "\n".join(cut))]
 
 
+#: A reply delimiter must leave at least this many words of body text before
+#: it to be believed.
+#:
+#: The rule this guards is subtle and the bug it prevents was severe. A
+#: `From:/Sent:` block in the middle of a message is a quoted reply, but the
+#: SAME pattern matches the document's OWN header. That was harmless while
+#: the own-header cut always ran first, which is true of mail exported from a
+#: mail client. It is false for court exhibits, whose text begins with
+#: exhibit stickers, Bates numbers and case captions, so the own-header rule
+#: does not fire at position 0 and the quoted-header rule then truncates the
+#: entire document at its own header.
+#:
+#: Measured on the exhibit corpus before this guard: 220 of 350 documents
+#: cleaned to zero characters, silently, including 12,911-character emails
+#: full of exactly the content this project exists to detect. Nothing raised
+#: an error, and the paragraphs simply never existed to be counted.
+MIN_BODY_WORDS_BEFORE_REPLY = 10
+
+
 def _truncate_at_reply(text: str) -> tuple[str, list[Removal]]:
-    """Cut everything from the earliest reply/forward delimiter onwards."""
-    best: tuple[int, str] | None = None
+    """Cut everything from the first *credible* reply/forward delimiter onwards.
+
+    Credible means it leaves real body text before it. A delimiter that would
+    truncate at or near the start of the document is the document's own
+    header, not a quoted reply, and cutting there destroys the whole document.
+
+    If no delimiter leaves a real body, nothing is truncated: the quoted
+    thread is kept and near-duplicate deduplication removes the repetition
+    later. Keeping text that may be duplicated is strictly recoverable;
+    deleting a document is not.
+    """
+    matches: list[tuple[int, str]] = []
     for name, pattern in REPLY_DELIMITERS:
-        m = pattern.search(text)
-        if m is None:
-            continue
-        # A delimiter at the very start means the body is nothing but a quoted
-        # thread; keep the cut anyway so the thread is not relabelled.
-        if best is None or m.start() < best[0]:
-            best = (m.start(), name)
-    if best is None:
+        for m in pattern.finditer(text):
+            matches.append((m.start(), name))
+    if not matches:
         return text, []
-    index, name = best
-    return text[:index].rstrip(), [Removal.of(name, "reply_chain", text[index : index + 200])]
+
+    for index, name in sorted(matches):
+        if len(text[:index].split()) >= MIN_BODY_WORDS_BEFORE_REPLY:
+            return (
+                text[:index].rstrip(),
+                [Removal.of(name, "reply_chain", text[index : index + 200])],
+            )
+
+    # Every delimiter sits in the document's own header region. Truncating at
+    # any of them would empty the document, so keep it whole.
+    return text, []
 
 
 def _strip_disclaimers(text: str) -> tuple[str, list[Removal]]:

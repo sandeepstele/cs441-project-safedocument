@@ -4,7 +4,24 @@ Written by the planning/testing session (cs441-proj-cf) for Sandeep and the
 other three sessions. Supersedes the schedule in `SafeDocument project plan.md`,
 which was written for a nine-day run starting Dec 4.
 
-**Clock: 4 days 23 hours to the Dec 13 23:59 deadline. No late days.**
+**Clock: 4 days 15 hours to the Dec 13 23:59 deadline. No late days.**
+
+## 0. The one number this plan leads with
+
+**Zero labelled paragraphs exist.** As of 08:57 on Dec 9: 841 exhibit PDFs and
+281 UCSF documents are downloaded, eight commits have landed, the model and
+evaluation layers are complete and tested — and **no paragraph has been
+extracted into the schema and labelled.**
+
+Everything built so far is compressible work that agents did in parallel
+overnight. The labelling round is the incompressible work, it gates the
+headline number, the threshold, the kappa and the synthetic-to-real gap, and it
+has not started. **Today's only real objective is to reach first labelled
+paragraphs.** Every decision below should be read as serving that.
+
+The path is now short and de-risked — see §1b: ~1–2 hours of extraction to the
+first 100 clean paragraphs, then 90–150 minutes of human labelling. It fits in
+today. It does not fit in Dec 12.
 
 ---
 
@@ -27,6 +44,76 @@ also sleeps. Everything below is organised around protecting it.
 report and slides.** A results table that needs a human to reformat has cost
 more than it saved. Every number goes to `results/tables/` as a committed CSV
 *and* a markdown block.
+
+## 1b. Exhibit decision — GO on DOJ Google, CUT FTC v. Microsoft
+
+Decided Dec 9 on a census of the downloaded files. **Cut #7 fires: one
+collection family, not three.**
+
+| Collection | Files | Pages | Text layer |
+|---|---|---|---|
+| doj_google_2023 | 168 | 1,897 | **99%** |
+| doj_google_2020 | 220 | 1,727 | **97%** |
+| ftc_microsoft (stratified 33) | 33 | 250 | **27%** |
+
+**Yield:** 17 internal Google exhibits gave 267 usable ≥40-word paragraphs,
+mean 15.7 each — so **~10 exhibits reach 150 positives**, against a ceiling of
+~5,000. **Use 2023 as primary** (median 1,477 chars/page vs 815 — longer-form,
+fewer decks), 2020 as secondary. Time to first 100 clean paragraphs: **1–2
+hours of engineering**, after which human labelling dominates.
+
+**Microsoft is cut, and the way it was nearly kept is worth recording.** The
+three files we happened to have locally all had text layers — and were
+unrepresentative, drawn from the low-numbered native-production block. In a
+stratified 33-file sample only 9/33 had text, and **every one of the 23 pure
+internal emails yielded zero extractable text.** Deciding from the local three
+would have been a costly mistake. It also redacts exactly what we want
+(analytical paragraphs blacked out mid-sentence, plus silent inline redaction
+inside text layers with no marker) and would need a platform-locked OCR
+pipeline four days out.
+
+**Cheap filters:** exclude `UPXD*` (expert demonstratives) and 2023 `PTX####A`
+(expert-report figures). Pull 20–30 filtered internal exhibits, not all 488.
+
+**Google's redactions are benign for us** — visible in-text `Redacted` tokens
+replacing email addresses, i.e. personal identifiers rather than business
+substance, so they are programmatically filterable and the confidential content
+survives. Google exhibits also carry *graded* markers (`HIGHLY CONFIDENTIAL`,
+`Attorney-Client Privileged and Confidential`, `INTERNAL ONLY`, `NEED TO KNOW
+BASIS ONLY`), which is richer for labelling — but these are precisely the
+markers that must be stripped before the model sees them, so they belong in
+`has_author_marker`, never in `text`.
+
+### The source probe will fire, and there is a mitigation
+
+The slices are separable at ~100% by hand-written regex alone. Measured in a
+22-file sample: exhibit stamps in 21/22, Bates numbers in 17/22 (up to 60 per
+file), literal `Redacted` in 12/22, digit-inside-word errors at 55 per 27,418
+tokens, and pervasive spurious intra-word spaces (`J eff`, `d isplay`). Against
+clean EDGAR text that is a perfect slice-identity shortcut. Making the source
+probe a freeze precondition was correct.
+
+**Mitigation — symmetrize the noise.** Stripping regexes kill stamps and Bates
+numbers (~30 lines, non-negotiable) but cannot fix `perforn1ance` or `J eff`.
+So **inject matched synthetic OCR noise into the SEC slice** at the measured
+rate using the observed confusion set (`m→n1/rr1`, `l→1`, `h→b`, plus
+intra-word spaces — concentrated in headers, addresses and case numbers, not
+body prose). Then strip, then run the probe, and report the probe result beside
+the headline. **Fallback if time runs out:** report confidentiality *within*
+the exhibit slice only, where noise is constant across both classes and cannot
+carry label information — sidesteps the confound entirely at the cost of not
+testing cross-domain generalisation.
+
+**A second leak stripping does not touch:** these are all Google/Samsung/ad-tech
+documents, so *topic* ("sell-side", "Ad Manager", "MADA", "RSA") is itself
+slice-identifying. The source probe catches this too.
+
+**Two caveats, stated honestly in the report.** The Google yield rate of
+1.5 paragraphs/page was transferred from the Microsoft measurement rather than
+measured on Google directly — the conclusion is insensitive, since Google leads
+on parseable pages by 12× before any rate applies. And Google's text layers are
+partly a *producer-side* OCR layer, so we inherit its errors and cannot re-OCR
+at higher quality.
 
 ## 2. Rubric arithmetic says where to spend
 
