@@ -29,6 +29,36 @@ Data Protection and Nightfall classify whole files inside a vendor tenant,
 and none publishes precision or recall. AWS Macie and Presidio look for
 personal data and credentials, not unreleased strategy or deal terms.
 
+**The harder problem turned out to be measuring such a detector rather than
+building one, and that is where this report's main result sits.** A filter
+like this is judged on two numbers that pull against each other: how much
+confidential text it catches, and how much ordinary work it interrupts. The
+second is the one that decides whether anyone keeps it switched on, and it is
+the one a natural experimental design cannot see. If the negative examples
+come from the same documents as the positives — as they do in every
+within-corpus evaluation, including ours — then the false-alarm rate measured
+is the rate *on confidential documents*, not on the ordinary business prose
+the system will actually spend its day reading.
+
+We did not set out to show this. We built the detector, selected the best
+configuration on internal average precision, and then — late, and only
+because one external corpus finally became available — measured that same
+configuration on 3,576 paragraphs of public company filings that are
+known-negative by construction. It flagged 40.8% of them. A second
+configuration, ranked *worse* by every number in our frozen internal table,
+flagged 4.2%. **A reader with only the internal evaluation picks the system
+that is ten times worse at the task the system exists for.**
+
+So the report is organised around two claims. The first is ordinary: a
+paragraph-level confidentiality detector reaches recall 0.894 [0.845, 0.939]
+at precision 0.475 on real formerly-confidential documents, which is useful
+as a triage aid and not usable as an automatic filter. The second is the one
+worth keeping: **a within-corpus evaluation is structurally blind to the
+failure mode that decides deployability, and the correction costs one
+external all-negative slice.** Sections 4 and 5 carry both, and section 5
+is unusually long because the diagnostics that found this also found several
+problems with our own measurements.
+
 ### Use case
 
 A person is about to paste a document into a chatbot, send it to an outside
@@ -701,8 +731,15 @@ would be a red flag** for construct collapse.
 2. Training positives are largely LLM-written; test positives are real.
    Provenance is likely the dominant shift factor, more than OCR — and OCR is
    now measured twice and ruled out both times (R-1, R-12).
-3. Validation and test are both trial exhibits; generalisation to other
-   document types is untested.
+3. **Generalisation beyond trial exhibits is now partly tested, and it
+   failed.** Validation and test are both trial exhibits, and until
+   2026-12-09 this limitation read "generalisation to other document types is
+   untested". It is no longer untested: the arm selected on internal average
+   precision flags 1,458 of 3,576 known-negative SEC filing paragraphs
+   (0.408), against 149 (0.042) for the EDGAR-trained arm (R-19). What
+   remains untested is the **internal** register — EDGAR confounds "public"
+   with "formal filing prose", and a deployed filter mostly sees ordinary
+   internal email, not 10-K prose.
 4. The people who wrote the labelling guideline also built the system, which
    inflates agreement relative to independent coders.
 5. Single industry in the headline slice.
@@ -732,12 +769,17 @@ would be a red flag** for construct collapse.
    so this is a threshold difference rather than item-level noise. A
    human-human blind sample is still the only thing that can calibrate where
    the threshold should sit, and it is still outstanding.
-9. **No public-negative training corpus was ever built.** The plan had two
-   sources of genuine negatives and used neither: EDGAR is blocked on a contact
-   address, and the UCSF corpus was collected but never wired into training
-   (O-7). Every negative the models saw is generator-written or a real exhibit
-   paragraph a model adjudicated negative. This is also why there is no
-   false-alarm slice.
+9. ~~**No public-negative training corpus was ever built.** EDGAR is blocked
+   on a contact address... This is also why there is no false-alarm slice.~~
+   **SUPERSEDED 2026-12-09 (commits `bcb15c1`, `4e1ecee`).** Struck rather
+   than edited, because the superseded claim is instructive: it was true when
+   written, it became false within hours, and left standing it would have
+   denied the existence of the slice this report now leads with. EDGAR was
+   fetched and supplies 4,296 public negatives for training plus a frozen
+   3,576-paragraph false-alarm slice; UK Companies House adds three daily
+   archives (330 MB, ~247,000 prose paragraphs per archive). **What remains
+   true** is narrower: the UCSF corpus was collected and never trained on
+   (O-7), and labelling it was authorised only on 2026-12-09 (R-20).
 10. **Entity masking is partial.** It catches organisations, products, emails
    and URLs but leaves person names such as `ravi` and `arnie`, so the 0.009
    AUC that masking removes is what *this masker* removes, not the total
@@ -745,6 +787,55 @@ would be a red flag** for construct collapse.
 11. **Only one of five pre-declared comparisons is significant**, and two of
    the five were never run because their arms were cut. The single surviving
    result is that the trained model beats the keyword rule.
+12. **The frozen test set was read twice on 2026-12-09, by two sessions
+   independently** (R-26). One read computed document-homogeneity and length
+   statistics that then informed a decision about synthetic training data
+   (R-21); the other produced a PII-exposure estimate since withdrawn. No
+   label values or paragraph text were examined in the second, and aggregate
+   statistics only in the first. Disclosed rather than left implicit: a
+   reader who discovers it unaided should discount the freeze, and a reader
+   told plainly can weigh what the diagnostics could have leaked. Both
+   breaches took the identical form — *this read is cheap and aggregate, so
+   the rule cannot mean this* — and neither was caught by the session
+   committing it.
+13. **The operating point is sensitive to the split seed** (R-22). The served
+   arm's score correlates with word count at Spearman +0.482, and on the
+   calibration half that fixes its RCPS threshold, **word count alone reaches
+   AUC 0.945** against the served model's 0.960. Re-splitting validation
+   across 200 seeds puts that figure in the upper tail (median 0.807) while
+   the slice the threshold is applied to sits at 0.730; calibration
+   prevalence swings from 0.077 to 0.691 on the seed alone. The threshold is
+   therefore partly split luck. We report the spread rather than re-picking
+   the seed, which would be threshold shopping against a frozen slice. The
+   model is **not** merely a length detector — above 250 words the score
+   reaches 0.985 against length's 0.594 — but a large component of its
+   ranking is length.
+14. **The synthetic generator never controlled paragraph length** (R-24).
+   `LENGTH_BANDS` governs paragraphs per document; nothing governs words per
+   paragraph. The corpus spans [12, 91] words against real paragraphs
+   reaching 59,399, and carries **no length-label signal at all** (AUC 0.495
+   against 0.794 on validation). We did not regenerate, and the reason is a
+   measurement: inside synthetic's own length support sit 170 of 283
+   calibration paragraphs and 4 positives, while 84% of positives lie above
+   91 words. The comparison that would justify regenerating **cannot be
+   computed for want of positives**, and the collapse is a ranking failure
+   (lift 1.68x against 7.16x on identical paragraphs) that no length
+   distribution reaches.
+15. **85-89% of documents carry a single label throughout** (R-21): 72 of 81
+   validation documents, 205 of 242 test documents. The paragraph-level task
+   is substantially a document-level task in this corpus, which is the
+   mechanism behind the ICC of 0.5007 and means a model can score well by
+   recognising documents rather than paragraphs. It also means the
+   length-only baseline's AP of 0.532 is not evidence that length is a useful
+   paragraph feature so much as that the slice's document composition is
+   partly recoverable from length.
+16. **No negative corpus reaches the real long tail** (R-27). Companies House
+   is well matched at the median (25 words against real exhibits' 28, versus
+   EDGAR's 58) but its p90 is 67, while 84% of real positives exceed 91
+   words. EDGAR reaches 716 and Federal Register sits at 34. Combining genres
+   covers more of the range than any one, and **none of them covers the
+   region where the positives actually live** — so in the long-paragraph
+   band, "long" and "positive" remain confounded by the data we have.
 
 ## 5b. Audit findings added 2026-12-09 (adversarial review + literature)
 
