@@ -56,12 +56,22 @@ def _paragraph_shards() -> list:
     twice over — null `doc_id`, and every one of its para_ids looks like a
     duplicate of the shard it annotates. Both failures are artifacts of the
     classification, not of the data, and a harness that cries wolf stops being
-    read. A paragraph shard must therefore carry `text` as well as `para_id`.
+    read.
+
+    A third class appeared with the judge pass: a REVIEW QUEUE such as
+    `synthetic_disagreements.jsonl` carries para_id AND text, because a human
+    has to read the paragraph to adjudicate it, but it is a derived extract.
+    Its para_ids duplicate the shard it came from and it has no `group_id`.
+
+    So the discriminator is `group_id`: `schema.validate` requires it on every
+    paragraph record and forbids it being null, while no derived artifact
+    carries it. That is a property of the contract rather than a list of
+    filenames, so it keeps holding as new artifacts appear.
     """
     shards = []
     for p in _candidate_files():
         columns = _peek_columns(p)
-        if "para_id" in columns and "text" in columns:
+        if {"para_id", "text", "group_id"} <= set(columns):
             shards.append(p)
     return shards
 
