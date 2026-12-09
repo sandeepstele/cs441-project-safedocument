@@ -1,0 +1,124 @@
+{
+  "documents": {
+    "total_units": 22,
+    "ok_units": 21,
+    "failed_units": 1,
+    "by_family": {
+      "A": 11,
+      "B": 11
+    },
+    "by_unit_kind": {
+      "document": 20,
+      "minimal_pair_batch": 2
+    },
+    "mean_attempts": 1.273,
+    "retried_units": 4
+  },
+  "paragraphs": {
+    "total": 200,
+    "label_counts": {
+      "0": 150,
+      "1": 50
+    },
+    "positive_rate": 0.25,
+    "by_family_label": {
+      "A": {
+        "0": 82,
+        "1": 12
+      },
+      "B": {
+        "0": 68,
+        "1": 38
+      }
+    },
+    "by_unit_label": {
+      "document": {
+        "0": 145,
+        "1": 45
+      },
+      "minimal_pair_batch": {
+        "0": 5,
+        "1": 5
+      }
+    },
+    "by_doc_type_label": {
+      "board_update": {
+        "0": 24,
+        "1": 2
+      },
+      "email": {
+        "0": 44,
+        "1": 17
+      },
+      "meeting_notes": {
+        "0": 36,
+        "1": 15
+      },
+      "memo": {
+        "0": 15,
+        "1": 13
+      },
+      "slide_notes": {
+        "0": 20,
+        "1": 1
+      },
+      "status_report": {
+        "0": 11,
+        "1": 2
+      }
+    },
+    "category_counts": {
+      "unreleased_financials": 11,
+      "legal": 10,
+      "personnel": 9,
+      "strategy_ma": 8,
+      "deal_terms": 7,
+      "product_ip": 5
+    },
+    "mean_words": 53.5,
+    "n_companies": 19,
+    "n_groups": 19,
+    "n_templates": 21
+  },
+  "minimal_pairs": {
+    "n_pairs": 5,
+    "pair_paragraphs": 10,
+    "share_of_positives": 0.1,
+    "by_direction": {
+      "secret_source": 4,
+      "public_source": 6
+    }
+  },
+  "banner_balance": {
+    "label0_with_banner": 8,
+    "label0_without": 142,
+    "label1_with_banner": 5,
+    "label1_without": 45,
+    "banner_positive_rate": 0.3846
+  },
+  "quality_control": {
+    "duplicate_paragraphs_dropped": 0,
+    "issues_by_code": {
+      "pair_missing_release_marker": 3,
+      "positive_count_off": 2,
+      "provider_error": 3
+    }
+  },
+  "usage": {
+    "by_model": {
+      "anthropic/claude-haiku-5-5": {
+        "calls": 13,
+        "input_tokens": 42316,
+        "output_tokens": 43084,
+        "cost_usd": 0.0258
+      },
+      "google/gemini-2.5-flash": {
+        "calls": 12,
+        "input_tokens": 22338,
+        "output_tokens": 17670,
+        "cost_usd": 0.0509
+      }
+    },
+    "total_cost_usd": 0.0767
+  }
+}

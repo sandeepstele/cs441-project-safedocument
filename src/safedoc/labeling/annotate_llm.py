@@ -100,8 +100,44 @@ def _parse(raw: str, para_id: str, annotator: str) -> Annotation:
     )
 
 
+#: JSON schema both annotators are constrained to. Schema validity does not
+#: mean the values are right, so `_parse` still checks them, but it removes
+#: the large class of failures where a model answers in prose.
+ANNOTATION_SCHEMA: dict = {
+    "type": "object",
+    "properties": {
+        "label": {"type": "integer", "enum": [0, 1]},
+        "category": {"type": ["string", "null"]},
+        "uncertain": {"type": "boolean"},
+        "reason": {"type": "string"},
+    },
+    "required": ["label", "category", "uncertain", "reason"],
+    "additionalProperties": False,
+}
+
+
+def _first_text_block(response) -> str:
+    """Return the text content of a response, skipping any thinking blocks.
+
+    The Anthropic SDK may put a ThinkingBlock first, which has no `.text`;
+    indexing content[0] blindly raises AttributeError on every call.
+    """
+    for block in response.content:
+        if getattr(block, "type", None) == "text":
+            return block.text
+    for block in response.content:
+        if hasattr(block, "text"):
+            return block.text
+    raise ValueError("no text block in response")
+
+
 class AnthropicAnnotator:
-    """Annotator A. Family: Anthropic."""
+    """Annotator A. Family: Anthropic.
+
+    Determinism comes from the schema constraint and a fixed prompt rather
+    than from a temperature argument: `temperature` was removed from
+    `messages.create` in anthropic 2.x, and passing it raises TypeError.
+    """
 
     name = "llm_a"
 
@@ -116,12 +152,12 @@ class AnthropicAnnotator:
     def annotate(self, para_id: str, text: str) -> Annotation:
         response = self.client.messages.create(
             model=self.model,
-            max_tokens=300,
-            temperature=0,
+            max_tokens=1024,
             system=self._system,
+            output_config={"format": {"type": "json_schema", "schema": ANNOTATION_SCHEMA}},
             messages=[{"role": "user", "content": f"PARAGRAPH:\n{text}"}],
         )
-        return _parse(response.content[0].text, para_id, self.name)
+        return _parse(_first_text_block(response), para_id, self.name)
 
 
 class GeminiAnnotator:
