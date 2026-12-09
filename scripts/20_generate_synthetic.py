@@ -349,7 +349,7 @@ def write_pilot_review(df: pd.DataFrame, path: Path) -> Path:
         for _, row in chunk.iterrows():
             rm = json.loads(row["meta"])
             tag = f"[{row['label']}]"
-            cat = row["label_category"] or "-"
+            cat = row["label_category"] if pd.notna(row["label_category"]) else "-"
             pair = f" pair={rm.get('pair_role')}/{rm.get('pair_direction')}" if rm.get("pair_id") else ""
             lines += [
                 f"  {tag} cat={cat} facts={row['fact_ids']} marker={bool(row['has_author_marker'])}{pair}",

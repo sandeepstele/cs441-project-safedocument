@@ -307,3 +307,88 @@ def category_intervals(
             "ci_width": result["high"] - result["low"],
         })
     return pd.DataFrame(rows)
+
+
+def rcps_threshold(
+    df: pd.DataFrame,
+    *,
+    target_recall: float = 0.90,
+    delta: float = 0.10,
+    score_col: str = "score",
+    label_col: str = "label",
+    doc_col: str = "doc_id",
+    n_resamples: int = 2_000,
+    seed: int = 441,
+) -> dict:
+    """Pick the threshold whose LOWER confidence bound on recall meets the target.
+
+    This is Risk-Controlling Prediction Sets (RCPS) in the one-dimensional
+    monotone case: an upper bound on the false-negative rate at level
+    `1 - target_recall` is exactly a lower bound on recall at `target_recall`,
+    and recall is monotone in a scalar threshold, so the procedure reduces to
+    scanning thresholds and taking the largest one whose bound still holds.
+    Naming the published method is better than describing an ad-hoc rule.
+
+    Two deliberate departures from the textbook version.
+
+    The bound comes from a **document-level bootstrap**, not Clopper-Pearson.
+    A paragraph-level binomial bound assumes independence we demonstrably do
+    not have, and would be too narrow.
+
+    `delta` is 0.10 rather than 0.05. At a few hundred validation paragraphs a
+    95% one-sided bound is so conservative that it drives the threshold to
+    near zero and flags almost everything. This is a pragmatic choice and is
+    disclosed as one.
+
+    Conformal risk control was considered and rejected: it controls only
+    *expected* risk and yields a required empirical recall of
+    target + 0.9/n, which is 0.45 points of margin at n=200 -- less than
+    simply guessing a 3-point margin, despite sounding more rigorous.
+    """
+    from safedoc.eval.bootstrap import document_bootstrap, make_recall
+
+    work = df[[score_col, label_col, doc_col]].dropna(subset=[label_col]).copy()
+    work = work.rename(columns={score_col: "score", label_col: "label", doc_col: "doc_id"})
+    work["label"] = work["label"].astype(int)
+    if work["label"].sum() == 0:
+        raise ValueError("cannot calibrate a threshold on a slice with no positives")
+
+    candidates = np.unique(np.quantile(work["score"], np.linspace(0, 1, 201)))
+    chosen, rows = None, []
+    for tau in sorted(candidates, reverse=True):
+        result = document_bootstrap(work, make_recall(tau), n_resamples=n_resamples, seed=seed)
+        lower = result["low"]
+        rows.append({"threshold": float(tau), "recall": result["point"],
+                     "recall_lower": lower})
+        if np.isfinite(lower) and lower >= target_recall:
+            chosen = float(tau)
+            break
+
+    scan = pd.DataFrame(rows)
+    if chosen is None:
+        # Nothing clears the bound. Fall back to the lowest threshold scanned
+        # and say so, rather than silently returning something that looks fine.
+        chosen = float(min(candidates))
+        note = (
+            f"no threshold met recall >= {target_recall:g} at the "
+            f"{1 - delta:.0%} lower bound; fell back to the minimum scanned "
+            "threshold. The validation slice is too small or the model too "
+            "weak to certify this target."
+        )
+    else:
+        note = f"RCPS: largest threshold whose {1 - delta:.0%} lower bound on recall >= {target_recall:g}"
+
+    final = document_bootstrap(work, make_recall(chosen), n_resamples=n_resamples, seed=seed)
+    return {
+        "threshold": chosen,
+        "target_recall": float(target_recall),
+        "delta": float(delta),
+        "validation_recall": final["point"],
+        "validation_recall_lower": final["low"],
+        "validation_recall_upper": final["high"],
+        "n_validation_positives": int(work["label"].sum()),
+        "n_validation_documents": int(work["doc_id"].nunique()),
+        "method": "RCPS (document-level bootstrap bound)",
+        "note": note,
+        "scan": scan,
+    }

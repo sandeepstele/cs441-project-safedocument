@@ -1,40 +1,39 @@
 # Synthetic generation summary - stage `pilot`
 
-- units attempted: 22 (ok 21, failed 1)
-- units needing a retry: 4 (mean attempts 1.273)
-- paragraphs: 200  positive rate 0.250
-- companies: 19  groups: 19  templates: 21
-- minimal pairs: 5 (10.0% of positives)
+- units attempted: 22 (ok 22, failed 0)
+- units needing a retry: 1 (mean attempts 1.091)
+- paragraphs: 215  positive rate 0.251
+- companies: 22  groups: 22  templates: 22
+- minimal pairs: 6 (11.1% of positives)
 - duplicates dropped: 0
-- cost: $0.0767
+- cost: $0.0762
 
 ## Label counts by family
 
 | family | label 0 | label 1 |
 |---|---|---|
-| A | 82 | 12 |
-| B | 68 | 38 |
+| A | 73 | 28 |
+| B | 88 | 26 |
 
 ## Confidentiality-banner balance
 
 | | banner | no banner |
 |---|---|---|
-| label 0 | 8 | 142 |
-| label 1 | 5 | 45 |
+| label 0 | 7 | 154 |
+| label 1 | 3 | 51 |
 
-P(label=1 | banner present) = 0.3846. A value far from 1.0 is the point: the word 'confidential' must not be a free giveaway.
+P(label=1 | banner present) = 0.3. A value far from 1.0 is the point: the word 'confidential' must not be a free giveaway.
 
 ## Category counts
 
-- deal_terms: 7
+- deal_terms: 11
 - legal: 10
-- personnel: 9
-- product_ip: 5
-- strategy_ma: 8
-- unreleased_financials: 11
+- personnel: 7
+- product_ip: 6
+- strategy_ma: 10
+- unreleased_financials: 10
 
 ## Validation issues (every one logged to results/logs/generation_log.jsonl)
 
-- pair_missing_release_marker: 3
+- positive_count_accepted_off_target: 1
 - positive_count_off: 2
-- provider_error: 3
