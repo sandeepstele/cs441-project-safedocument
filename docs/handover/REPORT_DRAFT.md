@@ -251,11 +251,18 @@ Certification would require a measured 0.933; the best arm measures 0.894.
 
 ### Statistical protocol
 
-Document-level bootstrap (10,000 resamples) for every headline interval, with
-Wilson reported beside it as the labelled independence reference.
+Document-level bootstrap for every headline interval: **5,000 resamples** for
+the training-mix tables this section quotes (`scripts/55_training_mix.py`) and
+2,000 for the single-arm run (`scripts/50_train_evaluate.py`). RCPS thresholds
+use 600 resamples per candidate threshold. (`bootstrap.N_RESAMPLES = 10_000`
+is the module default and no run calls it; quote the caller, not the default.)
 Document-level randomization test (9,999 permutations) as the primary
 comparison; McNemar secondary with its assumption stated. Holm correction
 over exactly five pre-declared comparisons, one metric (F2), one slice.
+
+Wilson is computed as the labelled independence reference in
+`results/tables/detectable_difference.md` (`wilson_half_width_at_target`),
+not alongside each row of the headline interval table.
 
 Justification is empirical: on clustered data the document bootstrap gives an
 interval more than twice the width of a paragraph-level one, and pooled
