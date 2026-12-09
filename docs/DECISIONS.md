@@ -186,6 +186,44 @@ Class weighting stays as a default but is not reported as a separate win.
 
 ## UNDER REVIEW
 
+### R-6. MEASURED: the labelled test sample is document-balanced, not paragraph-random
+*2026-12-09.* Allocating the labelling budget round-robin across documents
+(R-3) buys back most of the clustering penalty, but it is not a free choice
+and the trade has to be stated.
+
+| | Full test slice | Labelled sample |
+|---|---|---|
+| Median paragraph length | 28 words | **55 words** |
+| Positive rate | — | **34.2%** |
+| (validation slice, for contrast) | 27 words | 10.2% |
+
+The mechanism: documents yielding one or two paragraphs tend to yield long
+ones, while documents yielding many tend to yield short ones. Sampling
+uniformly per document therefore over-weights the long-paragraph documents
+relative to the slice, and longer paragraphs disclose more, so the sample's
+prevalence runs above the slice's.
+
+**What this does and does not affect.**
+
+- **Recall is unaffected in kind.** It conditions on the positives, and the
+  sampled positives are drawn across all 242 documents. Recall is the
+  headline, so the headline survives.
+- **Precision is affected.** Precision moves mechanically with prevalence, so
+  the precision measured here describes a document-balanced sample and not
+  the slice as a whole. Every precision figure is therefore printed with the
+  sample prevalence beside it, and the report says which population it
+  describes.
+- **Cross-slice precision comparisons are invalid.** Validation sits at 10.2%
+  positive and the test sample at 34.2%, so their precisions are not
+  comparable. This is the same reason slices are never pooled.
+
+**Why keep the design.** The alternative, a paragraph-random sample, would be
+representative but would concentrate labels in a few large documents, pushing
+the intra-document correlation up and the effective sample size down —
+costing roughly 2.7 points of interval width on the headline recall. Recall
+is the headline and is robust to the choice; precision is reported with its
+prevalence. Stated rather than silently traded.
+
 ### R-5. PROVISIONAL: synthetic-only training transfers very poorly
 *2026-12-09. Single annotator, half of the labelled validation slice. Treat
 the magnitude as real and the exact figures as provisional.*
