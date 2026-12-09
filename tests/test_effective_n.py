@@ -92,7 +92,7 @@ def test_clopper_pearson_lower_is_below_the_point_estimate():
 def _slice(n_docs, pos_per_doc):
     rows = []
     for d in range(n_docs):
-        for _i in range(pos_per_doc):
+        for i in range(pos_per_doc):
             rows.append({"doc_id": f"d{d}", "label": 1, "para_id": f"d{d}:p{i:04d}"})
         rows.append({"doc_id": f"d{d}", "label": 0, "para_id": f"d{d}:p9999"})
     return pd.DataFrame(rows)
