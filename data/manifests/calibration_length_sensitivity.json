@@ -1,7 +1,7 @@
 {
-  "git_commit": "644275069b175bbc211a38d721d1299cbbdcd147",
+  "git_commit": "791dbb337d0ece856e6c0fb58c82402068831826",
   "git_dirty": true,
-  "written_at": "2026-12-09T23:46:07+00:00",
+  "written_at": "2026-12-09T23:47:20+00:00",
   "inputs": [
     "models/tfidf_lr_real-only.joblib",
     "data/processed/paragraphs_exhibits.parquet"

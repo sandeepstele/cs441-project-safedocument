@@ -38,7 +38,7 @@ its operating point is chosen, and removing length costs the score 0.173 AUC.
 |---|---|
 | calib AUC(length → label) | min 0.577 · p25 0.741 · **median 0.807** · p75 0.900 · max 0.989 |
 | calib prevalence | min 0.077 · median 0.141 · **max 0.691** |
-| **SEED = 441 (ours)** | **0.945** — upper tail (84th percentile here; cf measured 91st on a different sweep) |
+| **SEED = 441 (ours)** | **0.945** — upper tail. **Percentile depends on the sweep and must not be quoted alone: 84th (80 seeds, verified here), 90th (200 seeds, cf), 91st (cf's first sweep).** The finding is the upper tail against a published 0.730. |
 | full `val_real` | 0.794 |
 | published test slice | 0.730 |
 
@@ -65,6 +65,15 @@ is that a large component of its ranking is length, not all of it.
 **Caveats, load-bearing:** 32 positives and 41 documents, so every figure is
 noisy; the residualisation is a linear fit on log length, a crude control;
 `tfidf+lr` only, the embedding arms are untested.
+
+**Artifacts:** `scripts/67_calibration_length_sensitivity.py` →
+`results/tables/served_score_length.md`,
+`results/tables/calibration_length_sensitivity.md`,
+`data/manifests/calibration_length_sensitivity.json` (commit `791dbb3`,
+`read_frozen_test_slice: false`). Re-running it on an unchanged corpus
+reproduces both tables bit-identically; only the manifest's commit hash
+moves. The script's own docstring carries the prohibition: it must never be
+used to choose a seed or a split.
 
 **Owner:** session 13 — the split is at `55_training_mix.py:149` and the
 threshold logic is in its files. The diagnostic should cover every arm, not

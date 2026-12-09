@@ -1,7 +1,7 @@
 {
-  "git_commit": "d65f0ffcd4d5f8f65a09b217c326fb6388fde7a1",
+  "git_commit": "791dbb337d0ece856e6c0fb58c82402068831826",
   "git_dirty": true,
-  "written_at": "2026-12-09T23:44:38+00:00",
+  "written_at": "2026-12-09T23:47:19+00:00",
   "inputs": [
     "data/processed/synthetic_train.parquet",
     "data/processed/paragraphs_exhibits.parquet"
