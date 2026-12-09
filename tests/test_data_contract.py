@@ -45,11 +45,25 @@ def _peek_columns(path) -> set[str]:
 def _paragraph_shards() -> list:
     """Files that carry paragraph records.
 
-    A document-level manifest (doc_id, s3_url, sha256 — the download list) is a
-    different artifact with different invariants, so it is excluded here and
-    checked separately below. The discriminator is `para_id`.
+    Two other artifacts live alongside these and must not be swept in.
+
+    A document-level manifest (doc_id, s3_url, sha256 — the download list) has
+    no `para_id` at all, so the column discriminates it.
+
+    An annotation file (`data/interim/labels_*.jsonl`) is harder: it DOES
+    carry `para_id`, because that is what it joins on, but it holds only
+    para_id, label, category and reason. Judged as a paragraph shard it fails
+    twice over — null `doc_id`, and every one of its para_ids looks like a
+    duplicate of the shard it annotates. Both failures are artifacts of the
+    classification, not of the data, and a harness that cries wolf stops being
+    read. A paragraph shard must therefore carry `text` as well as `para_id`.
     """
-    return [p for p in _candidate_files() if "para_id" in _peek_columns(p)]
+    shards = []
+    for p in _candidate_files():
+        columns = _peek_columns(p)
+        if "para_id" in columns and "text" in columns:
+            shards.append(p)
+    return shards
 
 
 def _document_manifests() -> list:
