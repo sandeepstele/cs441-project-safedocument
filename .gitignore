@@ -63,3 +63,10 @@ venv/
 .DS_Store
 .vscode/
 .idea/
+
+# --- Deep-research working notes (kept local) --------------------------------
+# why: 258 KB of literature notes from the 2026-12-09 research pass. The
+# findings that matter are written into docs/; the raw notes are working
+# material, not a deliverable.
+research_notes/
+reports/

@@ -37,8 +37,30 @@ including ten borderline cases decided in advance, are in
 
 **Procedure on real paragraphs.** Two LLM annotators from different families
 (Anthropic, Google) label every paragraph independently, blind to each other,
-under the frozen guideline. Human team members adjudicate every disagreement
-and audit a sample of agreements.
+under the frozen guideline. A stronger model from annotator A's family then
+ruled on every disagreement.
+
+**No human has adjudicated or audited any label.** This supersedes an earlier
+version of this paragraph, which described human adjudication in the present
+tense. The sheets exist and are empty: `ADJUDICATE_test_real_internal.csv`
+(268 rows), `ADJUDICATE_val_real.csv` (209), and both
+`AUDIT_tiebreak_*.csv` (50 each) have **0 rows filled**. The gold label is
+therefore `AND(A, B)` on the 832 paragraphs where the annotators agreed and a
+third model's ruling on the 268 where they did not, and it is **91.6%
+identical to what annotator A alone would have produced** (kappa 0.803). The
+whole two-annotator-plus-adjudicator apparatus moved 92 of 1,100 test labels.
+
+**The adjudicator is not an independent third opinion**, and this is a design
+defect rather than an accident of sampling. It is `claude-opus-5`, the same
+family as annotator A (`claude-haiku-5-5`), so the project's own stated reason
+for using two families — that same-family annotators agree because they share
+pre-training (P-1) — applies to the adjudicator and was not applied. Its
+prompt also shows it both annotators' labels and both rationales, and contains
+a standing instruction restating annotator B's separately diagnosed failure
+mode ("not *does this paragraph contain business information*"). It was told
+which annotator to disbelieve before it saw a paragraph. Measured
+consequence: it resolved 176 of 268 test disagreements (65.7%) toward
+annotator A, and 173 of 209 (82.8%) on validation.
 
 **Procedure on synthetic paragraphs.** The label follows from a checkable rule
 — does this paragraph disclose a fact marked secret on its company's fact

@@ -440,7 +440,7 @@ is only actionable while the design can change. `scripts/56_shortcut_battery.py`
 
 | Probe | Result | Reading |
 |---|---|---|
-| Length only | AUC 0.610 | Weak. Positives are not merely longer. |
+| Length only | AUC 0.610 on val (**UNDER-MEASURED — see below**) | **Superseded.** Ranking by `n_words` directly gives AUC 0.730 / AP 0.532 on the frozen test slice |
 | Keyword only | AUC 0.601, coverage 0.034 | Obvious vocabulary reaches 3.4% of paragraphs. |
 | Label shuffle control | AUC 0.473 | **Passes.** The harness does not leak. |
 | Marker ablation | recall 0.960 -> 0.960, drop **0.000** | Recall does not rest on author-typed markers. |
@@ -458,6 +458,63 @@ keyword `nda` was masking substrings of `agenda`, `Monday` and `standard`. It
 now borrows `KeywordRule._pattern()`. The recall drop was 0.000 both before
 and after, so the conclusion never depended on the bug — but 58 of the 88
 "marker-bearing" paragraphs were not marker-bearing at all.*
+
+### R-15. The annotator disagreement is a threshold difference, not label noise
+
+*2026-12-09.* `scripts/58_annotator_structure.py`, provenance in
+`data/manifests/annotator_structure.json`.
+
+Cohen's kappa is 0.508 on test and 0.353 on validation. Both are close to the
+**maximum attainable given the annotators' own marginals**: kappa_max is 0.544
+and 0.365, so the annotators reach **93.3%** and **96.6%** of what is
+mathematically possible. 96.3% of test disagreements and 99.0% of validation
+disagreements run one direction, and the stricter annotator's positives are
+96.6% / 97.8% nested inside the looser's. McNemar on marginal homogeneity:
+229.5 and 201.1.
+
+**Consequence.** The kappa deficit is a base-rate (marginal) difference, not
+item-level unreliability. The two annotators agree on the ordering of how
+confidential paragraphs are and differ on where they cut. Report it that way,
+with kappa_max beside kappa; a bare kappa read against the Landis & Koch bands
+materially misdescribes these labels. Published human figures on comparable
+judgements sit in the same band (expert government sensitivity reviewers 0.5525,
+ECIR 2014; expert TREC assessors 0.45-0.51), but ours is machine-machine and is
+never presented as a reliability coefficient.
+
+**What this does not license.** No claim that annotator agreement bounds
+achievable precision. That result does not exist and the opposite has been
+simulated (Richie & Cohen 2022). The ceiling argument uses the prevalence
+identity and the flat empirical frontier instead.
+
+### R-16. Adversarial audit, 2026-12-09: eight findings, three claims withdrawn
+
+*2026-12-09.* Full detail in `docs/handover/REPORT_DRAFT.md` section 5b.
+
+Withdrawn or corrected: (1) "primary metric declared before the results" —
+false, AP was adopted at 13:25 after the headline landed at 10:51, F2 is the
+genuinely pre-declared metric; (2) R-8's reading of the adjudicator's lean as
+evidence about which annotator was right — circular, since the adjudicator
+shares annotator A's model family and its prompt restates B's diagnosed failure
+mode; (3) R-13's "length only, AUC 0.610, positives are not merely longer" —
+word count alone gives AUC 0.730 / AP 0.532 on the frozen slice, beating the
+keyword baseline's AP 0.439.
+
+Still open and needing a decision or a re-run, in priority order:
+- The keyword baseline's threshold is a bare literal `0.0001`
+  (`55_training_mix.py:142`), not the RCPS calibration its own docstrings
+  claim. Under the declared procedure it would flag everything and the one
+  Holm-surviving comparison becomes +0.037 F2 rather than +0.491. Either
+  disclose the hand-set operating point or re-run it; the AP contrast against
+  the all-positive floor is the claim that does not depend on this.
+- The design effect uses an arithmetic rather than Kish mean: effective n is
+  approximately 134, not 283.5, and certification needs 0.948, not 0.933.
+- No pre-declared test covers average precision, and
+  `paired_document_bootstrap_difference` is implemented but never called, so
+  every AP claim rests on marginal-interval overlap.
+- `55_training_mix.py` writes no provenance manifest, so by rule 5 the headline
+  tables are not yet quotable.
+- RCPS target was declared at 0.94 (F-5) and run at 0.90; `certified` is
+  computed and discarded.
 
 ### R-14. MEASURED: per-category recall, the U-4 replacement experiment
 *2026-12-09.* Best arm, frozen slice, document-level bootstrap intervals.

@@ -91,19 +91,43 @@ domain and are released in full.
 Encoder swap (all-MiniLM-L6-v2 vs bge-small-en-v1.5) is a design ablation
 chosen on validation data, declared before test.
 
+## Read this first
+
+`docs/handover/REPORT_DRAFT.md` **section 5b** holds the findings of an
+adversarial audit of the evaluation and the labelling pipeline, run on
+2026-12-09, together with a literature pass on LLM-annotated test sets. It
+supersedes several claims made earlier in that document and in
+`docs/DECISIONS.md`. Two things a reader should know before any number here:
+
+- **No human has adjudicated or audited any label.** The gold labels on the
+  real slices are LLM-produced end to end and are 91.6% identical to what one
+  annotator alone would have produced. See `docs/DATA_STATEMENT.md` section 2.
+- **The annotator disagreement is a threshold difference, not noise.** Cohen's
+  kappa of 0.508 is 93.3% of the maximum attainable given the annotators'
+  marginals, and 96.3% of disagreements run one direction.
+  (`scripts/58_annotator_structure.py`.)
+
 ## Evaluation
 
 - Per-slice reporting with prevalence printed beside every number. Slices are
   never pooled.
-- Threshold frozen on **real** validation paragraphs, then the test set is run
-  **once** per pre-declared configuration.
+- Threshold frozen on **real** validation paragraphs. Nine configurations were
+  then scored on the frozen slice in a single pass under one threshold rule.
+  Nothing in the code *enforces* a single pass — the freeze detects edits to
+  the test set, not reads of it — and the arm presented in detail was selected
+  by its average precision on that slice. Stated plainly because an earlier
+  version of this line claimed enforcement.
 - Headline intervals from a **document-level bootstrap**, because paragraphs
   cluster inside documents and paragraph-level intervals are overconfident.
 - Primary significance test is a **document-level randomization test**;
   McNemar reported alongside with its independence assumption stated.
 - Shortcut battery: source probe, length-only and keyword-only models, marker
-  ablation, label-shuffle control — all run **before** the test set is frozen,
-  so the slice design can still change if a probe comes back badly.
+  ablation, label-shuffle control. Designed to run before the freeze; the
+  published tables were regenerated after it, on the same design.
+  **One probe under-measured its own shortcut**: ranking by word count alone
+  reaches AUC 0.730 / AP 0.532 on the frozen slice, against the probe's
+  reported 0.610 on validation. See section 5b of the report draft — a
+  shortcut we report ourselves is a finding; one a reader finds is a defect.
 - Trivial all-positive and all-negative rows in every results table. On the
   closest published task an all-positive baseline beat every trained
   classifier on F1, so a table without that row cannot be read.

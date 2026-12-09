@@ -224,7 +224,18 @@ intervals, a declared threshold rule, and the labelling agreement reported
 beside it. Published work measures this on synthetic data, on a single
 custodian, or not at all.
 
-### Primary metric, declared before the results
+### Primary metric
+
+**Declared after the results were seen, and the record says so.** F2 was
+pre-declared: `significance.PRE_DECLARED_COMPARISONS` is in the tree from
+commit `eee8051` (01:11), before any test scoring. Average precision was
+adopted as the primary summary in `55db0c0` (13:25), after the headline landed
+in `a891c04` (10:51), for the reason recorded in P-7. An earlier draft of this
+section called it "declared before the results"; that was false and `git log
+-S` on the sentence proves it. Both metrics rank the same arm first
+(AP 0.720 and F2 0.7595), so the change did not select a different winner —
+but it did convert a missed recall floor into a non-issue, which is why the
+honest version has to be stated plainly rather than framed as foresight.
 
 **Average precision is the primary metric.** The reason is the deliverable,
 not the numbers: the system puts paragraphs into a human-review queue and
@@ -275,7 +286,21 @@ either.
 
 **Against the original target of recall >= 0.90 at precision >= 0.75: five of
 six trained arms reach the recall. None reaches the precision.** The best is
-0.475. The only configuration near 0.75 is the keyword rule at 0.731, which
+0.475. The only configuration near 0.75 is the keyword rule at 0.731 — whose
+operating point is **hand-set, not calibrated**: `55_training_mix.py:142`
+gives every non-trivial baseline a bare literal threshold of `0.0001`, so the
+keyword rule never went through the RCPS calibration that
+`models/keyword.py:227` and its `predict_proba` docstring both claim for it.
+That matters for the one significant result: the rule matches only 30 of 873
+validation paragraphs (coverage 0.034), so under the declared RCPS procedure
+its recall target is unreachable, the documented fall-back selects the
+smallest candidate threshold, and it flags everything — becoming
+indistinguishable from the all-positive floor at F2 0.722. The pre-declared
+comparison that survives Holm would then be +0.037 F2 rather than +0.491, the
+same order as the two comparisons that returned p = 0.43 and p = 0.49. The
+`tfidf+lr` versus all-positive contrast on **AP** (0.720 against the 0.342
+floor) is the claim that does not depend on this, and is the one to lead with.
+The keyword rule at 0.731 precision, which
 gets there by flagging almost nothing (recall 0.231) — and the trained model
 beats it decisively on F2, the one pre-declared comparison that survives Holm
 correction (adjusted p = 0.0005).
@@ -403,7 +428,7 @@ as a figure.
 | Source probe, raw text | AUC 0.969 | Corpora are separable |
 | Source probe, entities masked | AUC 0.960 | Masking removes 0.009 |
 | OCR noise, exhibits vs UCSF | 1.705 vs 1.724 per 100 tokens | **No gap** |
-| Length only | AUC 0.610 | Positives are not merely longer |
+| Length only | AUC 0.610 on val (**UNDER-MEASURED — see below**) | **Superseded.** Ranking by `n_words` directly gives AUC 0.730 / AP 0.532 on the frozen test slice |
 | Keyword only | AUC 0.601, coverage 0.034 | Obvious words reach 3.4% |
 | Label-shuffle control | AUC 0.473 | **Passes**; harness does not leak |
 | Marker ablation | recall 0.960 → 0.960, drop **0.000** | No reliance on markers |
@@ -528,6 +553,153 @@ would be a red flag** for construct collapse.
 10. **Only one of five pre-declared comparisons is significant**, and two of
    the five were never run because their arms were cut. The single surviving
    result is that the trained model beats the keyword rule.
+
+## 5b. Audit findings added 2026-12-09 (adversarial review + literature)
+
+Added after an adversarial review of the evaluation and the labelling pipeline,
+and a literature pass on LLM-annotated test sets. Numbers here are measured by
+`scripts/58_annotator_structure.py` (provenance in
+`data/manifests/annotator_structure.json`) unless stated.
+
+### The annotator disagreement is a threshold difference, not label noise
+
+This reframes the project's weakest-looking statistic, and it is the single
+most useful thing the audit produced.
+
+| | test | val |
+|---|---|---|
+| Cohen's kappa | 0.508 | 0.353 |
+| **kappa_max given the observed marginals** | **0.544** | **0.365** |
+| **fraction of attainable kappa reached** | **93.3%** | **96.6%** |
+| disagreements running one direction | 258/268 = **96.3%** | 207/209 = **99.0%** |
+| stricter annotator's positives nested in the looser's | **96.6%** | **97.8%** |
+| McNemar chi-square, marginal homogeneity | **229.5** | **201.1** |
+
+Annotator A's positive set is almost a *subset* of annotator B's. The two agree
+on which paragraphs are more confidential and differ on **where they cut**. The
+kappa shortfall is therefore almost entirely a marginal (base-rate) difference
+and almost none of it is item-level noise — the named phenomenon is the bias
+paradox of Cohen's kappa (Feinstein & Cicchetti 1990), and in signal-detection
+terms a criterion shift rather than a sensitivity difference.
+
+**Against published human agreement on comparable judgements**, 0.508 is
+unremarkable: expert UK government sensitivity reviewers reached Cohen's
+kappa 0.5525 on 150 double-judged records (McDonald, Macdonald & Ounis, ECIR
+2014); expert TREC assessors 0.45-0.51 (Voorhees 2000, recomputed by Webber
+2012); two FOIA-expert attorneys on paragraph-level deliberative-process
+privilege 0.67 (Baron, Sayed & Oard, ACM JOCCH 2021); and twelve trained law
+students on the Text Anonymization Benchmark's "confidential attribute" 0.30
+*at 0.97 observed agreement* (Pilan et al., Computational Linguistics 2022).
+Our figure is machine-machine and is **not** comparable like-for-like to any of
+these; it is reported beside them as context, never as a reliability
+coefficient.
+
+**What this does not license.** We do not claim annotator agreement bounds
+achievable precision. No such result exists, and the opposite has been argued
+and simulated (Boguslav & Cohen 2017; Richie & Cohen 2022, which shows models
+can exceed inter-annotator agreement). The ceiling argument rests on the
+prevalence identity and the flat empirical frontier below, not on kappa.
+
+### The precision ceiling claim, tightened
+
+The claim is that **no published result on real documents reaches recall >= 0.90
+with precision >= 0.75 at paragraph or passage level by automatic
+classification**. All three qualifiers are load-bearing: TREC Legal 2008
+reports roughly 80% on both, but at document level, on responsiveness rather
+than confidentiality, and with a human-in-the-loop Topic Authority.
+
+Evidence, strongest first:
+
+1. **Three method generations, one real corpus, no movement.** Bag-of-words and
+   SVM (Baron et al. 2021, best in-domain F1 0.835) to BERT at sentence level
+   (Branting et al., *AI & Law* 2023/2025, balanced accuracy 0.72-0.80) to
+   frontier-LLM pipelines (Larooij & Graus 2026, 19 operating points at 29%
+   prevalence, best recall **0.808 at precision 0.554**). Balanced F1 goes
+   0.72 to 0.72. Our recall of 0.894 is above every LLM operating point they
+   report.
+2. **The prevalence identity.** An all-positive classifier's precision equals
+   prevalence exactly. P >= 0.75 at R >= 0.90 therefore demands ~2.2x chance
+   precision at our 34.2%, against 1.5x at the 50.8% prevalence where the
+   closest near-miss sits (Baron et al., SVM, P 0.802 / R 0.872, N = 447).
+   Across ~30 published operating points on that corpus the maximum precision
+   at R >= 0.90 is **0.668**.
+3. **Cross-task replication.** On the Text Anonymization Benchmark, RoBERTa
+   reaches recall 0.906 at precision 0.441 and Presidio precision 0.761 at
+   recall 0.707. Different corpus, different unit, same failure shape.
+
+Honest calibration: our lift over the trivial baseline (0.475/0.342 = **1.39x**)
+is mid-range, not best — Baron et al.'s BIO reaches 1.93x at recall 0.942. And
+**no published work on this task reports average precision**, so our AP 0.720
+has no comparator and is not presented as best-in-class.
+
+One unclosed risk: Giannella et al. 2024, "Improving Automated Detection of
+FOIA Deliberative Process Privilege Content" (ACM 10.1145/3651226) is
+paywalled and unread. It is explicitly about improving the numbers above on the
+same corpus and is the most likely location of a counterexample.
+
+### Further limitations the audit established
+
+9. **The adjudicator is not independent.** Same model family as annotator A,
+   sees both annotators' labels and rationales, and its prompt carries a
+   standing instruction restating annotator B's diagnosed failure mode. It
+   resolved 65.7% of test disagreements (82.8% on validation) toward
+   annotator A. Any reading of that lean as evidence about which annotator was
+   right is circular, and R-8's conclusions on that point are withdrawn.
+10. **Only the disagreements were adjudicated.** 832 of 1,100 test paragraphs
+    (76%) carry `AND(A, B)` and were never reviewed by a third opinion. Because
+    a positive requires both annotators to agree and A's rate is 26.4% against
+    B's 48.9%, **A is the binding constraint on the entire positive class**: any
+    content type A systematically misses is permanently a negative, which
+    inflates recall (an undiscovered positive cannot be a false negative) and
+    deflates precision.
+11. **Length is an unreported confound that beats a reported baseline.**
+    Ranking paragraphs by word count alone gives **AUC 0.730 and AP 0.532** on
+    the frozen test slice, against the keyword rule's AP 0.439 and the 0.342
+    prevalence floor. Prevalence by length quintile runs 0.115 to 0.614. The
+    published length-only probe reported AUC 0.610, on validation and with an
+    unscaled logistic fit over counts spanning 8 to 59,399; it under-measured
+    the shortcut it exists to detect. Root cause: `segment.py` splits on blank
+    lines only, so documents whose extracted text has none survive as a single
+    "paragraph" — the longest in the test slice is **25,897 words**, and 232
+    paragraphs exceed 200 words.
+12. **The clustering penalty is understated.** The design effect uses the
+    arithmetic mean of positives per document where unequal clusters require
+    the Kish mean. Positives per document are heavily skewed (max 25), so
+    effective n is approximately **134, not 283.5**, and certifying recall 0.90
+    would need a measured **0.948, not 0.933**. Independently corroborated by
+    the project's own bootstrap, whose half-width implies a design effect of
+    2.2 against the 1.326 reported. The conclusion ("cannot certify") is
+    unchanged; the claim that the clustering penalty is mild is withdrawn.
+13. **A quarter of the headline slice was never confidential.** 17 of 242 test
+    documents are public-register material — Microsoft earnings-call
+    transcripts, published Inside AdWords blog posts, SEC filing text, news
+    and court filings — contributing 279 paragraphs (25.4%) at 0.075
+    prevalence against 0.432 for the remainder. The slice is a two-population
+    mixture and its single headline prevalence describes neither population.
+14. **Production artifacts survive into the frozen test text.** 30 test
+    paragraphs (2.7%) still carry a Bates-style production ID, at **93.3%
+    positive prevalence** against 32.5% elsewhere — a higher-precision rule
+    than any model reported here. OCR corruption defeats the literal-prefix
+    patterns (`G00G` with zeros, `GOO,G` with a comma, `GOOG--DOJ`). A further
+    87 paragraphs carry a `[REDACTED]` placeholder at 60.9% prevalence, and
+    `strip_redaction_placeholders` has no caller outside the test suite.
+15. **Pre-training contamination is visible, not hypothetical.** These are
+    among the most-publicised exhibits of the decade. Of annotator A's 1,100
+    test rationales, 12.4% name the defendant company and 6.4% assert the
+    public status of content ("publicly available", "widely reported") — one
+    says the paragraph "reads like a litigation exhibit". The guideline permits
+    a negative only when *the paragraph's own text* shows the information was
+    public; the annotators are instead recalling it. The headline is therefore
+    an upper bound for an uncontaminated corpus.
+16. **`group_id` does not link document families.** `deduplicate` runs before
+    `assign_groups` and removes the second copy of any repeated text, so the
+    family-linking branch is unreachable and `group_id` collapses to
+    company-plus-document: 0 of 323 exhibit groups span more than one document.
+    Leakage was checked independently and is absent (no group, document or
+    near-duplicate straddles train and test; one TF-IDF cosine pair above 0.8,
+    public boilerplate labelled 0 on both sides), but the protection comes from
+    de-duplication rather than from grouping, and three docstrings claim
+    otherwise.
 
 ## 6. Checklist
 

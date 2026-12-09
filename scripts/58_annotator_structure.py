@@ -1,0 +1,231 @@
+"""Characterise WHY the two LLM annotators disagree, not just how much.
+
+Produces:
+    results/tables/annotator_structure.{csv,md}   per slice, the full 2x2 and
+                                                  the structure statistics
+    data/manifests/annotator_structure.json       verdict + provenance
+
+Reads:
+    data/interim/labels_{slice}_llm_a.jsonl
+    data/interim/labels_{slice}_llm_b.jsonl
+    data/interim/tiebreak_{slice}.jsonl
+
+Called by: nobody automatically; run it after 45_agreement.py and 47_tiebreak.py.
+
+Why this exists
+---------------
+`45_agreement.py` reports Cohen's kappa, which answers "how much do the two
+annotators agree". On this corpus that number is 0.508, and read against the
+Landis & Koch bands alone it looks like weak labels. It is not: the kappa
+shortfall is almost entirely a difference in the two annotators' MARGINALS --
+where each one puts its cut -- and almost none of it is item-level noise.
+
+This script measures that distinction, because the two have opposite
+consequences. Item-level noise means the labels are unreliable. A marginal
+difference means the annotators agree about the ordering of how confidential
+paragraphs are and disagree about the threshold, which is a calibration
+problem with a calibration fix.
+
+# why: the statistics here are standard but rarely reported together.
+# - kappa_max is the largest kappa attainable GIVEN the observed marginals
+#   (Cohen 1960; the construction is to maximise the agreeing cells subject to
+#   fixed row and column totals). kappa/kappa_max is therefore the fraction of
+#   achievable agreement actually attained. A high ratio with a low kappa says
+#   "the ceiling is low", not "the raters are noisy".
+# - McNemar on the two off-diagonal cells tests marginal homogeneity. A large
+#   chi-square is a formal rejection of "both annotators call positive at the
+#   same rate" and is the signature of a criterion shift.
+# - The bias index (Byrt, Bishop & Carlin 1993) is |b-c|/n, the magnitude of
+#   that marginal difference; PABAK is the prevalence- and bias-adjusted kappa,
+#   reported alongside so a reader can see how much of the kappa deficit the
+#   adjustment removes.
+# - Nesting: the share of the stricter annotator's positives contained in the
+#   looser one's. Near-total nesting is what distinguishes "same ordering,
+#   different cut" from "genuinely different judgements".
+#
+# why: this is a MACHINE-MACHINE analysis throughout. None of it is an
+# inter-annotator reliability coefficient for the project's labels, and it is
+# kept rigidly separate from any human-human figure, per CLAUDE.md. The script
+# never touches data/interim/RELIABILITY_SAMPLE_*.csv.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
+
+from freeze_lib import git_commit  # noqa: E402
+
+from safedoc import schema  # noqa: E402
+from safedoc.config import INTERIM, MANIFESTS, PROCESSED  # noqa: E402
+from safedoc.eval.report import save_table  # noqa: E402
+
+SLICES = ("test_real_internal", "val_real")
+
+
+def structure(a: pd.Series, b: pd.Series) -> dict:
+    """Every structure statistic for one pair of binary annotator label series.
+
+    Args:
+        a: annotator A's labels, indexed compatibly with `b`.
+        b: annotator B's labels.
+
+    Returns:
+        A flat dict of counts and statistics, JSON-safe.
+    """
+    n = len(a)
+    both_pos = int(((a == 1) & (b == 1)).sum())
+    a_only = int(((a == 1) & (b == 0)).sum())
+    b_only = int(((a == 0) & (b == 1)).sum())
+    both_neg = int(((a == 0) & (b == 0)).sum())
+
+    a_pos, b_pos = both_pos + a_only, both_pos + b_only
+    po = (both_pos + both_neg) / n
+    pe = (a_pos / n) * (b_pos / n) + ((n - a_pos) / n) * ((n - b_pos) / n)
+    kappa = (po - pe) / (1 - pe)
+
+    # why: kappa_max holds the marginals fixed and makes the agreeing cells as
+    # large as they can be, which is min() of each matching pair of totals.
+    max_agree = (min(a_pos, b_pos) + min(n - a_pos, n - b_pos)) / n
+    kappa_max = (max_agree - pe) / (1 - pe)
+
+    discordant = a_only + b_only
+    # why: no continuity correction. With 268 discordant pairs the exact and
+    # asymptotic tests agree to many decimal places, and the uncorrected
+    # statistic is what the bias-index literature reports alongside.
+    mcnemar_chi2 = (b_only - a_only) ** 2 / discordant if discordant else 0.0
+
+    stricter, looser = ("A", "B") if a_pos <= b_pos else ("B", "A")
+    s_pos = min(a_pos, b_pos)
+    return {
+        "n": n,
+        "both_positive": both_pos,
+        "a_only_positive": a_only,
+        "b_only_positive": b_only,
+        "both_negative": both_neg,
+        "a_positive_rate": round(a_pos / n, 4),
+        "b_positive_rate": round(b_pos / n, 4),
+        "raw_agreement": round(po, 4),
+        "cohen_kappa": round(kappa, 4),
+        "kappa_max_given_marginals": round(kappa_max, 4),
+        "fraction_of_attainable_kappa": round(kappa / kappa_max, 4) if kappa_max else None,
+        "n_discordant": discordant,
+        "discordant_one_directional_share": round(max(a_only, b_only) / discordant, 4)
+        if discordant else None,
+        "mcnemar_chi2_marginal_homogeneity": round(mcnemar_chi2, 2),
+        "bias_index": round(abs(b_only - a_only) / n, 4),
+        "pabak": round(2 * po - 1, 4),
+        "stricter_annotator": stricter,
+        "stricter_positives_nested_in_looser": round(both_pos / s_pos, 4) if s_pos else None,
+    }
+
+
+def tiebreak_lean(merged: pd.DataFrame, tb: pd.DataFrame) -> dict:
+    """How the adjudicator resolved the disagreements, relative to each annotator.
+
+    Args:
+        merged: frame with `para_id`, `label_a`, `label_b`.
+        tb: tie-break frame with `para_id` and `label`.
+
+    Returns:
+        Counts and the share resolved toward the stricter annotator.
+
+    # why: the adjudicator for this project is a stronger model from the SAME
+    # family as annotator A. Because the disagreements are nearly all
+    # one-directional, a same-lineage adjudicator inheriting A's cut point
+    # would resolve them toward A by construction, and the resulting gold
+    # prevalence would sit near A's rather than between the two. Measuring the
+    # lean is the only way to show whether that happened, so it is reported
+    # beside the structure statistics rather than left as an assumption.
+    """
+    d = merged.merge(tb[["para_id", "label"]].rename(columns={"label": "label_tb"}),
+                     on="para_id", how="inner")
+    d = d[d["label_a"] != d["label_b"]]
+    if d.empty:
+        return {"n_adjudicated": 0}
+    toward_a = int((d["label_tb"] == d["label_a"]).sum())
+    toward_b = int((d["label_tb"] == d["label_b"]).sum())
+    a_pos = int((merged["label_a"] == 1).sum())
+    b_pos = int((merged["label_b"] == 1).sum())
+    stricter_is_a = a_pos <= b_pos
+    return {
+        "n_adjudicated": len(d),
+        "resolved_toward_a": toward_a,
+        "resolved_toward_b": toward_b,
+        "resolved_toward_stricter_share": round(
+            (toward_a if stricter_is_a else toward_b) / len(d), 4),
+    }
+
+
+def main() -> int:
+    """Compute the structure statistics for every slice and write them out."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.parse_args()
+
+    rows, verdicts = [], {}
+    for sl in SLICES:
+        a_path = INTERIM / f"labels_{sl}_llm_a.jsonl"
+        b_path = INTERIM / f"labels_{sl}_llm_b.jsonl"
+        if not (a_path.exists() and b_path.exists()):
+            print(f"skipping {sl}: annotator files absent")
+            continue
+        a = pd.read_json(a_path, lines=True)[["para_id", "label"]]
+        b = pd.read_json(b_path, lines=True)[["para_id", "label"]]
+        m = a.merge(b, on="para_id", suffixes=("_a", "_b"))
+
+        # why: the slice-level results-integrity test requires a prevalence or
+        # positive count beside every rate in a per-slice table, and it is
+        # right to: an annotator's positive RATE is unreadable without the
+        # adjudicated base rate to compare it against. Read from the frozen
+        # parquet rather than recomputed, so this table cannot drift from it.
+        gold = schema.read(PROCESSED / "paragraphs_exhibits.parquet")
+        g = gold[(gold["slice"] == sl) & gold["label"].notna()]
+        row = {
+            "slice": sl,
+            "n_positive": int((g["label"] == 1).sum()),
+            "prevalence": round(float((g["label"] == 1).mean()), 4) if len(g) else None,
+            **structure(m["label_a"], m["label_b"]),
+        }
+        tb_path = INTERIM / f"tiebreak_{sl}.jsonl"
+        if tb_path.exists():
+            row.update(tiebreak_lean(m, pd.read_json(tb_path, lines=True)))
+        rows.append(row)
+        verdicts[sl] = row
+
+    if not rows:
+        print("no annotator files found; nothing written")
+        return 1
+
+    table = pd.DataFrame(rows)
+    save_table(table, "annotator_structure",
+               caption="Why the two LLM annotators disagree: marginal structure, "
+                       "not item-level noise (machine-machine; NOT a reliability "
+                       "coefficient)")
+
+    out = MANIFESTS / "annotator_structure.json"
+    out.write_text(json.dumps({
+        "script": "scripts/58_annotator_structure.py",
+        "run_at": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
+        "git_commit": git_commit(),
+        "is_reliability_coefficient": False,
+        "caveat": ("Machine-machine agreement between two LLM annotators. Not an "
+                   "inter-annotator reliability coefficient and not comparable to a "
+                   "human-human figure."),
+        "slices": verdicts,
+    }, indent=2) + "\n", encoding="utf-8")
+
+    print(table.to_string(index=False))
+    print(f"\nprovenance -> {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
