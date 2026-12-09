@@ -1,8 +1,11 @@
 # SafeDocument — report draft
 
 Content draft for the course report template. Section headings map to the
-grading rubric. `[[NUMBER]]` marks a value the pipeline fills in; run
-`scripts/50_train_evaluate.py` and read `results/tables/`.
+grading rubric. Every figure below is filled in from the frozen test set and
+traceable to a table in `results/tables/`; the script that produced each is
+named beside it. Regenerate with `scripts/55_training_mix.py` (headline,
+per-category, per-source, significance) and `scripts/56_shortcut_battery.py`
+(diagnostics).
 
 Do not paste this file as-is — the course has its own template. This is the
 argument and the prose; move it across.
@@ -112,15 +115,28 @@ sounding more rigorous.
 
 ### Sources and collection
 
-| Slice | Source | Documents | Paragraphs |
-|---|---|---|---|
-| Train | LLM-generated, attribute grid + per-company fact sheets | [[N]] | [[N]] |
-| Train | UCSF Industry Documents (McKinsey, Mallinckrodt) | 251 | 659 |
-| Train | SEC EDGAR filing text | [[N]] | [[N]] |
-| Validation | Held-out trial exhibits | 85 | 651 |
-| **Test — real internal** | **U.S. v. Google trial exhibits** | **248** | **2,904** |
-| Test — real public | 2025-26 EDGAR filings | [[N]] | [[N]] |
-| Test — synthetic | Unseen companies, held-out generator | [[N]] | [[N]] |
+| Slice | Source | Documents | Paragraphs | Positive |
+|---|---|---|---|---|
+| Train | LLM-generated, attribute grid + per-company fact sheets | 40 | 4,053 | labelled by generator |
+| Train | UCSF Industry Documents (McKinsey, Mallinckrodt) | 247 | 648 | unlabelled, negatives |
+| Train | SEC EDGAR filing text | — | — | **not collected** |
+| Validation | Held-out trial exhibits | 81 | 873 | 125 (14.3%) |
+| **Test — real internal** | **Antitrust trial exhibits** | **242** | **1,100** | **376 (34.2%)** |
+| Test — real public | 2025-26 EDGAR filings | — | — | **not collected** |
+| Test — synthetic | Unseen companies, held-out generator | 10 | 434 | 138 (31.8%) |
+| (unsampled remainder) | Extracted but not labelled | — | 1,570 | — |
+
+Two planned slices were **not collected**, and the report should say so rather
+than omit the rows. Both needed SEC EDGAR, which requires a real contact
+address on every request; the address is a third-party disclosure and was left
+for the project owner to set. The cost is that the **false-alarm slice is
+missing** — there is no all-negative public corpus in the results, so the
+false-positive rate is measured only within the exhibit slices. That is a real
+gap in the evidence, not a formality.
+
+The headline slice is drawn from three cases (U.S. v. Google 2020 and 2023,
+FTC v. Microsoft), not one. Per-source behaviour is reported in §4 because
+their prevalence differs by a factor of seven.
 
 All downloaded by script from public endpoints; no login, polite rate limits.
 The UCSF opioid archive is **training only**, because it entered an ML
@@ -140,7 +156,9 @@ every paragraph blind. Attribute grid over document type, department,
 seniority, tone, length, industry, category and confidential share including
 genuine zero-share documents.
 
-Cost: **[[COST]]**. Pilot of 20 documents read in full before the bulk run.
+Cost: **about $1.65** in API spend across generation, the blind judge pass,
+both annotation passes and all tie-breaking. Pilot of 20 documents read in
+full before the bulk run.
 
 ### Curation
 
@@ -157,6 +175,13 @@ because a real user's document does contain it; we report a masked ablation.
 one word, **zero reaching prose length**. That bounds over-stripping as a
 measured quantity, not a caveat.
 
+*Traceability gap, disclosed: these four figures came from an ad-hoc run.
+`eval/strip_audit.py` has no importer in `src/`, `scripts/` or `tests/`, so no
+script and no commit produced `strip_audit_*.csv`. The numbers are consistent
+with the committed tables of that name, but under this project's own rule 6
+they are not yet traceable, and the report should either wire the audit into a
+script before quoting them or quote them as indicative.*
+
 Splits are group-aware on `group_id`, which links documents sharing text, so
 an email thread cannot straddle a boundary. Test set frozen with a hash
 before any model was fitted.
@@ -165,10 +190,47 @@ before any model was fitted.
 
 ### Headline result
 
-> **[[FILL FROM results/tables/headline_results.md]]**
+Frozen test slice: **1,100 paragraphs, 242 documents, 376 positive
+(prevalence 34.2%)**, digest `c7aa27d9b906`. Thresholds fixed on real
+validation paragraphs by RCPS. Intervals are document-level bootstraps.
+(`results/tables/training_mix_{results,intervals}.md`.)
+
+| Model | Recall | Precision | AP |
+|---|---|---|---|
+| all-positive (floor) | 1.000 | 0.342 [0.273, 0.424] | 0.342 |
+| all-negative (floor) | 0.000 | — | 0.342 |
+| keyword rule | 0.231 [0.129, 0.348] | **0.731** [0.545, 0.869] | 0.439 |
+| tfidf+lr, synthetic-only | 0.981 [0.967, 0.994] | 0.367 [0.295, 0.451] | 0.496 [0.381, 0.626] |
+| embed+mlp, synthetic-only | 0.949 [0.921, 0.973] | 0.358 [0.285, 0.445] | 0.456 [0.347, 0.579] |
+| tfidf+lr, mixed | 0.928 [0.894, 0.957] | 0.417 [0.340, 0.504] | 0.708 [0.615, 0.796] |
+| embed+mlp, mixed | 0.918 [0.886, 0.946] | 0.423 [0.343, 0.515] | 0.656 [0.541, 0.771] |
+| **tfidf+lr, real-only** | 0.894 [0.845, 0.939] | **0.475** [0.389, 0.573] | **0.720** [0.639, 0.800] |
+| embed+mlp, real-only | **0.989** [0.976, 1.000] | 0.375 [0.304, 0.459] | 0.696 [0.599, 0.800] |
+
+**Against the target of recall >= 0.90 at precision >= 0.75: five of six
+trained arms meet the recall. None meets the precision.** The best is 0.475.
+The only configuration near 0.75 is the keyword rule at 0.731, which gets
+there by flagging almost nothing (recall 0.231).
+
+**The headline sentence of the report.** No configuration is usable as an
+automatic filter. At an operating point that catches ~90% of confidential
+paragraphs, roughly one flag in two is a false alarm. That is the honest
+answer to "does this work?", and it is why the demo flags paragraphs for a
+human and reports a proportion rather than returning a verdict. State this as
+the result, not as a shortfall: the planning research inferred precision of
+0.4-0.65 at recall near 0.90 from neighbouring published tasks before any of
+our own data was labelled, and the measurement landed inside it.
+
+**Lower than the provisional figures, and the reason is reportable.** An
+earlier run scored only the 832 paragraphs both annotators agreed on and put
+the best arm at AP 0.811. The frozen set gives 0.720. The agreed-only subset
+is biased easy by construction, because the 268 disagreements are precisely
+the hard cases. That 0.09 gap measures how much a convenience subset flatters
+a model.
 
 Report each slice separately with prevalence beside every rate. Slices are
-never pooled: precision moves mechanically with the class ratio.
+never pooled: precision moves mechanically with the class ratio, and
+§"Per-source" below is what happens when that rule is ignored.
 
 ### State the headline as a measurement, not a certification
 
@@ -177,9 +239,14 @@ To claim recall ≥ 0.90 at one-sided 95% on 150 positives requires a measured
 about 68 and the requirement rises to 0.971. Across the plausible range of ρ
 this slice cannot certify the target under any design.
 
-So: *"measured recall [[R]], 95% CI [[CI]] from a document-level bootstrap;
-the slice is too small to establish the 0.90 floor at conventional
-confidence."*
+So, with the measured values: *"recall 0.894, 95% CI [0.845, 0.939] from a
+document-level bootstrap over 242 documents; the slice is too small to
+establish the 0.90 floor at conventional confidence."*
+
+The clustering penalty is measured, not assumed: 376 positives at 2.17 per
+document, ICC 0.278, variance inflation 1.326, effective n 283.5 of 376.
+Certification would require a measured 0.933; the best arm measures 0.894.
+(`results/tables/detectable_difference.md`.)
 
 ### Statistical protocol
 
@@ -194,29 +261,127 @@ interval more than twice the width of a paragraph-level one, and pooled
 McNemar rejected a true null in 11-27% of simulated runs where each model had
 document-level strengths.
 
+**Results of the pre-declared tests** (`results/tables/significance_tests.md`,
+`holm_correction.md`):
+
+| Comparison | F2 difference | p (randomization) | Holm-adjusted | Significant |
+|---|---|---|---|---|
+| tfidf+lr real-only vs keyword rule | +0.491 | 0.0001 | **0.0005** | **Yes** |
+| embed+mlp vs tfidf+lr (real-only) | −0.015 | 0.429 | 1.000 | No |
+| mixed vs synthetic-only | +0.011 | 0.488 | 1.000 | No |
+| fusion vs best single | not run (cut) | 1.0 | 1.000 | No |
+| bge-small vs MiniLM | not run (cut) | 1.0 | 1.000 | No |
+
+**The family was kept at five.** Two comparisons were cut after declaration
+but before the test set was unblinded, and they enter at p = 1.0 — not run,
+therefore not rejected. Shrinking the family to three after seeing the data
+would have loosened Holm on exactly the comparisons that remained.
+
+**What this establishes, precisely.** The trained model beats the keyword rule.
+That is the only comparison of the five that survives correction. Model family
+is not distinguishable, as predicted in advance from the power arithmetic.
+
+**And one claim it corrects.** Average precision separates the training mixes
+with non-overlapping intervals, but F2 at the frozen threshold does not
+(p = 0.49). Both are true, and the resolution is not a fudge: average
+precision measures the whole ranking, while F2 at a calibrated threshold is
+dominated by recall, and every arm already exceeds 0.92 recall. The defensible
+statement is that the training mix buys a better **ordering** of paragraphs —
+which is what a human-review queue actually consumes — and does not measurably
+change F2 at one operating point.
+
+**The secondary test demonstrates why the primary one is clustered.** On the
+embedding-vs-TF-IDF comparison McNemar's mid-p returns **p = 2.8e-36** where
+the randomization test returns **0.43**. McNemar treats 313 discordant
+paragraphs as independent trials when they sit inside 242 documents at
+ICC 0.278, so it manufactures overwhelming significance for a 0.015 F2
+difference. The protocol predicted this from simulation before the data
+existed; this is the same failure on real data, and it belongs in the report
+as a figure.
+
 ### Shortcut diagnostics — run before the freeze
 
-| Probe | Result |
-|---|---|
-| Source probe, raw text | AUC 0.973 |
-| Source probe, entities masked | AUC 0.965 |
-| OCR noise, exhibits vs UCSF | 1.705 vs 1.724 per 100 tokens — **no gap** |
-| Length-only | [[N]] |
-| Keyword-only | [[N]] |
-| Label-shuffle control | must be ≈ 0.5 |
-| Marker ablation | [[N]] |
+| Probe | Result | Reading |
+|---|---|---|
+| Source probe, raw text | AUC 0.969 | Corpora are separable |
+| Source probe, entities masked | AUC 0.960 | Masking removes 0.009 |
+| OCR noise, exhibits vs UCSF | 1.705 vs 1.724 per 100 tokens | **No gap** |
+| Length only | AUC 0.610 | Positives are not merely longer |
+| Keyword only | AUC 0.601, coverage 0.034 | Obvious words reach 3.4% |
+| Label-shuffle control | AUC 0.473 | **Passes**; harness does not leak |
+| Marker ablation | recall 0.960 → 0.960, drop **0.000** | No reliance on markers |
 
-**Interpretation.** The slices are separable, but by subject matter, not by
-artifacts — masking removes only 0.008 AUC and what remains is `revenue`,
-`ad`, `search`. This bounds **generalisation**, not the headline: the
-headline slice is exhibits only, so both classes share documents, companies
-and text pipeline. Text quality is measurably not a confound, which is a
-useful null.
+`results/tables/source_probe.md` and `shortcut_battery.md`, from
+`scripts/56_shortcut_battery.py`; run on unfrozen paragraphs, since two probes
+refit on the rows they score.
+
+**Interpretation.** The two corpora are separable, but largely by subject
+matter rather than by collection artifacts: masking organisations, products,
+emails and URLs removes only 0.009 AUC, and what remains is `ad`, `revenue`,
+`search`, `competition` against `opioid`, `pharma`. State one caveat honestly
+— the masking is partial, and the surviving features include person names
+(`ravi`, `arnie`, `rob`) that it does not catch, so the residual is subject
+matter *plus* unmasked names, not subject matter alone.
+
+This bounds **generalisation**, not the headline: the headline slice is
+exhibits only, so both classes share documents, companies and text pipeline.
+
+Two results here are worth more than the source probe. **Text quality is
+measurably not a confound** — a useful null, and confirmed independently by
+the per-source precision breakdown below. And **the marker ablation costs zero
+recall**, which is the direct evidence that the label leak found mid-project
+(Bates residue drove prevalence to 88.9% before the cleaning fixes) is
+actually closed.
 
 ### Per-category recall
 
-Six categories, document-bootstrap intervals, raw counts beside every rate.
-Descriptive, deliberately **not** Holm-corrected.
+Best arm, frozen slice, document-bootstrap intervals, raw counts beside every
+rate. Descriptive and deliberately **not** Holm-corrected.
+(`results/tables/per_category_{results,intervals}.md`.)
+
+| Category | Positives | Recall | 95% interval | Share |
+|---|---|---|---|---|
+| deal_terms | 66 | 0.970 | [0.921, 1.000] | 17.6% |
+| unreleased_financials | 53 | 0.925 | [0.833, 0.984] | 14.1% |
+| legal | 26 | 0.923 | [0.800, 1.000] | 6.9% |
+| strategy_ma | 120 | 0.900 | [0.839, 0.959] | 31.9% |
+| product_ip | 104 | 0.808 | [0.714, 0.898] | 27.7% |
+| personnel | 7 | 1.000 | [1.000, 1.000] | 1.9% |
+
+`product_ip` is the weakest category and the second largest — 104 of 376
+positives — and its interval does not overlap `deal_terms`, making it the one
+per-category gap that is not obviously noise. Offered as a hypothesis, not a
+finding: unreleased product and roadmap language reads most like ordinary
+technical discussion, while deal terms and financials carry numbers and named
+counterparties.
+
+`personnel` must not be read as a result. Seven positives, and a
+document-resampling bootstrap returns a zero-width interval at 1.000 because
+all seven are caught in every resample. That is a degenerate interval, not a
+perfect classifier. The row stays because dropping a category for being
+inconvenient is worse than showing why it is uninformative.
+
+### Per-source precision, and why slices are never pooled
+
+| Source | Prevalence | Precision | Recall | Precision / own floor |
+|---|---|---|---|---|
+| doj_google_2020 | 0.344 | 0.464 | 0.875 | 1.35x |
+| doj_google_2023 | 0.463 | 0.568 | 0.915 | 1.23x |
+| ftc_microsoft | 0.063 | 0.096 | 0.625 | **1.54x** |
+
+This tests a specific alternative explanation for the precision miss: FTC
+Microsoft exhibits have much worse text layers (the per-document usability
+gate rejected 88 of 124 of them, against 14 of 220 for DOJ 2020), and a bad
+text layer could manufacture false positives.
+
+**It does not.** FTC Microsoft has the lowest absolute precision, 0.096, and
+the *highest* precision relative to its own all-positive floor, 1.54x. Its
+prevalence is 0.063 against 0.463 — a factor of seven — and precision moves
+mechanically with prevalence. The apparent collapse is a base-rate effect.
+
+The methodological point generalises and is worth stating: a precision
+compared across slices of different prevalence is not a comparison at all
+without the floor printed beside it.
 
 ### Inter-annotator agreement
 
@@ -229,14 +394,43 @@ would be a red flag** for construct collapse.
 
 ## 5. Limitations
 
-1. The test slice measures but cannot certify the target.
+1. The test slice measures but cannot certify the target. Certification needs
+   a measured recall of 0.933; we measure 0.894.
 2. Training positives are largely LLM-written; test positives are real.
-   Provenance is likely the dominant shift factor, more than OCR.
+   Provenance is likely the dominant shift factor, more than OCR — and OCR is
+   now measured twice and ruled out both times (R-1, R-12).
 3. Validation and test are both trial exhibits; generalisation to other
    document types is untested.
 4. The people who wrote the labelling guideline also built the system, which
    inflates agreement relative to independent coders.
 5. Single industry in the headline slice.
+6. **The headline model uses untuned defaults.** `PARAM_GRID` exists and has
+   no caller: `C=1.0`, `class_weight="balanced"` and the default TF-IDF
+   settings *are* the reported model. Stated deliberately rather than left for
+   a reader to assume tuning. The justification is the power arithmetic —
+   model-level differences are already indistinguishable at this sample size
+   (p = 0.43), so tuning would move the metric inside the noise floor while
+   adding a selection step needing its own held-out data.
+7. **No human verified the synthetic test labels.** The build plan listed that
+   as never-to-cut; it was cut. All 434 paragraphs carry
+   `label_source = "generator"`, checked by a blind pass from a third model
+   family, which is weaker than a human check and is not presented as
+   equivalent. Mitigating: the synthetic slice is never the headline, because
+   it is separable by the generator's writing style alone.
+8. **Labels on the real slices are LLM-adjudicated, not human-adjudicated.**
+   Two annotators from different families, with a stronger model ruling on all
+   268 test disagreements. The two disagreed on the *base rate* — 10.2% versus
+   33.7% positive, κ 0.353 — so the adjudication is doing substantive work,
+   and the tie-breaker sided with the conservative annotator 65.7% of the
+   time on test. A human-human blind sample is the only thing that can
+   calibrate this and it is still outstanding.
+9. **Entity masking is partial.** It catches organisations, products, emails
+   and URLs but leaves person names such as `ravi` and `arnie`, so the 0.009
+   AUC that masking removes is what *this masker* removes, not the total
+   identity signal in the corpora.
+10. **Only one of five pre-declared comparisons is significant**, and two of
+   the five were never run because their arms were cut. The single surviving
+   result is that the trained model beats the keyword rule.
 
 ## 6. Checklist
 

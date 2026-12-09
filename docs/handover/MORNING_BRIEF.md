@@ -64,6 +64,44 @@ Two things to say about this in the report, in this order:
 
 **The training mix dominates the model choice.** AP runs 0.496 to 0.708 to 0.720 across synthetic-only, mixed and real-only, with non-overlapping outer intervals. The two model families *within* an arm differ by 0.02-0.04 with heavily overlapping intervals — nothing at this sample size. The data story is the story, and that is a more interesting finding than a leaderboard would have been.
 
+**The significance tests now exist, and they change one claim.** They had never
+been run — implemented, unit-tested, called by nothing — so the headline argued
+from non-overlapping intervals. Run properly, only one of the five pre-declared
+comparisons survives Holm: the trained model beats the keyword rule
+(adjusted p = 0.0005). Model family does not (p = 0.43). And mixed vs
+synthetic-only does **not** separate on F2 at the operating point (p = 0.49),
+even though their average precision intervals do not overlap. Both are true:
+the training mix buys a better *ranking*, which is what a human-review queue
+consumes, and does not measurably change F2 at one threshold. Say it that way.
+
+Worth a figure: McNemar gives p = 2.8e-36 on the same comparison where the
+document-level test gives 0.43, because it treats 313 discordant paragraphs
+inside 242 documents as independent. The project predicted that from simulation
+before seeing data (F-4); it then happened. That is a better argument for the
+clustered test than any citation.
+
+**Three diagnostics came back clean**, and they are the defence against "did it
+just learn an artifact":
+
+| Probe | Result |
+|---|---|
+| Length only | AUC 0.610 — positives are not merely longer |
+| Keyword only | AUC 0.601, reaches 3.4% of paragraphs |
+| Label shuffle control | AUC 0.473 — the harness does not leak |
+| Marker ablation | recall drop **0.000** |
+
+The marker ablation is the one to quote. Masking every author-typed
+confidentiality word costs **no** recall. Before the cleaning fixes, Bates
+residue alone drove prevalence to 88.9%. That leak is closed, and this measures
+it rather than asserting it.
+
+**The OCR worry is dead, for the second time.** FTC Microsoft paragraphs have
+the lowest absolute precision (0.096) and the *highest* precision relative to
+their own base rate (1.54x vs 1.23x and 1.35x). Their prevalence is 0.063
+against 0.463 — a factor of seven — and precision moves with prevalence. Bad
+text layers are not manufacturing false positives. Never compare precision
+across slices without the floor beside it.
+
 One measurement to quote carefully, because it is about method rather than result: an earlier run of the same comparison scored only the 832 paragraphs both annotators agreed on, and reported AP 0.811 for the best arm. On the full frozen set the same arm gets 0.720. The agreed-only subset is **biased easy by construction**, since the disagreements are precisely the hard cases. That 0.09 gap is a clean illustration of how much a convenience subset flatters a model, and it is worth a line in the limitations section.
 
 ## Three findings that change what the report can claim
@@ -82,12 +120,18 @@ against a target, and it is the kind of thing that earns the "quality /
 thoroughness" points.
 
 The clustering penalty is now measured rather than assumed, on the frozen slice:
-376 positives in clusters averaging 2.17 per document, ICC 0.501, variance
-inflation 1.587, so effective n is 236.9 rather than 376. Certification would
-need a measured recall of 0.932. The best arm's point estimate is 0.894, which
+376 positives in clusters averaging 2.17 per document, ICC 0.278, variance
+inflation 1.326, so effective n is 283.5 rather than 376. Certification would
+need a measured recall of 0.933. The best arm's point estimate is 0.894, which
 does not clear that bar — so state the measurement and the bar, and do not claim
 the floor. (`results/tables/detectable_difference.md`, from
 `scripts/55_training_mix.py`.)
+
+Earlier drafts of this brief carried ICC 0.631 and then 0.501. Both were wrong
+and the second was my error: the script picked the arm to measure by largest
+threshold, and the trivial baselines sit at a fixed 0.5, above every calibrated
+threshold — so it was measuring the all-positive baseline's correctness
+pattern, not any trained model. Fixed to select by average precision (R-10).
 
 **2. The slices are separable by subject matter, and it cannot be masked away.**
 A source probe run before freezing separates exhibits from UCSF at AUC 0.973.
