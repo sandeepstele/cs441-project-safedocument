@@ -351,15 +351,44 @@ def to_paragraphs(
             )
         )
 
-    # 5. Filter, then number contiguously.
+    # 5. Drop fragments and garbage, carrying the flags of anything dropped
+    #    onto the next surviving paragraph.
+    #
+    #    An author-typed marker is often a line of its own -- the Mallinckrodt
+    #    sample's "CONFIDENTIAL -- do not forward" is five words -- so the
+    #    minimum word count would drop it and the signal with it. The line is
+    #    not itself a labellable paragraph (it carries no business content), so
+    #    it is still dropped from the text, but `has_author_marker` moves to
+    #    the paragraph it governs. Without this, the marker ablation would
+    #    silently lose exactly the cases it exists to measure. Page stamps are
+    #    carried the same way, for the same reason.
+    kept: list[tuple[CleanResult, bool, bool]] = []
+    pending_stamp = False
+    pending_marker = False
+    for result in merged:
+        too_short = len(result.text.split()) < min_words
+        is_garbage = drop_garbage and looks_like_garbage(result.text)
+        if too_short or is_garbage:
+            pending_stamp = pending_stamp or result.had_production_stamp
+            pending_marker = pending_marker or result.has_author_marker
+            continue
+        kept.append(
+            (
+                result,
+                result.had_production_stamp or pending_stamp,
+                result.has_author_marker or pending_marker,
+            )
+        )
+        pending_stamp = False
+        pending_marker = False
+    if kept and (pending_stamp or pending_marker):
+        result, stamp, marker = kept[-1]
+        kept[-1] = (result, stamp or pending_stamp, marker or pending_marker)
+
+    # 6. Number contiguously.
     paragraphs: list[Paragraph] = []
     base_meta = dict(meta or {})
-    for result in merged:
-        if len(result.text.split()) < min_words:
-            continue
-        if drop_garbage and looks_like_garbage(result.text):
-            continue
-        idx = len(paragraphs)
+    for idx, (result, had_stamp, has_marker) in enumerate(kept):
         para_meta = dict(base_meta)
         para_meta["clean_rules"] = sorted({r.rule for r in result.removals})
         para_meta["near_dup_hash"] = near_duplicate_hash(result.text)
@@ -377,8 +406,8 @@ def to_paragraphs(
                 group_id=group_id,
                 text=result.text,
                 text_raw=result.text_raw,
-                has_author_marker=result.has_author_marker,
-                had_production_stamp=result.had_production_stamp,
+                has_author_marker=has_marker,
+                had_production_stamp=had_stamp,
                 meta=para_meta,
             )
         )

@@ -25,7 +25,7 @@ import pytest
 
 from safedoc import config
 
-from freeze_lib import FREEZE_PATH, current_digests, load_freeze
+from freeze_lib import FREEZE_PATH, classify_drift, current_digests, load_freeze
 
 
 def _require_test_slices():
@@ -62,10 +62,8 @@ def test_frozen_slices_have_not_changed():
             continue
         if before["digest"] != now["digest"]:
             drifted.append(
-                f"  {name}: content changed since {frozen['frozen_at']}\n"
-                f"      paragraphs {before['n']} -> {now['n']}, "
-                f"positives {before['n_positive']} -> {now['n_positive']}\n"
-                f"      digest {before['digest'][:12]} -> {now['digest'][:12]}"
+                f"  {name}: changed since {frozen['frozen_at']}\n"
+                f"      {classify_drift(before, now)}"
             )
     for name in sorted(set(frozen["slices"]) - set(digests)):
         drifted.append(f"  {name}: was frozen but is now missing from disk")

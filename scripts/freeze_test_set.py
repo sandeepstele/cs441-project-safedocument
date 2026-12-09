@@ -23,7 +23,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
 
-from freeze_lib import FREEZE_PATH, current_digests, git_commit, load_freeze  # noqa: E402
+from freeze_lib import (  # noqa: E402
+    FREEZE_PATH,
+    classify_drift,
+    current_digests,
+    git_commit,
+    load_freeze,
+)
 
 
 def _describe(digests: dict[str, dict]) -> str:
@@ -68,7 +74,8 @@ def main() -> int:
         if drift or missing:
             print("\nDRIFT:")
             for n in sorted(drift):
-                print(f"  {n} differs from the freeze")
+                print(f"  {n}:")
+                print("      " + classify_drift(frozen["slices"][n], now[n]))
             for n in missing:
                 print(f"  {n} was frozen but is gone from disk")
             if not args.write:

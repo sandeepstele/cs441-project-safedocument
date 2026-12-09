@@ -63,6 +63,14 @@ def digest_slice(df: pd.DataFrame) -> str:
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
+def label_map(df: pd.DataFrame) -> dict[str, str]:
+    """{para_id: label} for one slice, as strings so JSON round-trips exactly."""
+    return {
+        str(pid): ("NA" if pd.isna(lab) else str(int(lab)))
+        for pid, lab in zip(df["para_id"], df["label"], strict=True)
+    }
+
+
 def current_digests() -> dict[str, dict]:
     """Digest every test slice present on disk, keyed by slice name."""
     df = load_test_paragraphs()
@@ -75,8 +83,64 @@ def current_digests() -> dict[str, dict]:
             "n_positive": int((group["label"] == 1).sum()),
             "n_unlabelled": int(group["label"].isna().sum()),
             "digest": digest_slice(group),
+            "labels": label_map(group),
         }
     return out
+
+
+def classify_drift(before: dict, after: dict) -> str:
+    """Say *what kind* of change this is, not merely that one happened.
+
+    A freeze guard that reports every change as possible tampering gets
+    switched off. The common innocent case is re-segmentation: `para_id` is
+    f"{doc_id}:p{para_idx:04d}", so re-splitting a document after an OCR
+    cleaning pass renumbers every paragraph in it and shifts every id. That is
+    a real change to the unit of analysis -- the labels now attach to different
+    spans, so it SHOULD break the freeze -- but it is not the same event as
+    someone editing a gold label after seeing a prediction, and the message
+    must not imply that it is.
+    """
+    old, new = before.get("labels", {}), after.get("labels", {})
+    if not old or not new:
+        return (
+            f"paragraphs {before['n']} -> {after['n']}, "
+            f"positives {before['n_positive']} -> {after['n_positive']} "
+            "(freeze predates per-paragraph recording; re-freeze to enable diagnosis)"
+        )
+
+    old_ids, new_ids = set(old), set(new)
+    kept = old_ids & new_ids
+    added, removed = new_ids - old_ids, old_ids - new_ids
+    relabelled = sorted(i for i in kept if old[i] != new[i])
+
+    overlap = len(kept) / len(old_ids) if old_ids else 0.0
+    lines = []
+
+    if overlap < 0.5 and abs(len(new_ids) - len(old_ids)) <= max(2, 0.1 * len(old_ids)):
+        lines.append(
+            f"LOOKS LIKE RE-SEGMENTATION: only {overlap:.0%} of para_ids survive but the "
+            f"count barely moved ({len(old_ids)} -> {len(new_ids)}). para_id encodes "
+            "paragraph position, so re-splitting a document renumbers all of it. "
+            "If you re-segmented deliberately, re-verify that the labels still describe "
+            "the new spans, then re-freeze with --reason."
+        )
+    if relabelled:
+        shown = ", ".join(f"{i} {old[i]}->{new[i]}" for i in relabelled[:5])
+        lines.append(
+            f"RELABELLED: {len(relabelled)} gold label(s) changed on paragraphs that "
+            f"kept their id — e.g. {shown}. This is the one the guideline forbids "
+            "after a prediction has been seen. Explain it in the report or revert it."
+        )
+    if added and not relabelled and overlap >= 0.5:
+        lines.append(f"ADDED: {len(added)} new test paragraph(s), e.g. {sorted(added)[:3]}")
+    if removed and not relabelled and overlap >= 0.5:
+        lines.append(f"REMOVED: {len(removed)} test paragraph(s), e.g. {sorted(removed)[:3]}")
+    if not lines:
+        lines.append(
+            f"content changed: {len(added)} added, {len(removed)} removed, "
+            f"{len(relabelled)} relabelled"
+        )
+    return "\n      ".join(lines)
 
 
 def load_freeze() -> dict | None:

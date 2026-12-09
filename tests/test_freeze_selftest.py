@@ -144,3 +144,51 @@ def test_text_cleanup_alone_does_not_break_the_freeze(sandbox):
     assert freeze_lib.current_digests()["test_real_internal"]["digest"] == (
         frozen["slices"]["test_real_internal"]["digest"]
     )
+
+
+# --- the guard must say what KIND of change it saw ------------------------------
+
+
+def _entry(frame):
+    return {
+        "n": len(frame),
+        "n_positive": int((frame["label"] == 1).sum()),
+        "n_unlabelled": 0,
+        "digest": freeze_lib.digest_slice(frame),
+        "labels": freeze_lib.label_map(frame),
+    }
+
+
+def test_drift_report_names_relabelling_as_relabelling():
+    before = _entry(_slice_frame([1, 0, 1, 0]))
+    after = _entry(_slice_frame([1, 1, 1, 0]))
+    msg = freeze_lib.classify_drift(before, after)
+    assert "RELABELLED" in msg
+    assert "x:p0001 0->1" in msg
+    assert "RE-SEGMENTATION" not in msg
+
+
+def test_drift_report_recognises_re_segmentation_rather_than_crying_tampering():
+    """OCR cleanup then re-segmentation renumbers every para_id.
+
+    It must still break the freeze — the labelled spans really did move — but
+    it must not be reported as someone editing a gold label.
+    """
+    before = _entry(_slice_frame([1, 0, 1, 0, 1, 0], prefix="x"))
+    after = _entry(_slice_frame([1, 0, 1, 0, 1, 0], prefix="x_resegmented"))
+    msg = freeze_lib.classify_drift(before, after)
+    assert "RE-SEGMENTATION" in msg
+    assert "RELABELLED" not in msg
+    assert before["digest"] != after["digest"], "re-segmentation must still break the freeze"
+
+
+def test_drift_report_names_additions_and_removals():
+    before = _entry(_slice_frame([1, 0, 1, 0]))
+    assert "ADDED" in freeze_lib.classify_drift(before, _entry(_slice_frame([1, 0, 1, 0, 1])))
+    assert "REMOVED" in freeze_lib.classify_drift(before, _entry(_slice_frame([1, 0, 1])))
+
+
+def test_drift_report_survives_a_freeze_written_before_labels_were_recorded():
+    before = {"n": 4, "n_positive": 2, "n_unlabelled": 0, "digest": "old"}
+    msg = freeze_lib.classify_drift(before, _entry(_slice_frame([1, 0, 1, 0])))
+    assert "re-freeze" in msg.lower()

@@ -95,6 +95,21 @@ is unlabelled.
 2. Per-slice CER proxy recorded (B3).
 3. Human–human subsample labelled, kappa computed (B2).
 4. TA has confirmed the test source (B1), or the fallback is already in use.
+5. **Segmentation is final and `tests/test_text.py` is green.** `para_id` is
+   `f"{doc_id}:p{para_idx:04d}"`, so it encodes paragraph position: re-splitting
+   a document after an OCR cleaning pass renumbers every paragraph in it and
+   breaks the freeze wholesale. That break is *correct* — the labels now attach
+   to different spans and must be re-verified — but it is avoidable, and it is
+   live while `src/safedoc/text/segment.py` is still being changed. As of
+   01:40 Dec 9, four segmentation tests fail (hard-wrap rejoining over-splits
+   3 paragraphs into 5; the messy-email path merges 3 into 2). **Freezing on
+   top of unstable segmentation would force a re-freeze and waste the one
+   artifact that is supposed to be unrepeatable.**
+
+The drift report now classifies what it sees rather than reporting every
+change as possible tampering: re-segmentation, relabelling, additions and
+removals each get a distinct message. A guard that cries wolf gets switched
+off, and relabelling-after-prediction is the one case that must stay loud.
 
 Freezing is cheap to do and expensive to undo. Re-freezing is allowed but is
 recorded in the file's `history` with a reason, and the report must quote the
