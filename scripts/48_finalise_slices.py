@@ -28,6 +28,12 @@ from safedoc.eval.report import save_table
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--table-only", action="store_true",
+        help="Refresh results/tables/final_slices.* from the parquet without "
+             "rewriting it. Use when the slice assignments are already correct "
+             "but the summary predates later labelling.",
+    )
     args = parser.parse_args()
 
     shard = PROCESSED / "paragraphs_exhibits.parquet"
@@ -62,7 +68,16 @@ def main() -> int:
     if args.dry_run:
         print("\ndry run; nothing written")
         return 0
-    schema.write(df, shard)
+    # why: --table-only exists because the summary and the parquet can fall out
+    # of step in one direction only. The slice MOVE is idempotent once run (it
+    # re-derives `sampled` from the same label files), but `n_positive` and
+    # `prevalence` keep changing as tie-break and adjudication land, so a table
+    # written mid-labelling understates both. That is exactly what happened:
+    # the first run wrote 832 labelled / 280 positive for the test slice, the
+    # agreed-only counts, against the frozen 1,100 / 376. Refreshing the table
+    # must not require rewriting a frozen artifact to get the right numbers.
+    if not args.table_only:
+        schema.write(df, shard)
 
     summary = pd.DataFrame([
         {"slice": k, "paragraphs": v,
@@ -77,7 +92,7 @@ def main() -> int:
     ])
     save_table(summary, "final_slices",
                caption="Slices after restricting the test set to sampled paragraphs")
-    print(f"\nwrote {shard.name}")
+    print(f"\nwrote {'(table only; parquet untouched)' if args.table_only else shard.name}")
     print(summary.to_string(index=False))
     return 0
 
