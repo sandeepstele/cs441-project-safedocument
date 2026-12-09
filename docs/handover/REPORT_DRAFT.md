@@ -451,9 +451,11 @@ exhibits only, so both classes share documents, companies and text pipeline.
 Two results here are worth more than the source probe. **Text quality is
 measurably not a confound** — a useful null, and confirmed independently by
 the per-source precision breakdown below. And **the marker ablation costs zero
-recall**, which is the direct evidence that the label leak found mid-project
-(Bates residue drove prevalence to 88.9% before the cleaning fixes) is
-actually closed.
+recall**. That is evidence about author-typed confidentiality *words*, and it
+should not be read as evidence about production IDs, which is a different
+leak. **The Bates leak is not closed**: 27 of the 1,100 frozen test
+paragraphs (2.5%) still carry a production ID and are 96.3% confidential
+against 32.6% for the rest. See section 5b, limitation 14.
 
 ### Per-category recall
 

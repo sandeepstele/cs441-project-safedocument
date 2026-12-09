@@ -466,7 +466,20 @@ is only actionable while the design can change. `scripts/56_shortcut_battery.py`
 counterpart to the label-leak disaster recorded in E-2. Masking every
 author-typed confidentiality word changes recall by nothing at all, on 30
 affected paragraphs. Before the cleaning fixes, Bates residue alone drove
-prevalence to 88.9%. The leak is closed and this is the evidence.
+prevalence to 88.9%.
+
+**The claim that "the leak is closed" is WITHDRAWN (2026-12-09).** It does not
+follow from this evidence and it is contradicted by measurement. Two problems.
+First, the marker ablation masks author-typed *confidentiality words*, not
+production IDs, so a zero recall drop under it says nothing about Bates
+residue. Second, the residue is still there: on the **frozen test slice**, 27
+of 1,100 paragraphs (2.5%) still carry a production ID, and they are **96.3%
+confidential against 32.6% for the rest** — a higher-precision rule than any
+model in R-9. The cleaner's patterns are literal-prefix and not
+fuzz-tolerant, so OCR corruption walks straight past them (`G00G` with zeros,
+`GOO,G` with an interpolated comma, `GOOG--DOJ` doubled). The over-stripping
+audit checks whether cleaning removed too much; nothing checked whether it
+removed too little, which is the direction that failed.
 
 *The affected count was corrected from 88 to 30 in the same change: the
 ablation rebuilt its pattern as a bare alternation with none of the
