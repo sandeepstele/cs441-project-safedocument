@@ -1,0 +1,77 @@
+# SafeDocument — working rules
+
+## Why this file exists
+
+Sessions end. Context windows compact. Agents are replaced mid-task. Every time
+that happens, the next session either reads a documented codebase and starts
+working, or burns thousands of tokens re-deriving what the code already knew.
+Documentation here is a **token-cost control**, not a style preference. Write it
+for the agent or teammate who arrives with zero context and nine days of
+deadline.
+
+Corollary: the expensive failure is not an undocumented helper. It is a *number
+in the report nobody can trace to the script that produced it*, and a *stale
+figure that a later session quotes as current*. Prioritise accordingly.
+
+## Documentation rules — document everything
+
+**1. Every module gets a module docstring** stating, in this order:
+   - what it produces (the artifact path, if it writes one) or what question it answers;
+   - what it reads (input artifact paths);
+   - who calls it (CLI entry point, notebook, or another module);
+   - any decision baked into it that a reader would otherwise have to guess.
+   This includes every `__init__.py`: one line naming what the package holds.
+
+**2. Every function, method and class gets a docstring.** Args, Returns, Raises.
+   One line is enough for an obvious helper; do not skip it. No definition ships
+   bare.
+
+**3. Comment the WHY, never the WHAT.** The code states what it does. A comment
+   earns its tokens only by recording what is *not* recoverable from reading it:
+   why this threshold, why this library over the obvious one, why this clause
+   that looks redundant is load-bearing. Prefix these `# why:` so they are
+   greppable.
+
+**4. Every magic number is either a named constant or carries a `# why:`** giving
+   its source — a citation, a measured result, or a decision ID from
+   `docs/DECISIONS.md`.
+
+**5. Every script that writes an artifact writes provenance with it.** The
+   artifact or its companion manifest records: the git commit, the input paths,
+   the parameters, the timestamp, and the row count. A number without provenance
+   cannot go in the report.
+
+**6. Every reported number is traceable.** When a figure reaches a report, a
+   brief, or `DECISIONS.md`, it carries the script and commit that produced it.
+
+**7. Superseded figures are struck, not left standing.** When a result is
+   replaced, edit the old figure out or mark it `SUPERSEDED (<reason>, <commit>)`
+   in the same change that lands the new one. A stale number that reads as
+   current is the single most expensive artifact in this repo — it gets quoted,
+   acted on, and then found out.
+
+**8. Resolved questions get closed in writing.** When a measurement settles an
+   open question in `docs/DECISIONS.md`, update its status in the same commit.
+   "Still to decide" on a question that data already answered costs the next
+   session a full re-investigation.
+
+## Effort discipline
+
+- Do not re-derive what is written down. Read `docs/DECISIONS.md` and
+  `docs/handover/` before investigating anything.
+- Verify a peer's repo claim with `git` before acting on it; snapshots go stale
+  within the hour on this project.
+- Say what is blocked immediately rather than working around it.
+
+## Hard constraints — do not violate
+
+- Real internal paragraphs never go into a third-party or hosted API prompt.
+  Test paragraphs never go to a hosted API for any baseline.
+- The corpus contains real employees' names, emails and phone numbers. It stays
+  off public repositories. Publish document IDs, paragraph offsets, labels and
+  download scripts — never bulk text.
+- The frozen test set and the human-human reliability CSVs are not to be read,
+  re-run or regenerated. The reliability sample is unreconstructable once model
+  labels have been seen.
+- Human-human agreement is kept rigidly separate from LLM-annotator agreement.
+  Only the former supports the reliability claim.
