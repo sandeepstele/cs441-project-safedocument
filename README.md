@@ -170,6 +170,8 @@ skips work already on disk.
 .venv/bin/python scripts/40_label_real.py --slice val_real
 .venv/bin/python scripts/40_label_real.py --slice test_real_internal --max 1100
 .venv/bin/python scripts/45_agreement.py --slice val_real   # + blind reliability sample
+# humans fill in data/interim/ADJUDICATE_*.csv here
+.venv/bin/python scripts/46_apply_labels.py                 # write labels into the shards
 .venv/bin/python scripts/freeze_test_set.py --write         # the one door to a frozen test set
 
 # --- experiments --------------------------------------------------------
