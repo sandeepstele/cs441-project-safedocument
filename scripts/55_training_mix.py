@@ -76,6 +76,7 @@ from safedoc.models.keyword import (
     KeywordRule,
 )
 from safedoc.models.splits import assert_disjoint, freeze_hash
+from safedoc.text.clean import strip_redaction_placeholders
 from safedoc.models.tfidf_lr import build_model
 
 
@@ -293,8 +294,28 @@ def main() -> int:
     # has a real score range over the whole slice, so threshold selection is
     # meaningful for it -- unlike the keyword rule.
     def _length_score(frame):
-        """Word count as a score. Monotone, so AP is rank-based on length."""
-        return frame["text"].astype(str).str.split().str.len().to_numpy(dtype=float)
+        """Word count as a score, after the R-39 strip.
+
+        Args:
+            frame: Rows carrying a `text` column.
+
+        Returns:
+            float array of word counts. Monotone, so AP is rank-based on
+            length.
+        """
+        # why: `[REDACTED]` is removed before counting, because the
+        # feature-extraction contract (R-39) is about features and a word
+        # count is a feature. Applied for UNIFORMITY, not for the number: the
+        # leak is worth +0.0005 AUC here (0.7935 raw against 0.7930 stripped
+        # on val_real's 873 rows), since only 29 rows carry the token and they
+        # gain 4.38 words on a mean of 504.
+        # why: it matters anyway because `length-only` is the shortcut
+        # battery's own CONTROL, and a control that is itself contaminated
+        # weakens R-13's verdict regardless of how small the contamination is.
+        # Measured by session 05; the matching strip in `eval/shortcuts.py`
+        # landed in 3fb0e00.
+        cleaned = frame["text"].astype(str).map(strip_redaction_placeholders)
+        return cleaned.str.split().str.len().to_numpy(dtype=float)
 
     length_tau = rcps_threshold(
         calib.assign(score=_length_score(calib)),
@@ -857,65 +878,6 @@ def main() -> int:
             print(reg[["model", "threshold", "n_flagged", "flag_rate",
                        "flag_rate_ci"]].to_string(index=False))
 
-    # The same false alarms, at MATCHED RECALL rather than matched threshold.
-    #
-    # why: the two tables above hold each arm's own operating point fixed,
-    # which answers "what would this arm do if deployed" and cannot rank arms
-    # -- a low flag rate may just mean a timid threshold. This table re-reads
-    # the SAME scores at the threshold each arm needs to reach the project's
-    # target recall, so the flag rates are comparable. Both tables are needed
-    # and neither replaces the other.
-    #
-    # why: no extra inference. The scores were cached above; only the
-    # threshold changes.
-    if edgar_scores or ucsf_scores:
-        y_t = test["label"].astype(int).to_numpy()
-        mr_rows = []
-        for name in sorted(scored_frames):
-            sc_t = scored_frames[name]["score"].to_numpy()
-            tau_m = matched_recall_threshold(sc_t, y_t, args.target_recall)
-            if tau_m is None:
-                continue
-            pred_t = (sc_t >= tau_m).astype(int)
-            tp = int(((pred_t == 1) & (y_t == 1)).sum())
-            fp = int(((pred_t == 1) & (y_t == 0)).sum())
-            fn = int(((pred_t == 0) & (y_t == 1)).sum())
-            row = {
-                "model": name,
-                "target_recall": float(args.target_recall),
-                "threshold_matched": tau_m,
-                "threshold_frozen": float(thresholds[name]),
-                "recall_test": tp / (tp + fn) if (tp + fn) else float("nan"),
-                "precision_test": tp / (tp + fp) if (tp + fp) else float("nan"),
-            }
-            if name in edgar_scores:
-                row["flag_rate_edgar_public"] = float(
-                    (edgar_scores[name] >= tau_m).mean())
-            if name in ucsf_scores:
-                row["flag_rate_internal_negatives"] = float(
-                    (ucsf_scores[name] >= tau_m).mean())
-            mr_rows.append(row)
-        if mr_rows:
-            mr = pd.DataFrame(mr_rows)
-            _save(mr, "false_alarm_matched_recall",
-                  caption=f"False-alarm rates on both all-negative slices with "
-                          f"RECALL HELD AT {args.target_recall:.2f} on the "
-                          f"frozen test slice, instead of at each arm's own "
-                          f"RCPS threshold. This is the table that RANKS arms: "
-                          f"a low flag rate at a fixed threshold can simply "
-                          f"mean a timid operating point. An arm unable to "
-                          f"reach the target at any threshold appears with its "
-                          f"floor threshold, flagging nearly everything, which "
-                          f"is the honest cost of running it at this recall. "
-                          f"The frozen-threshold tables answer a different and "
-                          f"equally necessary question and are not superseded.")
-            print(f"\nFALSE ALARMS AT MATCHED RECALL "
-                  f"{args.target_recall:.2f} (this is the table that ranks arms)")
-            cols = [c for c in ("model", "threshold_matched", "recall_test",
-                                "precision_test", "flag_rate_edgar_public",
-                                "flag_rate_internal_negatives") if c in mr]
-            print(mr[cols].round(3).to_string(index=False))
-
     # why: the per-model scores on both all-negative slices are persisted to a
     # gitignored interim file. Two separate interval-methodology corrections in
     # one day each needed a full refit to recompute numbers from scores that
@@ -940,6 +902,100 @@ def main() -> int:
             print(f"\nnegative-slice scores -> {_path}")
     except Exception as exc:  # noqa: BLE001
         print(f"\ncould not persist negative-slice scores: {exc!r}")
+
+    # The same false alarms, at MATCHED RECALL rather than matched threshold.
+    #
+    # why: the two tables above hold each arm's own operating point fixed,
+    # which answers "what would this arm do if deployed" and cannot rank arms
+    # -- a low flag rate may just mean a timid threshold. This table re-reads
+    # the SAME scores at the threshold each arm needs to reach the project's
+    # target recall, so the flag rates are comparable. Both tables are needed
+    # and neither replaces the other.
+    #
+    # why: no extra inference. The scores were cached above; only the
+    # threshold changes.
+    if edgar_scores or ucsf_scores:
+        y_t = test["label"].astype(int).to_numpy()
+        mr_rows = []
+        for name in sorted(scored_frames):
+            sc_t = scored_frames[name]["score"].to_numpy()
+            tau_m = matched_recall_threshold(sc_t, y_t, args.target_recall)
+            if tau_m is None:
+                continue
+            pred_t = (sc_t >= tau_m).astype(int)
+            tp = int(((pred_t == 1) & (y_t == 1)).sum())
+            fp = int(((pred_t == 1) & (y_t == 0)).sum())
+            fn = int(((pred_t == 0) & (y_t == 1)).sum())
+
+            # why: every rate here carries a document-level interval, in the
+            # cell, for the same reason the frozen-threshold tables do -- a
+            # point estimate on a clustered slice invites a comparison the
+            # data cannot support, and this is the table meant to RANK arms,
+            # so it is the one most likely to be read that way.
+            # why: each slice keeps the cluster unit that slice requires. The
+            # test frame clusters on its 242 real documents; the EDGAR frame
+            # uses the two-stage company-then-section draw for the reasons in
+            # `nested_cluster_bootstrap`; UCSF clusters on doc_id. Using one
+            # unit everywhere would reintroduce the error this day was spent
+            # correcting.
+            tframe = test.assign(score=sc_t, pred=pred_t)
+            p_ci = bs.document_bootstrap(tframe, bs.make_precision(tau_m),
+                                         n_resamples=N_RESAMPLES)
+            r_ci = bs.document_bootstrap(tframe, bs.make_recall(tau_m),
+                                         n_resamples=N_RESAMPLES)
+            row = {
+                "model": name,
+                "target_recall": float(args.target_recall),
+                "threshold_matched": tau_m,
+                "threshold_frozen": float(thresholds[name]),
+                "recall_test": tp / (tp + fn) if (tp + fn) else float("nan"),
+                "recall_test_ci": f"[{r_ci['low']:.3f}, {r_ci['high']:.3f}]",
+                "precision_test": tp / (tp + fp) if (tp + fp) else float("nan"),
+                "precision_test_ci": f"[{p_ci['low']:.3f}, {p_ci['high']:.3f}]",
+            }
+            if name in edgar_scores:
+                _sc = edgar_scores[name]
+                _f = pub.assign(pred=(_sc >= tau_m).astype(int))
+                _ci = bs.nested_cluster_bootstrap(
+                    _f, lambda d: float((d["pred"] == 1).mean()),
+                    outer_col="company_id", inner_col="doc_id",
+                    n_resamples=N_RESAMPLES)
+                row["flag_rate_edgar_public"] = float((_sc >= tau_m).mean())
+                row["flag_rate_edgar_public_ci"] = (
+                    f"[{_ci['low']:.3f}, {_ci['high']:.3f}]")
+            if name in ucsf_scores:
+                _sc = ucsf_scores[name]
+                _f = neg.assign(pred=(_sc >= tau_m).astype(int))
+                _ci = bs.document_bootstrap(
+                    _f, lambda d: float((d["pred"] == 1).mean()),
+                    n_resamples=N_RESAMPLES)
+                row["flag_rate_internal_negatives"] = float((_sc >= tau_m).mean())
+                row["flag_rate_internal_negatives_ci"] = (
+                    f"[{_ci['low']:.3f}, {_ci['high']:.3f}]")
+            mr_rows.append(row)
+        if mr_rows:
+            mr = pd.DataFrame(mr_rows)
+            _save(mr, "false_alarm_matched_recall",
+                  caption=f"False-alarm rates on both all-negative slices with "
+                          f"RECALL HELD AT {args.target_recall:.2f} on the "
+                          f"frozen test slice, instead of at each arm's own "
+                          f"RCPS threshold. This is the table that RANKS arms: "
+                          f"a low flag rate at a fixed threshold can simply "
+                          f"mean a timid operating point. An arm unable to "
+                          f"reach the target at any threshold appears with its "
+                          f"floor threshold, flagging nearly everything, which "
+                          f"is the honest cost of running it at this recall. "
+                          f"The frozen-threshold tables answer a different and "
+                          f"equally necessary question and are not superseded.")
+            print(f"\nFALSE ALARMS AT MATCHED RECALL "
+                  f"{args.target_recall:.2f} (this is the table that ranks arms)")
+            cols = [c for c in ("model", "threshold_matched", "recall_test",
+                                "precision_test", "precision_test_ci",
+                                "flag_rate_edgar_public",
+                                "flag_rate_edgar_public_ci",
+                                "flag_rate_internal_negatives",
+                                "flag_rate_internal_negatives_ci") if c in mr]
+            print(mr[cols].round(3).to_string(index=False))
 
     # Leakage sensitivity: does residual production-ID text carry the result?
     #
@@ -1358,6 +1414,34 @@ def main() -> int:
                                    "exploratory arms are excluded from this "
                                    "choice because it drives the per-category, "
                                    "per-source and design-effect tables",
+        # why: recorded per family, because the R-39 strip is only a valid
+        # control if EVERY family honours it -- an arm that still reads the
+        # token has an advantage the others gave up, and the comparison stops
+        # being a comparison of models. An auditor should be able to see which
+        # families stripped without reading five modules.
+        # why: the keyword rule says "no-op, measured" and not "not applied".
+        # Those read very differently: the first is a tested finding, the
+        # second is an omission. It was measured on texts the rule actually
+        # fires on, with the token leading, mid-string and doubled; the score
+        # delta is exactly 0.0000 in every case because the rule matches fixed
+        # markers and the placeholder is not one.
+        "redaction_placeholder_contract": {
+            "tfidf+lr": "stripped inside build_vectorizer, on BOTH the word "
+                        "and char sub-vectorisers (preprocessor="
+                        "model_preprocessor); no call-site change",
+            "embed+mlp": "stripped inside embed_mlp.encode, above the cache "
+                         "key, so stripped and unstripped inputs never share "
+                         "a cache entry",
+            "finetune+minilm": "stripped in FineTunedEncoder.fit and in "
+                               "member_row_scores, so train and inference see "
+                               "the same distribution",
+            "length-only": "stripped before the word count; worth +0.0005 AUC, "
+                           "applied for uniformity of the control",
+            "keyword-rule": "no-op, measured: score delta exactly 0.0000 with "
+                            "the token leading, mid-string and doubled",
+            "all-positive / all-negative": "no text input",
+            "fusion": "moot; the arm has no caller (models/__init__.py)",
+        },
         "finetune_family_run": bool(args.finetune),
         "finetune": ({"encoder": args.encoder, "max_length": MAX_LENGTH,
                       "step_budget": int(args.finetune_steps),

@@ -37,6 +37,7 @@ from sklearn.base import BaseEstimator, ClassifierMixin
 
 from safedoc.config import SEED
 from safedoc.models.embed_mlp import ENCODERS
+from safedoc.text.clean import strip_redaction_placeholders
 
 # why: 256 wordpieces, measured on this corpus with the MiniLM tokenizer
 # rather than guessed. Clipping at 256 against 512 costs: synthetic_train 0.0%
@@ -135,6 +136,41 @@ N_SEEDS = 5
 # data and changes no reported number. It exists because `segment.py` splits
 # on blank lines only and nothing bounds a "paragraph" upstream.
 CHUNK_CAP = 256
+
+# why: this family must honour the SAME feature-extraction contract as every
+# other arm (DECISIONS.md R-39). `clean.py` creates `[REDACTED]` for human
+# annotators and states that feature extraction has to remove it again. This
+# module takes RAW TEXT rather than going through `embed_mlp.encode`, so the
+# stripping applied there does not reach it -- without this the fine-tune
+# would be the only family still reading the token, and any advantage it
+# posted would be partly that.
+# why: measured on this corpus, the token is both a label leak and a SOURCE
+# cue. It appears in 3.3% of val_real rows at a 4.58x label lift (prevalence
+# 0.586 against 0.128) and 7.9% of frozen test rows at 1.91x -- and in ZERO
+# rows of synthetic_train and edgar_train. So a mixed-training arm can use it
+# to recognise "this is a real exhibit paragraph", and real exhibits carry far
+# more positives than EDGAR's structural zero. That is the shortcut U-1 and
+# R-1 named, available to any arm that reads the raw token.
+# why: applied in BOTH `fit` and `member_row_scores`, because stripping at
+# training time alone would leave the token in at inference and change the
+# input distribution between the two.
+STRIP_PLACEHOLDERS = True
+
+
+def _prepare(texts, strip: bool = STRIP_PLACEHOLDERS) -> list[str]:
+    """Apply the feature-extraction contract to raw paragraph text.
+
+    Args:
+        texts: Paragraph strings, or anything str() accepts.
+        strip: Remove `[REDACTED]` placeholders. False only to study the
+            token's effect deliberately.
+
+    Returns:
+        The strings this family actually trains and scores on.
+    """
+    if not strip:
+        return [str(t) for t in texts]
+    return [strip_redaction_placeholders(str(t)) for t in texts]
 
 # The three context-window policies, scored from identical weights.
 #
@@ -274,6 +310,7 @@ class FineTunedEncoder(ClassifierMixin, BaseEstimator):
         n_seeds: int = N_SEEDS,
         device: str | None = None,
         verbose: bool = True,
+        strip_placeholders: bool = STRIP_PLACEHOLDERS,
     ):
         """Store hyper-parameters. Nothing is validated, loaded or fitted.
 
@@ -294,6 +331,9 @@ class FineTunedEncoder(ClassifierMixin, BaseEstimator):
             device: Passed to torch; None detects MPS then CPU.
             verbose: Print per-epoch mean loss, so a divergence on a long
                 unattended run is visible in the log rather than silent.
+            strip_placeholders: Remove `[REDACTED]` before tokenising, which
+                is the documented feature-extraction contract (R-39). Pass
+                False only to measure the token's effect deliberately.
         """
         self.encoder = encoder
         self.seed = seed
@@ -305,6 +345,7 @@ class FineTunedEncoder(ClassifierMixin, BaseEstimator):
         self.n_seeds = n_seeds
         self.device = device
         self.verbose = verbose
+        self.strip_placeholders = strip_placeholders
 
     def fit(self, X, y, sample_weight=None):
         """Fine-tune `n_seeds` members on the same rows, differing only in seed.
@@ -337,7 +378,7 @@ class FineTunedEncoder(ClassifierMixin, BaseEstimator):
             raise ValueError(
                 f"unknown encoder {self.encoder!r}; choose from {sorted(ENCODERS)}")
 
-        texts = [str(t) for t in X]
+        texts = _prepare(X, self.strip_placeholders)
         y = np.asarray(y).astype(int)
         w = (np.ones(len(y), dtype=float) if sample_weight is None
              else np.asarray(sample_weight, dtype=float))
@@ -448,7 +489,7 @@ class FineTunedEncoder(ClassifierMixin, BaseEstimator):
         """
         import torch
 
-        texts = [str(t) for t in X]
+        texts = _prepare(X, self.strip_placeholders)
         width = self.max_length - 2  # why: room for [CLS] and [SEP].
         cls, sep = self.tokenizer_.cls_token_id, self.tokenizer_.sep_token_id
         pad = self.tokenizer_.pad_token_id
