@@ -326,10 +326,11 @@ thresholds:
 model flags 85% of internal prose that two annotators agreed discloses
 nothing** — against 26% for the arm we selected, a 3.3× trade on held-out
 negatives. The project measured this contrast three ways and all three agree
-on direction: 2.1× on the calibration negatives (biased, as above), **3.3× on
-held-out UCSF negatives at deployed thresholds**, and 1.6× at genuinely
-matched recall of 0.90. Only the magnitude depends on the choice; the
-conclusion does not.
+on direction: 2.1× on the calibration negatives, **3.3× on held-out UCSF
+negatives at deployed thresholds**, and 1.6× at genuinely matched recall of
+0.90. Only the magnitude depends on the choice; the conclusion does not. The
+2.1× figure is the weakest of the three for a specific reason, not a vague
+one: it is the only one measured on data the threshold had already seen.
 
 So the accurate summary of the fix is this: **the EDGAR flag rate falls
 tenfold while the flag rate on the actual deployment surface more than

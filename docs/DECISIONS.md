@@ -474,7 +474,9 @@ quantity under two threshold policies", when they are two different
 populations of negatives, one of which (the calibration set) the threshold
 was fitted on. A flag rate measured on the set that chose the threshold is
 optimistically biased, which is the likeliest reason 0.155 sits below every
-other estimate here.
+other estimate here. **The precise objection, which is stronger than noise:**
+of the three measurements it is the only one taken on data the threshold had
+already seen. The other two are held out.
 
 **THE DEPLOYED-THRESHOLD PICTURE, ON HELD-OUT NEGATIVES.**
 *Session 13 extended the UCSF measurement to every arm at its own frozen RCPS
