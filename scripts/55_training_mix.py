@@ -76,8 +76,8 @@ from safedoc.models.keyword import (
     KeywordRule,
 )
 from safedoc.models.splits import assert_disjoint, freeze_hash
-from safedoc.text.clean import strip_redaction_placeholders
 from safedoc.models.tfidf_lr import build_model
+from safedoc.text.clean import strip_redaction_placeholders
 
 
 def labelled_slice(df: pd.DataFrame, slice_name: str) -> pd.DataFrame:
