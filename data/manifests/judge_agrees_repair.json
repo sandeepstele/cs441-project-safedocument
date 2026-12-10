@@ -1,18 +1,20 @@
 {
-  "git_commit": "81bbae925dcd54b4a3c229abc13ca553c0fa8006",
+  "git_commit": "9fcfd927390053dd5f72743bc402f4dd47365621",
   "git_dirty": true,
-  "written_at": "2026-12-10T01:27:42+00:00",
+  "written_at": "2026-12-10T03:26:11+00:00",
   "script": "scripts/70_fix_judge_agrees.py",
   "defect": "DECISIONS.md R-36: judge_agrees compared judge_label to itself",
   "affects_published_numbers": false,
   "why_not": "judge.py computes the aggregate confusion matrix from the generator and judge arrays directly, not from this field",
   "included_frozen_test": false,
+  "read_frozen_test_slice": true,
+  "read_frozen_test_slice_reason": "both paths read synthetic_test.parquet (the frozen test_synthetic slice). With --include-frozen-test it is repaired; by default its stale-row count is computed and printed so the known defect is disclosed rather than hidden. Reads `meta` and `label` only, no text; does not touch test_real_internal or test_real_public.",
   "shards": [
     {
       "shard": "synthetic_train.parquet",
       "rows": 4053,
       "judged": 4053,
-      "corrected": 158,
+      "corrected": 0,
       "now_false": 158
     }
   ]

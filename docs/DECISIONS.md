@@ -11,6 +11,56 @@ on but cheap to change · `OPEN` needs a human.
 
 ## RULED
 
+### R-41. CLOSED: the last two undisclosed frozen-slice reads
+*2026-12-09. Completes the sweep R-26 and R-31 began; the two scripts named as
+still open in R-33's fix-pass list.*
+
+`test_freeze.json` freezes **three** slices — `test_real_internal`,
+`test_real_public` and `test_synthetic`. The sweep had treated "frozen" as
+meaning the real internal slice, so the two scripts that touch
+`synthetic_test.parquet` (which holds `test_synthetic`) were never checked.
+
+**`70_fix_judge_agrees.py` had a manifest that denied a read it performed.**
+Its **default** path — the one that runs when nobody passes a flag — reads the
+frozen shard and counts its stale rows to print them, while the manifest
+recorded only `included_frozen_test: false`. Those two keys answer different
+questions: one is whether the shard was **written**, the other whether it was
+**read**, and CLAUDE.md sets no size threshold, so counting is reading. The
+manifest therefore stated `included_frozen_test: false` beside a printed
+count derived from exactly those rows — the self-contradicting-manifest
+defect, in a third place. **Fixed and verified:** the manifest now carries
+`read_frozen_test_slice: true` with a reason alongside
+`included_frozen_test: false`, which is the accurate pair. Re-run to
+regenerate it; the shard is **bit-identical** (content hash `ad5f18d1b861aa8b`
+over para_id+meta+label before and after, 4,053 rows, 0 corrected), so the
+disclosure cost no data movement.
+
+**`59_synthetic_diagnostics.py` reads the frozen `test_synthetic` slice with
+no flag at all** — it scores models on it and writes
+`synthetic_only_results`, `synthetic_only_intervals` and
+`synthetic_separability_ablation` from it. These are the tables R-2 rests on.
+**Disclosed, not gated**, matching `55_training_mix.py`: this script *is* the
+reportable scoring pass over that slice, and an opt-in flag would mean a
+default run silently drops three cited tables — hiding the read's effects
+rather than recording them. Module docstring and manifest both now say so.
+
+**One part of this is not yet live.** 59's new manifest key is in the source
+and verified present in the dict by AST inspection, but **the manifest on
+disk still lacks it** because regenerating it means rewriting four published
+tables while session 13's run is live on the same results directory. That
+re-run was correctly refused. **The key lands on 59's next legitimate run —
+re-check `synthetic_diagnostics.json` for `read_frozen_test_slice` after it,
+and do not treat this entry as closed until it is there.**
+
+**Scope note, stated so it is not over-read:** `test_synthetic` is synthetic
+text. Neither the privacy rationale (real employees' names) nor the
+unreconstructability rationale (the reliability sample) applies to it. It is
+frozen to stop threshold and model selection against it, and the disclosure
+requirement applies because the rule is about *any* frozen slice. No read of
+`test_real_internal` or `test_real_public` is involved in either script.
+
+---
+
 ### R-40. PROVISIONAL: a fully fine-tuned encoder ranks better and still misses the precision target by ~2x
 *2026-12-09. Session 13, 5 seeds per arm;
 `results/tables/finetune_seed_variance.md`. **Explicitly provisional** — 13

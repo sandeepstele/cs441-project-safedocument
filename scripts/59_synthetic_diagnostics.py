@@ -11,9 +11,19 @@ Reads:
     data/processed/paragraphs_exhibits.parquet
     data/processed/paragraphs_ucsf.parquet
     data/processed/synthetic_train.parquet
-    data/processed/synthetic_test.parquet
+    data/processed/synthetic_test.parquet    FROZEN (`test_synthetic`)
 
 Called from the command line; nothing imports it.
+
+Frozen-slice disclosure: `synthetic_test.parquet` holds the `test_synthetic`
+slice, which `data/manifests/test_freeze.json` lists as frozen. This script
+reads it, scores models on it and reports counts from it. That read is
+recorded in the manifest as `read_frozen_test_slice`, per CLAUDE.md, which
+sets no size threshold -- counting and aggregating are reading. The read is
+disclosed rather than gated because this script IS the reportable scoring pass
+over that slice; an opt-in flag would mean a default run silently drops the
+three tables R-2 rests on. It never touches `test_real_internal` or
+`test_real_public`.
 
 Why this script exists: all four tables above were tracked and cited -- the
 synthetic-only pair is quoted in the report -- and no `save_table` call for any
@@ -182,6 +192,20 @@ def main() -> int:
         "n_synthetic_train": int(len(syn_train)),
         "n_synthetic_test": int(len(syn_test)),
         "n_synthetic_test_documents": int(syn_test["doc_id"].nunique()),
+        # why: CLAUDE.md requires any script that touches a frozen slice to
+        # record the fact in its manifest, with no size threshold -- counting
+        # and aggregating count as reading. `synthetic_test.parquet` holds the
+        # `test_synthetic` slice, which test_freeze.json lists as frozen
+        # alongside test_real_internal and test_real_public. This script scores
+        # models on it and reports row and document counts from it, so the read
+        # is disclosed here rather than gated: making it opt-in would mean a
+        # default run silently omits the synthetic tables that R-2 rests on.
+        "read_frozen_test_slice": True,
+        "read_frozen_test_slice_reason": (
+            "this script IS the reportable scoring pass over test_synthetic: "
+            "synthetic_only_results, synthetic_only_intervals and "
+            "synthetic_separability_ablation are all computed on that slice. "
+            "It does not read test_real_internal or test_real_public."),
         "n_quality_paragraphs": int(len(quality_frame)),
         "tables_written": ["text_quality_by_source", "synthetic_only_results",
                            "synthetic_only_intervals",

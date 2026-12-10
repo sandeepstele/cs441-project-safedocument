@@ -168,6 +168,21 @@ def main() -> int:
         "why_not": ("judge.py computes the aggregate confusion matrix from the "
                     "generator and judge arrays directly, not from this field"),
         "included_frozen_test": bool(args.include_frozen_test),
+        # why: `included_frozen_test` records whether the frozen shard was
+        # WRITTEN; it is not an answer to whether it was READ. Both paths read
+        # it -- the default path counts its stale rows to report them -- and
+        # CLAUDE.md sets no size threshold, so counting is reading and needs
+        # its own flag. Recording these separately stops the manifest saying
+        # `included_frozen_test: false` beside a printed count derived from
+        # exactly those rows, which is the self-contradicting-manifest defect
+        # R-33 and R-40 both record.
+        "read_frozen_test_slice": True,
+        "read_frozen_test_slice_reason": (
+            "both paths read synthetic_test.parquet (the frozen test_synthetic "
+            "slice). With --include-frozen-test it is repaired; by default its "
+            "stale-row count is computed and printed so the known defect is "
+            "disclosed rather than hidden. Reads `meta` and `label` only, no "
+            "text; does not touch test_real_internal or test_real_public."),
         "shards": results,
     }, indent=2) + "\n")
     print(f"\nprovenance -> {out.relative_to(ROOT)}")
