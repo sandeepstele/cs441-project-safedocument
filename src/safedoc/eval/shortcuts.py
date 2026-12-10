@@ -70,6 +70,7 @@ from sklearn.model_selection import cross_val_predict
 
 from safedoc.config import SEED
 from safedoc.models.splits import grouped_folds
+from safedoc.text.clean import strip_redaction_placeholders
 
 # --- Text quality ------------------------------------------------------------
 
@@ -293,16 +294,28 @@ def length_only(df: pd.DataFrame, *, seed: int = SEED) -> dict:
     # why: the rank AUC below is reported alongside permanently, as a guard
     # against this class of bug recurring. It is model-free, so if the fitted
     # probe ever again falls far below it, the estimator is at fault.
+    # why: R-39. Length is a FEATURE, so the project's feature-extraction
+    # contract applies to it: `[REDACTED]` is stripped before counting, the
+    # same as for every other family. Counting it would let the leak into the
+    # one baseline this battery uses as its control, through the back door --
+    # the token marks positives (4.58x label-lift on val_real) AND adds to the
+    # word count, so the two effects point the same way.
+    # why: the measured size of that leak is +0.0005 AUC (0.7935 raw against
+    # 0.7930 stripped on val_real's 873 labelled rows; 29 carry the token,
+    # gaining 4.38 words on a mean of 504, one row has 26 occurrences). So
+    # this is done for UNIFORMITY, not because it moves the number -- recorded
+    # with the figure so nobody re-opens the question wondering if it mattered.
+    text = df["text"].astype(str).map(strip_redaction_placeholders)
     X = np.column_stack([
-        np.log1p(df["text"].astype(str).str.len().to_numpy(dtype=float)),
-        np.log1p(df["text"].astype(str).str.split().str.len().to_numpy(dtype=float)),
+        np.log1p(text.str.len().to_numpy(dtype=float)),
+        np.log1p(text.str.split().str.len().to_numpy(dtype=float)),
     ])
     y = df["label"].astype(int).to_numpy()
     folds = list(grouped_folds(df, n_splits=4, seed=seed))
     proba = cross_val_predict(
         LogisticRegression(max_iter=1000, random_state=seed), X, y, cv=folds,
         method="predict_proba")[:, 1]
-    words = df["text"].astype(str).str.split().str.len().to_numpy(dtype=float)
+    words = text.str.split().str.len().to_numpy(dtype=float)
     return {"auc": float(roc_auc_score(y, proba)),
             "auc_rank_wordcount": float(roc_auc_score(y, words))}
 
