@@ -52,6 +52,32 @@ post-R-39 it looked level (0.141 against 0.137); at calibration-matched
 recall it is revealed as not reaching the recall the comparison assumed. Each
 step was a correction to the comparison, not to the model.
 
+**Provenance of this column, checked because it is now load-bearing in two
+limitations.** Session 13 argued the calibration split cannot move when the
+fine-tune arms land, and the argument holds on inspection:
+`group_holdout(val, test_size=1 - args.real_train_fraction, seed=SEED)` runs
+at line 192, before the first `.fit()` at line 267, and depends only on the
+labelled `val_real` frame, `SEED` and that one argument. And
+`recall_calibration` is **arithmetic, not a fit**: ceil(0.90 x 32) / 32 =
+29/32 = 0.90625 exactly, the same for any scorer that reaches it, which is
+why all eight learned arms report it to five decimals. So adding families
+appends rows to this column rather than perturbing the existing ones.
+
+**Two caveats found while checking it.**
+
+1. **`real_train_fraction` is NOT recorded in `training_mix.json`.** It
+   determines the calibration split, which determines every threshold, which
+   determines every number in the false-alarm and matched-recall tables — and
+   rule 5 requires a manifest to record the parameters. A non-default run
+   would silently produce a different split with nothing on disk to say so.
+   **Open, and it belongs to `55_training_mix.py`.**
+2. **The "half" is documents, not paragraphs.** `--real-train-fraction`
+   defaults to 0.5 and `group_holdout` splits by GROUP, so a 50/50 document
+   split yields a **590 / 283 row** split (67.6% / 32.4%) because documents
+   differ in paragraph count. A reader who sees "the calibration half" will
+   expect ~437 rows and find 283. Worth one clause wherever the split is
+   described.
+
 **The transfer column is worth reporting in its own right**, beyond this one
 arm. It is a direct measurement of how much each arm's calibrated operating
 point degrades out of sample, on a project whose central intervention is
