@@ -85,11 +85,40 @@ outside all four bootstrap calls, with `pred` precomputed from it, so
 threshold-estimation variance is not propagated at all. That includes the two
 non-overlapping intervals that made this finding look clean.
 
-**Net effect on this entry: it drops from "may overturn the selection" to
-"conditional on a threshold protocol the project otherwise forbids."** It is
-not a basis for revisiting the selection, and the revised paired test must
-re-estimate the threshold inside each bootstrap draw or it will inherit the
-same flaw.
+**RESOLUTION, same day: session 13 found a better fix than the one I
+specified, and it dissolves most of this caveat.** I had asked for the
+threshold to be re-estimated inside each bootstrap draw. 13 pointed out that
+this fixes only the third defect: the threshold would still be chosen by
+frozen test labels on every draw, so `recall_test` stays pinned by
+construction within each draw and `precision_test` stays evaluated on the
+rows that placed it. It would have produced a correctly-wide interval around
+a still-contaminated estimand. **That critique is right and I accepted it.**
+
+**The fix adopted instead: fit the matched threshold on the CALIBRATION
+half**, which is the protocol every other table in the project already uses
+and the one place it had been broken. It costs exact matching of test recall
+across arms — recall becomes approximately rather than exactly matched — and
+buys three things: `recall_test` becomes a real measurement whose spread
+across arms says how well each arm's calibration transfers to the frozen
+slice; `precision_test` becomes uncontaminated, so **the precision leg
+withdrawn above can return as a measurement**; and the thresholds become
+**deployable**, using only data a deployer would hold. That last point is
+decisive for a table whose stated purpose is a deployment-relevant ranking:
+a comparison at oracle thresholds cannot support a deployment claim even
+when the negative slices are disjoint.
+
+Under that fix the third defect also changes character rather than
+persisting. Holding a calibration-fitted threshold fixed inside the
+negative-slice bootstrap is the same convention as every sibling table
+(RCPS fixes tau, the bootstrap resamples), so it stops being an anomaly. If
+threshold variance is wanted, the honest route is resampling the calibration
+half inside each draw, as a deliberate extension rather than a patch.
+
+**So this entry stays OPEN and gets re-run, rather than being marked
+conditional-and-unusable.** The reason not to revisit the selection is
+unchanged and does not depend on the oracle defect at all: the selection was
+pre-declared and threshold-free, and re-choosing on a criterion discovered
+afterwards is test-adjacent selection.
 
 **Also post-hoc in the strict sense:** this comparison cannot join the Holm
 family. The family was fixed at five pre-declared comparisons before

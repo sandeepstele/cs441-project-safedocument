@@ -12,7 +12,13 @@ joblib
 # Install:  uv venv --python 3.12 && uv pip install -r requirements.txt
 
 # --- Core ML -----------------------------------------------------------------
-scikit-learn==1.9.1
+# why: pinned, unlike its neighbours, because scikit-learn's behaviour moved
+# under this project between 1.8 and 1.10 (penalty= removed, float32 lbfgs
+# training) and a floating bound would silently change the headline model.
+# Corrected 2026-12-09 from 1.9.1, which this file claimed for a week and the
+# venv never ran -- every number was produced on 1.10.0. Same defect as
+# requirements-lock.txt; see DECISIONS.md R-43.
+scikit-learn==1.10.0
 numpy>=2.0
 scipy>=1.18
 pandas>=2.2
