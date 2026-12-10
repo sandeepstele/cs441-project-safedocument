@@ -59,6 +59,38 @@ this project spends its whole protocol avoiding. The result of the paired
 test belongs in the limitations as a statement about the CRITERION, not in
 §4 as a new headline.
 
+**CORRECTION 2026-12-09, BEFORE THIS LEFT THE LOG: the table this rests on
+sets its thresholds with FROZEN TEST LABELS.** An external audit flagged it
+and I verified it in the source. `55_training_mix.py:922` calls
+`matched_recall_threshold(sc_t, y_t, target)` where `y_t = test["label"]` and
+`test = labelled_slice(exhibits, "test_real_internal")` (line 180). So each
+arm's matched-recall threshold is chosen using the frozen test set's own
+labels — a different protocol from the rest of the project, where RCPS fixes
+the operating point on the calibration half precisely so that test labels
+never choose it. Three consequences, which are NOT equally severe:
+
+1. **`recall_test` is not a measurement.** It is 0.901596 for all eight
+   learned arms, identical to six decimals, because the threshold was chosen
+   to make it so. It nonetheless carries a bootstrap interval.
+2. **`precision_test` is oracle-contaminated** — evaluated on the same 1,100
+   rows whose labels picked the threshold. **The precision leg of this
+   entry's finding (0.499 against 0.460) is therefore WITHDRAWN.**
+3. **The EDGAR and UCSF legs survive**, because those slices are disjoint
+   from the test set: the test labels chose where to stand, not what was
+   measured from there. Comparing arms at a matched point on their ROC
+   curves is a legitimate conditional comparison.
+
+**And every interval in that table is too narrow.** `tau_m` is computed once,
+outside all four bootstrap calls, with `pred` precomputed from it, so
+threshold-estimation variance is not propagated at all. That includes the two
+non-overlapping intervals that made this finding look clean.
+
+**Net effect on this entry: it drops from "may overturn the selection" to
+"conditional on a threshold protocol the project otherwise forbids."** It is
+not a basis for revisiting the selection, and the revised paired test must
+re-estimate the threshold inside each bootstrap draw or it will inherit the
+same flaw.
+
 **Also post-hoc in the strict sense:** this comparison cannot join the Holm
 family. The family was fixed at five pre-declared comparisons before
 unblinding (see `PRE_DECLARED_COMPARISONS`, and R-42 on why a cut entry stays
@@ -208,10 +240,25 @@ requirement applies because the rule is about *any* frozen slice. No read of
 ### R-40. PROVISIONAL: a fully fine-tuned encoder ranks better and still misses the precision target by ~2x
 *2026-12-09. Session 13, 5 seeds per arm;
 `results/tables/finetune_seed_variance.md`. **Explicitly provisional** — 13
-states these will be regenerated with nested intervals and resent. The
-per-arm table is on disk and its figures are quoted here as read from it; the
-run that produced it then crashed (see the provenance defect below), so treat
-every number as subject to replacement.*
+states these will be regenerated with nested intervals and resent.*
+
+**UPDATE 2026-12-09 22:0x: THE TABLE IS NO LONGER ON DISK.** An earlier
+version of this entry said "the per-arm table is on disk and its figures are
+quoted here as read from it". That is now false. The post-R-39
+`--no-finetune` run of `55_training_mix.py` **deletes**
+`finetune_seed_variance.{csv,md}` by design — 13 added that deletion
+deliberately, so a stale fine-tune table cannot survive beside a manifest
+recording `finetune_family_run: false`, which is the correct application of
+rule 7. The consequence for this entry is that **every fine-tune figure below
+is now traceable to nothing on disk**: it was read from an artifact that has
+since been removed, and the manifest describing it was overwritten before
+that.
+
+**Treat every number in this entry as unverifiable until the fine-tune run
+lands.** They are retained rather than struck because they were read directly
+from the artifact at the time and the run that replaces them is in flight;
+but they may not be quoted in the report in this state, and limitation 19
+carries the same warning.
 
 **The central claim survives the strongest model we can train.** Best
 precision from any fine-tuned arm is **0.429** against the project's 0.75
@@ -630,15 +677,40 @@ threshold; `results/tables/false_alarm_register_controlled.md`. My 0.259
 On the 518 UCSF paragraphs two independent annotators both called negative
 — held out, never fitted on — at each arm's own shipping threshold:
 
-| arm | threshold | EDGAR filings | **innocuous internal prose** |
-|---|---|---|---|
-| **tfidf+lr [real-only]** (selected) | 0.338 | 0.408 | **0.259** [0.223, 0.294] |
-| tfidf+lr [real+edgar] (exploratory) | 0.096 | **0.042** | **0.846** [0.804, 0.884] |
-| tfidf+lr [mixed] | 0.241 | 0.767 | 0.504 [0.458, 0.549] |
-| tfidf+lr [synthetic-only] | 0.170 | 0.958 | 0.871 [0.839, 0.900] |
-| embed+mlp [real-only] | 0.301 | — | 0.736 [0.696, 0.774] |
-| embed+mlp [real+edgar] (exploratory) | 0.148 | 0.204 | 0.844 [0.806, 0.878] |
-| keyword-rule | — | 0.010 | 0.002 [0.000, 0.006] |
+**SUPERSEDED BY R-39, 2026-12-09 21:51.** The figures first published here
+(0.259 → 0.846, "3.3x") were PRE-FIX. Stripping the redaction placeholder
+nearly halved the selected arm's false-alarm rate on this slice. Current
+numbers, from the post-fix regeneration of
+`results/tables/false_alarm_register_controlled.csv`:
+
+| arm | threshold | **innocuous internal prose (UCSF, 518)** |
+|---|---|---|
+| **tfidf+lr [real-only]** (selected) | 0.354 | **0.137** [0.109, 0.167] |
+| tfidf+lr [real+edgar] (exploratory) | 0.095 | **0.809** [0.770, 0.846] |
+| tfidf+lr [mixed] | 0.248 | 0.417 [0.371, 0.464] |
+| tfidf+lr [synthetic-only] | 0.169 | 0.871 [0.839, 0.900] |
+| embed+mlp [real-only] | 0.355 | 0.676 [0.637, 0.714] |
+| embed+mlp [mixed] | 0.045 | 0.334 [0.288, 0.381] |
+| embed+mlp [real+edgar] (exploratory) | 0.092 | 0.832 [0.795, 0.866] |
+| length-only | 39 | 0.141 [0.109, 0.174] |
+| keyword-rule | 0.0001 | 0.002 [0.000, 0.006] |
+
+**Three claims I published this afternoon are now false and are struck:**
+
+1. "**The register trade is 3.3x**" — it is **5.9x** post-fix
+   (0.137 → 0.809). The direction and the conclusion are unchanged; the
+   magnitude nearly doubled, because the fix helped the selected arm far more
+   than the EDGAR-trained one.
+2. "**the only one under 50%**" — **three** learned arms are now under 50%:
+   `tfidf+lr [real-only]` 0.137, `embed+mlp [mixed]` 0.334 and
+   `tfidf+lr [mixed]` 0.417. The selected arm is still much the lowest, which
+   is the point that survives, but the uniqueness claim does not.
+3. The implicit worry that **`length-only` beat the proposed model on this
+   slice is resolved, in the model's favour.** Pre-fix it was 0.141 against
+   0.259; post-fix it is 0.141 against **0.137**. The selected arm is now
+   narrowly better than the trivial baseline on the slice where that
+   comparison was most embarrassing — and the placeholder leak was the reason
+   it previously looked worse.
 
 **On held-out internal negatives the trade is 3.3×.** The exploratory arm
 flags **85% of internal prose that two annotators agreed discloses nothing**,

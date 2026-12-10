@@ -314,23 +314,28 @@ table below uses **held-out** negatives instead — the 518 UCSF paragraphs
 that two independent annotators both labelled negative — at the same frozen
 thresholds:
 
-| arm | its threshold | EDGAR filings | **innocuous internal prose** |
-|---|---|---|---|
-| **tfidf+lr real-only** (selected) | 0.338 | 0.408 | **0.259** [0.223, 0.294] |
-| tfidf+lr real+edgar (exploratory) | 0.096 | **0.042** | **0.846** [0.804, 0.884] |
-| tfidf+lr mixed | 0.241 | 0.767 | 0.504 [0.458, 0.549] |
-| embed+mlp real-only | 0.301 | — | 0.736 [0.696, 0.774] |
-| keyword-rule | — | 0.010 | 0.002 [0.000, 0.006] |
+| arm | its threshold | **innocuous internal prose (UCSF, 518)** |
+|---|---|---|
+| **tfidf+lr real-only** (selected) | 0.354 | **0.137** [0.109, 0.167] |
+| tfidf+lr real+edgar (exploratory) | 0.095 | **0.809** [0.770, 0.846] |
+| tfidf+lr mixed | 0.248 | 0.417 [0.371, 0.464] |
+| embed+mlp real-only | 0.355 | 0.676 [0.637, 0.714] |
+| length-only | 39 | 0.141 [0.109, 0.174] |
+| keyword-rule | 0.0001 | 0.002 [0.000, 0.006] |
 
 **At the thresholds these arms would actually ship with, the EDGAR-trained
-model flags 85% of internal prose that two annotators agreed discloses
-nothing** — against 26% for the arm we selected, a 3.3× trade on held-out
-negatives. The project measured this contrast three ways and all three agree
-on direction: 2.1× on the calibration negatives, **3.3× on held-out UCSF
-negatives at deployed thresholds**, and 1.6× at genuinely matched recall of
-0.90. Only the magnitude depends on the choice; the conclusion does not. The
-2.1× figure is the weakest of the three for a specific reason, not a vague
-one: it is the only one measured on data the threshold had already seen.
+model flags 81% of internal prose that two annotators agreed discloses
+nothing** — against 13.7% for the arm we selected. That is a **5.9×** trade on
+held-out negatives.
+
+Two notes on that number, because it moved. It is measured after the
+redaction-placeholder fix described in §2; before that fix the same contrast
+read 0.259 against 0.846, a 3.3× trade. The fix helped the selected arm far
+more than the EDGAR-trained one, which roughly doubled the gap between them
+while leaving its direction untouched. And the selected arm is now narrowly
+better than the trivial length baseline on this slice (0.137 against 0.141),
+where before the fix it was clearly worse (0.259 against 0.141) — the leak was
+what made the proposed model look worse than counting words.
 
 So the accurate summary of the fix is this: **the EDGAR flag rate falls
 tenfold while the flag rate on the actual deployment surface more than
@@ -339,10 +344,12 @@ false alarms off a corpus nobody would point the tool at and onto the one it
 would actually read.
 
 This slice also supports the selection on a criterion the arm was never
-selected against. Among learned arms, `tfidf+lr real-only` is not merely
-best, it is the only one below 50%: 0.259 against 0.736 for `embed+mlp
-real-only` at a comparable threshold. The headline arm was chosen on
-within-corpus average precision, before this slice existed.
+selected against. Among learned arms `tfidf+lr real-only` is much the lowest
+at 0.137, against 0.676 for `embed+mlp real-only` at a comparable threshold
+— a factor of five. (Two other learned arms are also below 50%, `embed+mlp
+mixed` at 0.334 and `tfidf+lr mixed` at 0.417, so "lowest" is the claim here,
+not "uniquely under a half".) The headline arm was chosen on within-corpus
+average precision, before this slice existed.
 
 *Two caveats.* Agreement-only labels exclude the 73 adjudicated
 disagreements, biasing the negative set toward easy negatives, so every rate
@@ -442,18 +449,32 @@ they are formal filing prose — so the 40.8% could have been either. Scoring
 the same arm at the same threshold on 518 UCSF paragraphs that both
 annotators labelled negative holds the register constant: internal
 consulting and pharmaceutical memos, the same genre as the training
-positives. It flags **0.259** [0.222, 0.295]. The intervals do not overlap,
-so roughly 15 of the 40.8 points are register, and treating EDGAR's figure as
-a clean estimate of deployed false alarms overstated it. **The remaining
-quarter is not.** The system flags one in four paragraphs of ordinary
-internal business prose that two independent annotators agreed discloses
-nothing — so the finding is not an artifact of comparing litigation exhibits
-against SEC filings. (Secondary per-document figures are not comparable
+positives. It flags **0.137** [0.109, 0.167] against
+**0.349** [0.284, 0.405] on EDGAR. The intervals do not overlap, so
+**21.2 of the 34.9 points — about 61%, the majority — are register**, and
+treating EDGAR's figure as a clean estimate of deployed false alarms
+overstates it substantially.
+
+**This conclusion inverted when the redaction placeholder was stripped
+(§2), and the inversion is worth stating plainly.** Before that fix the two
+rates were 0.408 and 0.259, making register roughly 15 of 40.8 points — a
+minority — and the report concluded that the larger part was real. The leak
+was inflating the internal-prose rate specifically, because the placeholder
+occurs only in produced exhibits and never in UCSF or EDGAR. With it removed,
+most of the EDGAR false-alarm rate **is** a genre artifact.
+
+**What survives, and it is still the finding.** The residue is not zero: the
+system flags roughly **one in seven** paragraphs of ordinary internal
+business prose that two independent annotators agreed discloses nothing. That
+is measured on text in the same register as the training positives, so it is
+not an artifact of comparing litigation exhibits against SEC filings — it is
+just smaller, and a smaller share of the headline number, than this report
+previously claimed. (Secondary per-document figures are not comparable
 between the two slices: UCSF documents here average 2.4 paragraphs against
 roughly 99 for an EDGAR filing, so silent and saturated fractions are
 dominated by tiny documents. The flag rate and its document bootstrap are the
 robust quantities. Labels are agreement-only, excluding 73 disagreements,
-which biases the set toward easy negatives and makes 0.259 a floor.)
+which biases the set toward easy negatives and makes 0.137 a floor.)
 
 The UCSF labels are now written into `paragraphs_ucsf.parquet` — 575 of 648
 paragraphs, 57 positive (9.9%), across 233 documents — carrying
@@ -1332,10 +1353,15 @@ or "limitation 14" refer to this block.*
     in-corpus model improvement can be read as progress toward deployability.
 
     Four caveats, all of which cut against over-reading this family.
-    (a) **PROVISIONAL** — these runs are to be regenerated with nested
-    cluster intervals; the figures here are from an on-disk per-seed table
-    whose own run manifest was overwritten by a later run (R-40), so they are
-    traceable to an artifact but not to a reproducible parameter set.
+    (a) **PROVISIONAL, AND CURRENTLY TRACEABLE TO NOTHING.** These runs are
+    to be regenerated. The per-seed table they were read from,
+    `finetune_seed_variance.{csv,md}`, is **no longer on disk**: the
+    post-R-39 `--no-finetune` run deletes it by design, so that a stale
+    fine-tune table cannot sit beside a manifest recording that no fine-tune
+    ran. Its own manifest had already been overwritten. **These figures must
+    not ship in this state** — either the fine-tune run lands and they are
+    re-cited to it, or this limitation is cut and the fifth family is
+    described as attempted but not reported. See R-40.
     (b) The headline comparison must be **seed-matched**: the +0.052 figure
     circulating internally compares a 5-seed *ensemble* against a single
     linear fit, which hands one side free variance reduction; the honest
