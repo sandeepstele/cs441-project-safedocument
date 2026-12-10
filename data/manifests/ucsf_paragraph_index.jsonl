@@ -1,649 +1,649 @@
-{"_header": "Every UCSF training paragraph's position. UNLABELLED -- no label field.", "_why": "DATA_STATEMENT section 6 promises paragraph positions for the UCSF documents. data/manifests/ucsf_corpus_documents.jsonl publishes the 247 document IDs and their download URLs but only a per-document paragraph COUNT, so it does not say which paragraphs of each document entered the corpus. This file does, which is what lets a replicator rebuild the exact training set from the download script without receiving any text.", "_position_encoding": "Position is para_id (DOC:pNNNN) plus the integer para_idx, the paragraph's ordinal within its document under scripts/30_build_paragraphs.py. NOT character offsets. n_words lets a replicator confirm a reconstructed paragraph.", "_label_status": "UNLABELLED. No UCSF paragraph was ever annotated, and nothing here may be cited as a UCSF label. The corpus design treats them as assumed negatives (an assumption, not a measurement), but every training path filters on label.notna(), so as of commit 8fc8494 all 648 are in fact DROPPED before any model is fitted; they currently serve only the source-probe and text-quality diagnostics (56_shortcut_battery.py, 59_synthetic_diagnostics.py).", "_no_text": "No field carries document text. Every value is checked against a bare-identifier allowlist before writing (assert_no_text).", "_n_rows": 648, "_n_documents": 247, "_n_labelled": 0, "_slice": "train", "_source_parquet": "data/processed/paragraphs_ucsf.parquet", "_companion_manifest": "data/manifests/ucsf_corpus_documents.jsonl (document IDs and S3 download URLs)", "_generating_script": "scripts/62_publish_label_manifests.py", "_generated_at": "2026-12-09T15:39:03-06:00", "_git_commit": "8fc849490f90856351d2d77b0b8e6a2327590061-dirty"}
-{"para_id": "fgfl0255:p0000", "doc_id": "fgfl0255", "para_idx": 0, "n_words": 15}
-{"para_id": "fgvd0256:p0000", "doc_id": "fgvd0256", "para_idx": 0, "n_words": 55}
-{"para_id": "fgvd0256:p0001", "doc_id": "fgvd0256", "para_idx": 1, "n_words": 50}
-{"para_id": "fgvd0256:p0002", "doc_id": "fgvd0256", "para_idx": 2, "n_words": 75}
-{"para_id": "fgvd0256:p0003", "doc_id": "fgvd0256", "para_idx": 3, "n_words": 27}
-{"para_id": "fgvd0256:p0004", "doc_id": "fgvd0256", "para_idx": 4, "n_words": 37}
-{"para_id": "fgvd0256:p0005", "doc_id": "fgvd0256", "para_idx": 5, "n_words": 18}
-{"para_id": "fgvd0256:p0006", "doc_id": "fgvd0256", "para_idx": 6, "n_words": 13}
-{"para_id": "fgvh0256:p0000", "doc_id": "fgvh0256", "para_idx": 0, "n_words": 8}
-{"para_id": "fhvg0256:p0000", "doc_id": "fhvg0256", "para_idx": 0, "n_words": 14}
-{"para_id": "fhvg0256:p0001", "doc_id": "fhvg0256", "para_idx": 1, "n_words": 15}
-{"para_id": "fhvg0256:p0002", "doc_id": "fhvg0256", "para_idx": 2, "n_words": 14}
-{"para_id": "fhvg0256:p0003", "doc_id": "fhvg0256", "para_idx": 3, "n_words": 22}
-{"para_id": "fhvp0255:p0000", "doc_id": "fhvp0255", "para_idx": 0, "n_words": 24}
-{"para_id": "fhvp0255:p0001", "doc_id": "fhvp0255", "para_idx": 1, "n_words": 36}
-{"para_id": "fhvv0256:p0000", "doc_id": "fhvv0256", "para_idx": 0, "n_words": 59}
-{"para_id": "fjgn0255:p0000", "doc_id": "fjgn0255", "para_idx": 0, "n_words": 25}
-{"para_id": "fjgn0255:p0001", "doc_id": "fjgn0255", "para_idx": 1, "n_words": 21}
-{"para_id": "fjgn0255:p0002", "doc_id": "fjgn0255", "para_idx": 2, "n_words": 9}
-{"para_id": "fjgn0255:p0003", "doc_id": "fjgn0255", "para_idx": 3, "n_words": 9}
-{"para_id": "fjgn0255:p0004", "doc_id": "fjgn0255", "para_idx": 4, "n_words": 11}
-{"para_id": "fjgn0255:p0005", "doc_id": "fjgn0255", "para_idx": 5, "n_words": 13}
-{"para_id": "fjgn0255:p0006", "doc_id": "fjgn0255", "para_idx": 6, "n_words": 8}
-{"para_id": "fkdy0255:p0000", "doc_id": "fkdy0255", "para_idx": 0, "n_words": 23}
-{"para_id": "fkdy0255:p0001", "doc_id": "fkdy0255", "para_idx": 1, "n_words": 17}
-{"para_id": "fkdy0255:p0002", "doc_id": "fkdy0255", "para_idx": 2, "n_words": 8}
-{"para_id": "fkdy0255:p0003", "doc_id": "fkdy0255", "para_idx": 3, "n_words": 15}
-{"para_id": "fkfg0256:p0000", "doc_id": "fkfg0256", "para_idx": 0, "n_words": 21}
-{"para_id": "flfv0256:p0000", "doc_id": "flfv0256", "para_idx": 0, "n_words": 13}
-{"para_id": "flfv0256:p0001", "doc_id": "flfv0256", "para_idx": 1, "n_words": 47}
-{"para_id": "flfv0256:p0002", "doc_id": "flfv0256", "para_idx": 2, "n_words": 57}
-{"para_id": "flfv0256:p0003", "doc_id": "flfv0256", "para_idx": 3, "n_words": 28}
-{"para_id": "flfv0256:p0004", "doc_id": "flfv0256", "para_idx": 4, "n_words": 49}
-{"para_id": "flfv0256:p0005", "doc_id": "flfv0256", "para_idx": 5, "n_words": 18}
-{"para_id": "flfv0256:p0006", "doc_id": "flfv0256", "para_idx": 6, "n_words": 37}
-{"para_id": "flfv0256:p0007", "doc_id": "flfv0256", "para_idx": 7, "n_words": 55}
-{"para_id": "flfv0256:p0008", "doc_id": "flfv0256", "para_idx": 8, "n_words": 23}
-{"para_id": "flfv0256:p0009", "doc_id": "flfv0256", "para_idx": 9, "n_words": 9}
-{"para_id": "flfv0256:p0010", "doc_id": "flfv0256", "para_idx": 10, "n_words": 32}
-{"para_id": "fmmf0256:p0000", "doc_id": "fmmf0256", "para_idx": 0, "n_words": 16}
-{"para_id": "fmmf0256:p0001", "doc_id": "fmmf0256", "para_idx": 1, "n_words": 24}
-{"para_id": "fmmf0256:p0002", "doc_id": "fmmf0256", "para_idx": 2, "n_words": 11}
-{"para_id": "fmmf0256:p0003", "doc_id": "fmmf0256", "para_idx": 3, "n_words": 10}
-{"para_id": "fmmf0256:p0004", "doc_id": "fmmf0256", "para_idx": 4, "n_words": 22}
-{"para_id": "fmmf0256:p0005", "doc_id": "fmmf0256", "para_idx": 5, "n_words": 11}
-{"para_id": "fmmf0256:p0006", "doc_id": "fmmf0256", "para_idx": 6, "n_words": 19}
-{"para_id": "fmmf0256:p0007", "doc_id": "fmmf0256", "para_idx": 7, "n_words": 11}
-{"para_id": "fncx0256:p0000", "doc_id": "fncx0256", "para_idx": 0, "n_words": 37}
-{"para_id": "fnpy0255:p0000", "doc_id": "fnpy0255", "para_idx": 0, "n_words": 22}
-{"para_id": "fnpy0255:p0001", "doc_id": "fnpy0255", "para_idx": 1, "n_words": 16}
-{"para_id": "fnpy0255:p0002", "doc_id": "fnpy0255", "para_idx": 2, "n_words": 10}
-{"para_id": "fnpy0255:p0003", "doc_id": "fnpy0255", "para_idx": 3, "n_words": 9}
-{"para_id": "fnpy0255:p0004", "doc_id": "fnpy0255", "para_idx": 4, "n_words": 22}
-{"para_id": "fpmn0255:p0000", "doc_id": "fpmn0255", "para_idx": 0, "n_words": 10}
-{"para_id": "fpmn0255:p0001", "doc_id": "fpmn0255", "para_idx": 1, "n_words": 9}
-{"para_id": "fpmn0255:p0002", "doc_id": "fpmn0255", "para_idx": 2, "n_words": 23}
-{"para_id": "fpxm0255:p0000", "doc_id": "fpxm0255", "para_idx": 0, "n_words": 9}
-{"para_id": "fpxm0255:p0001", "doc_id": "fpxm0255", "para_idx": 1, "n_words": 18}
-{"para_id": "fpxm0255:p0002", "doc_id": "fpxm0255", "para_idx": 2, "n_words": 20}
-{"para_id": "fqbg0256:p0000", "doc_id": "fqbg0256", "para_idx": 0, "n_words": 41}
-{"para_id": "fsjk0255:p0000", "doc_id": "fsjk0255", "para_idx": 0, "n_words": 26}
-{"para_id": "fsjk0255:p0001", "doc_id": "fsjk0255", "para_idx": 1, "n_words": 51}
-{"para_id": "fsjk0255:p0002", "doc_id": "fsjk0255", "para_idx": 2, "n_words": 76}
-{"para_id": "fsjk0255:p0003", "doc_id": "fsjk0255", "para_idx": 3, "n_words": 23}
-{"para_id": "fskf0256:p0000", "doc_id": "fskf0256", "para_idx": 0, "n_words": 24}
-{"para_id": "ftkf0257:p0000", "doc_id": "ftkf0257", "para_idx": 0, "n_words": 8}
-{"para_id": "ftkf0257:p0001", "doc_id": "ftkf0257", "para_idx": 1, "n_words": 9}
-{"para_id": "fywf0250:p0000", "doc_id": "fywf0250", "para_idx": 0, "n_words": 9}
-{"para_id": "fzgp0255:p0000", "doc_id": "fzgp0255", "para_idx": 0, "n_words": 10}
-{"para_id": "ggbv0256:p0000", "doc_id": "ggbv0256", "para_idx": 0, "n_words": 22}
-{"para_id": "ggbv0256:p0001", "doc_id": "ggbv0256", "para_idx": 1, "n_words": 16}
-{"para_id": "ggmc0256:p0000", "doc_id": "ggmc0256", "para_idx": 0, "n_words": 14}
-{"para_id": "ggmm0255:p0000", "doc_id": "ggmm0255", "para_idx": 0, "n_words": 9}
-{"para_id": "ggmm0255:p0001", "doc_id": "ggmm0255", "para_idx": 1, "n_words": 8}
-{"para_id": "ghnn0255:p0000", "doc_id": "ghnn0255", "para_idx": 0, "n_words": 62}
-{"para_id": "ghnn0255:p0001", "doc_id": "ghnn0255", "para_idx": 1, "n_words": 18}
-{"para_id": "ghnn0255:p0002", "doc_id": "ghnn0255", "para_idx": 2, "n_words": 12}
-{"para_id": "ghnn0255:p0003", "doc_id": "ghnn0255", "para_idx": 3, "n_words": 10}
-{"para_id": "ghwh0256:p0000", "doc_id": "ghwh0256", "para_idx": 0, "n_words": 13}
-{"para_id": "ghwh0256:p0001", "doc_id": "ghwh0256", "para_idx": 1, "n_words": 13}
-{"para_id": "ghwh0256:p0002", "doc_id": "ghwh0256", "para_idx": 2, "n_words": 24}
-{"para_id": "gjhh0256:p0000", "doc_id": "gjhh0256", "para_idx": 0, "n_words": 80}
-{"para_id": "gjvb0256:p0000", "doc_id": "gjvb0256", "para_idx": 0, "n_words": 37}
-{"para_id": "gmgn0255:p0000", "doc_id": "gmgn0255", "para_idx": 0, "n_words": 16}
-{"para_id": "gmgn0255:p0001", "doc_id": "gmgn0255", "para_idx": 1, "n_words": 50}
-{"para_id": "gmgn0255:p0002", "doc_id": "gmgn0255", "para_idx": 2, "n_words": 69}
-{"para_id": "gmhx0256:p0000", "doc_id": "gmhx0256", "para_idx": 0, "n_words": 121}
-{"para_id": "gmhx0256:p0001", "doc_id": "gmhx0256", "para_idx": 1, "n_words": 17}
-{"para_id": "gpby0255:p0000", "doc_id": "gpby0255", "para_idx": 0, "n_words": 9}
-{"para_id": "gpby0255:p0001", "doc_id": "gpby0255", "para_idx": 1, "n_words": 21}
-{"para_id": "gpby0255:p0002", "doc_id": "gpby0255", "para_idx": 2, "n_words": 17}
-{"para_id": "gpby0255:p0003", "doc_id": "gpby0255", "para_idx": 3, "n_words": 18}
-{"para_id": "gpby0255:p0004", "doc_id": "gpby0255", "para_idx": 4, "n_words": 17}
-{"para_id": "gpjh0256:p0000", "doc_id": "gpjh0256", "para_idx": 0, "n_words": 8}
-{"para_id": "gpjh0256:p0001", "doc_id": "gpjh0256", "para_idx": 1, "n_words": 22}
-{"para_id": "gpjh0256:p0002", "doc_id": "gpjh0256", "para_idx": 2, "n_words": 70}
-{"para_id": "grcc0256:p0000", "doc_id": "grcc0256", "para_idx": 0, "n_words": 19}
-{"para_id": "grcc0256:p0001", "doc_id": "grcc0256", "para_idx": 1, "n_words": 32}
-{"para_id": "gsfm0255:p0000", "doc_id": "gsfm0255", "para_idx": 0, "n_words": 36}
-{"para_id": "gsfm0255:p0001", "doc_id": "gsfm0255", "para_idx": 1, "n_words": 16}
-{"para_id": "gsll0255:p0000", "doc_id": "gsll0255", "para_idx": 0, "n_words": 74}
-{"para_id": "gtbw0256:p0000", "doc_id": "gtbw0256", "para_idx": 0, "n_words": 12}
-{"para_id": "gtbw0256:p0001", "doc_id": "gtbw0256", "para_idx": 1, "n_words": 11}
-{"para_id": "gtbw0256:p0002", "doc_id": "gtbw0256", "para_idx": 2, "n_words": 14}
-{"para_id": "gxhk0255:p0000", "doc_id": "gxhk0255", "para_idx": 0, "n_words": 98}
-{"para_id": "gzbw0256:p0000", "doc_id": "gzbw0256", "para_idx": 0, "n_words": 22}
-{"para_id": "gzbw0256:p0001", "doc_id": "gzbw0256", "para_idx": 1, "n_words": 28}
-{"para_id": "hghk0255:p0000", "doc_id": "hghk0255", "para_idx": 0, "n_words": 31}
-{"para_id": "hghv0256:p0000", "doc_id": "hghv0256", "para_idx": 0, "n_words": 35}
-{"para_id": "hghv0256:p0001", "doc_id": "hghv0256", "para_idx": 1, "n_words": 13}
-{"para_id": "hgnh0256:p0000", "doc_id": "hgnh0256", "para_idx": 0, "n_words": 8}
-{"para_id": "hgnh0256:p0001", "doc_id": "hgnh0256", "para_idx": 1, "n_words": 11}
-{"para_id": "hhvy0255:p0000", "doc_id": "hhvy0255", "para_idx": 0, "n_words": 13}
-{"para_id": "hhvy0255:p0001", "doc_id": "hhvy0255", "para_idx": 1, "n_words": 32}
-{"para_id": "hhxx0256:p0000", "doc_id": "hhxx0256", "para_idx": 0, "n_words": 39}
-{"para_id": "hjgf0256:p0000", "doc_id": "hjgf0256", "para_idx": 0, "n_words": 15}
-{"para_id": "hjph0256:p0000", "doc_id": "hjph0256", "para_idx": 0, "n_words": 29}
-{"para_id": "hjph0256:p0001", "doc_id": "hjph0256", "para_idx": 1, "n_words": 60}
-{"para_id": "hjph0256:p0002", "doc_id": "hjph0256", "para_idx": 2, "n_words": 13}
-{"para_id": "hjvh0256:p0000", "doc_id": "hjvh0256", "para_idx": 0, "n_words": 20}
-{"para_id": "hjvh0256:p0001", "doc_id": "hjvh0256", "para_idx": 1, "n_words": 653}
-{"para_id": "hjvh0256:p0002", "doc_id": "hjvh0256", "para_idx": 2, "n_words": 24}
-{"para_id": "hjyd0256:p0000", "doc_id": "hjyd0256", "para_idx": 0, "n_words": 15}
-{"para_id": "hkwp0255:p0000", "doc_id": "hkwp0255", "para_idx": 0, "n_words": 31}
-{"para_id": "hlwv0256:p0000", "doc_id": "hlwv0256", "para_idx": 0, "n_words": 45}
-{"para_id": "hmfg0256:p0000", "doc_id": "hmfg0256", "para_idx": 0, "n_words": 95}
-{"para_id": "hmfg0256:p0001", "doc_id": "hmfg0256", "para_idx": 1, "n_words": 25}
-{"para_id": "hmpf0256:p0000", "doc_id": "hmpf0256", "para_idx": 0, "n_words": 22}
-{"para_id": "hmpf0256:p0001", "doc_id": "hmpf0256", "para_idx": 1, "n_words": 24}
-{"para_id": "hpdx0256:p0000", "doc_id": "hpdx0256", "para_idx": 0, "n_words": 12}
-{"para_id": "hpdx0256:p0001", "doc_id": "hpdx0256", "para_idx": 1, "n_words": 19}
-{"para_id": "hqbx0256:p0000", "doc_id": "hqbx0256", "para_idx": 0, "n_words": 42}
-{"para_id": "hqbx0256:p0001", "doc_id": "hqbx0256", "para_idx": 1, "n_words": 64}
-{"para_id": "hqbx0256:p0002", "doc_id": "hqbx0256", "para_idx": 2, "n_words": 19}
-{"para_id": "hqbx0256:p0003", "doc_id": "hqbx0256", "para_idx": 3, "n_words": 102}
-{"para_id": "hqbx0256:p0004", "doc_id": "hqbx0256", "para_idx": 4, "n_words": 59}
-{"para_id": "hqbx0256:p0005", "doc_id": "hqbx0256", "para_idx": 5, "n_words": 30}
-{"para_id": "hrch0256:p0000", "doc_id": "hrch0256", "para_idx": 0, "n_words": 31}
-{"para_id": "hrch0256:p0001", "doc_id": "hrch0256", "para_idx": 1, "n_words": 24}
-{"para_id": "htcy0255:p0000", "doc_id": "htcy0255", "para_idx": 0, "n_words": 28}
-{"para_id": "htcy0255:p0001", "doc_id": "htcy0255", "para_idx": 1, "n_words": 71}
-{"para_id": "htcy0255:p0002", "doc_id": "htcy0255", "para_idx": 2, "n_words": 115}
-{"para_id": "htcy0255:p0003", "doc_id": "htcy0255", "para_idx": 3, "n_words": 23}
-{"para_id": "hxlp0255:p0000", "doc_id": "hxlp0255", "para_idx": 0, "n_words": 10}
-{"para_id": "hxmh0256:p0000", "doc_id": "hxmh0256", "para_idx": 0, "n_words": 81}
-{"para_id": "hxmh0256:p0001", "doc_id": "hxmh0256", "para_idx": 1, "n_words": 13}
-{"para_id": "hybh0256:p0000", "doc_id": "hybh0256", "para_idx": 0, "n_words": 13}
-{"para_id": "hybh0256:p0001", "doc_id": "hybh0256", "para_idx": 1, "n_words": 25}
-{"para_id": "hzlb0256:p0000", "doc_id": "hzlb0256", "para_idx": 0, "n_words": 71}
-{"para_id": "jfbp0255:p0000", "doc_id": "jfbp0255", "para_idx": 0, "n_words": 18}
-{"para_id": "jgbd0256:p0000", "doc_id": "jgbd0256", "para_idx": 0, "n_words": 8}
-{"para_id": "jgbd0256:p0001", "doc_id": "jgbd0256", "para_idx": 1, "n_words": 11}
-{"para_id": "jgbd0256:p0002", "doc_id": "jgbd0256", "para_idx": 2, "n_words": 13}
-{"para_id": "jgbd0256:p0003", "doc_id": "jgbd0256", "para_idx": 3, "n_words": 8}
-{"para_id": "jggh0256:p0000", "doc_id": "jggh0256", "para_idx": 0, "n_words": 21}
-{"para_id": "jggh0256:p0001", "doc_id": "jggh0256", "para_idx": 1, "n_words": 11}
-{"para_id": "jggh0256:p0002", "doc_id": "jggh0256", "para_idx": 2, "n_words": 32}
-{"para_id": "jgph0256:p0000", "doc_id": "jgph0256", "para_idx": 0, "n_words": 27}
-{"para_id": "jgyb0256:p0000", "doc_id": "jgyb0256", "para_idx": 0, "n_words": 10}
-{"para_id": "jgyb0256:p0001", "doc_id": "jgyb0256", "para_idx": 1, "n_words": 8}
-{"para_id": "jhnf0256:p0000", "doc_id": "jhnf0256", "para_idx": 0, "n_words": 14}
-{"para_id": "jhnf0256:p0001", "doc_id": "jhnf0256", "para_idx": 1, "n_words": 42}
-{"para_id": "jjjg0256:p0000", "doc_id": "jjjg0256", "para_idx": 0, "n_words": 48}
-{"para_id": "jjjg0256:p0001", "doc_id": "jjjg0256", "para_idx": 1, "n_words": 24}
-{"para_id": "jjjg0256:p0002", "doc_id": "jjjg0256", "para_idx": 2, "n_words": 30}
-{"para_id": "jjjg0256:p0003", "doc_id": "jjjg0256", "para_idx": 3, "n_words": 60}
-{"para_id": "jjjg0256:p0004", "doc_id": "jjjg0256", "para_idx": 4, "n_words": 23}
-{"para_id": "jlwn0255:p0000", "doc_id": "jlwn0255", "para_idx": 0, "n_words": 20}
-{"para_id": "jlwn0255:p0001", "doc_id": "jlwn0255", "para_idx": 1, "n_words": 30}
-{"para_id": "jncb0237:p0000", "doc_id": "jncb0237", "para_idx": 0, "n_words": 18}
-{"para_id": "jncb0237:p0001", "doc_id": "jncb0237", "para_idx": 1, "n_words": 35}
-{"para_id": "jncf0257:p0000", "doc_id": "jncf0257", "para_idx": 0, "n_words": 19}
-{"para_id": "jncf0257:p0001", "doc_id": "jncf0257", "para_idx": 1, "n_words": 9}
-{"para_id": "jnvg0256:p0000", "doc_id": "jnvg0256", "para_idx": 0, "n_words": 31}
-{"para_id": "jpdg0256:p0000", "doc_id": "jpdg0256", "para_idx": 0, "n_words": 23}
-{"para_id": "jpdg0256:p0001", "doc_id": "jpdg0256", "para_idx": 1, "n_words": 24}
-{"para_id": "jpfp0255:p0000", "doc_id": "jpfp0255", "para_idx": 0, "n_words": 22}
-{"para_id": "jpfp0255:p0001", "doc_id": "jpfp0255", "para_idx": 1, "n_words": 16}
-{"para_id": "jqjd0256:p0000", "doc_id": "jqjd0256", "para_idx": 0, "n_words": 12}
-{"para_id": "jqjd0256:p0001", "doc_id": "jqjd0256", "para_idx": 1, "n_words": 12}
-{"para_id": "jqjd0256:p0002", "doc_id": "jqjd0256", "para_idx": 2, "n_words": 26}
-{"para_id": "jryf0256:p0000", "doc_id": "jryf0256", "para_idx": 0, "n_words": 25}
-{"para_id": "jsgp0255:p0000", "doc_id": "jsgp0255", "para_idx": 0, "n_words": 28}
-{"para_id": "jsgp0255:p0001", "doc_id": "jsgp0255", "para_idx": 1, "n_words": 17}
-{"para_id": "jzkh0256:p0000", "doc_id": "jzkh0256", "para_idx": 0, "n_words": 26}
-{"para_id": "jzkh0256:p0001", "doc_id": "jzkh0256", "para_idx": 1, "n_words": 57}
-{"para_id": "jzkh0256:p0002", "doc_id": "jzkh0256", "para_idx": 2, "n_words": 15}
-{"para_id": "jzkh0256:p0003", "doc_id": "jzkh0256", "para_idx": 3, "n_words": 10}
-{"para_id": "jzkh0256:p0004", "doc_id": "jzkh0256", "para_idx": 4, "n_words": 18}
-{"para_id": "khcx0256:p0000", "doc_id": "khcx0256", "para_idx": 0, "n_words": 33}
-{"para_id": "kjcn0255:p0000", "doc_id": "kjcn0255", "para_idx": 0, "n_words": 33}
-{"para_id": "kjvp0255:p0000", "doc_id": "kjvp0255", "para_idx": 0, "n_words": 46}
-{"para_id": "klfb0256:p0000", "doc_id": "klfb0256", "para_idx": 0, "n_words": 11}
-{"para_id": "klfb0256:p0001", "doc_id": "klfb0256", "para_idx": 1, "n_words": 14}
-{"para_id": "kmmf0256:p0000", "doc_id": "kmmf0256", "para_idx": 0, "n_words": 41}
-{"para_id": "kmmf0256:p0001", "doc_id": "kmmf0256", "para_idx": 1, "n_words": 76}
-{"para_id": "kmmf0256:p0002", "doc_id": "kmmf0256", "para_idx": 2, "n_words": 40}
-{"para_id": "kmmf0256:p0003", "doc_id": "kmmf0256", "para_idx": 3, "n_words": 75}
-{"para_id": "kmmf0256:p0004", "doc_id": "kmmf0256", "para_idx": 4, "n_words": 25}
-{"para_id": "kmmf0256:p0005", "doc_id": "kmmf0256", "para_idx": 5, "n_words": 34}
-{"para_id": "kmmf0256:p0006", "doc_id": "kmmf0256", "para_idx": 6, "n_words": 19}
-{"para_id": "kmmf0256:p0007", "doc_id": "kmmf0256", "para_idx": 7, "n_words": 25}
-{"para_id": "knpb0256:p0000", "doc_id": "knpb0256", "para_idx": 0, "n_words": 61}
-{"para_id": "kpwn0255:p0000", "doc_id": "kpwn0255", "para_idx": 0, "n_words": 32}
-{"para_id": "kqbn0255:p0000", "doc_id": "kqbn0255", "para_idx": 0, "n_words": 14}
-{"para_id": "kqbn0255:p0001", "doc_id": "kqbn0255", "para_idx": 1, "n_words": 10}
-{"para_id": "kqbn0255:p0002", "doc_id": "kqbn0255", "para_idx": 2, "n_words": 30}
-{"para_id": "kqbn0255:p0003", "doc_id": "kqbn0255", "para_idx": 3, "n_words": 18}
-{"para_id": "kqbn0255:p0004", "doc_id": "kqbn0255", "para_idx": 4, "n_words": 31}
-{"para_id": "kqbn0255:p0005", "doc_id": "kqbn0255", "para_idx": 5, "n_words": 11}
-{"para_id": "kqbn0255:p0006", "doc_id": "kqbn0255", "para_idx": 6, "n_words": 8}
-{"para_id": "kqbn0255:p0007", "doc_id": "kqbn0255", "para_idx": 7, "n_words": 38}
-{"para_id": "kqbn0255:p0008", "doc_id": "kqbn0255", "para_idx": 8, "n_words": 29}
-{"para_id": "krdp0255:p0000", "doc_id": "krdp0255", "para_idx": 0, "n_words": 10}
-{"para_id": "krdp0255:p0001", "doc_id": "krdp0255", "para_idx": 1, "n_words": 25}
-{"para_id": "krny0255:p0000", "doc_id": "krny0255", "para_idx": 0, "n_words": 74}
-{"para_id": "krvg0256:p0000", "doc_id": "krvg0256", "para_idx": 0, "n_words": 64}
-{"para_id": "kzxk0255:p0000", "doc_id": "kzxk0255", "para_idx": 0, "n_words": 10}
-{"para_id": "lfmv0256:p0000", "doc_id": "lfmv0256", "para_idx": 0, "n_words": 12}
-{"para_id": "lfmv0256:p0001", "doc_id": "lfmv0256", "para_idx": 1, "n_words": 23}
-{"para_id": "lfmv0256:p0002", "doc_id": "lfmv0256", "para_idx": 2, "n_words": 329}
-{"para_id": "lgmg0256:p0000", "doc_id": "lgmg0256", "para_idx": 0, "n_words": 10}
-{"para_id": "lhdx0256:p0001", "doc_id": "lhdx0256", "para_idx": 1, "n_words": 8}
-{"para_id": "lhdx0256:p0002", "doc_id": "lhdx0256", "para_idx": 2, "n_words": 26}
-{"para_id": "lhmm0255:p0000", "doc_id": "lhmm0255", "para_idx": 0, "n_words": 10}
-{"para_id": "lhmm0255:p0001", "doc_id": "lhmm0255", "para_idx": 1, "n_words": 24}
-{"para_id": "lhmm0255:p0002", "doc_id": "lhmm0255", "para_idx": 2, "n_words": 240}
-{"para_id": "lhmm0255:p0003", "doc_id": "lhmm0255", "para_idx": 3, "n_words": 16}
-{"para_id": "lhmm0255:p0004", "doc_id": "lhmm0255", "para_idx": 4, "n_words": 124}
-{"para_id": "lhmm0255:p0005", "doc_id": "lhmm0255", "para_idx": 5, "n_words": 40}
-{"para_id": "lhmm0255:p0006", "doc_id": "lhmm0255", "para_idx": 6, "n_words": 11}
-{"para_id": "lknv0256:p0000", "doc_id": "lknv0256", "para_idx": 0, "n_words": 66}
-{"para_id": "lknv0256:p0001", "doc_id": "lknv0256", "para_idx": 1, "n_words": 15}
-{"para_id": "lljv0256:p0000", "doc_id": "lljv0256", "para_idx": 0, "n_words": 9}
-{"para_id": "lljv0256:p0001", "doc_id": "lljv0256", "para_idx": 1, "n_words": 24}
-{"para_id": "lljv0256:p0003", "doc_id": "lljv0256", "para_idx": 3, "n_words": 20}
-{"para_id": "llpv0256:p0000", "doc_id": "llpv0256", "para_idx": 0, "n_words": 14}
-{"para_id": "lngy0255:p0000", "doc_id": "lngy0255", "para_idx": 0, "n_words": 28}
-{"para_id": "lpnb0256:p0000", "doc_id": "lpnb0256", "para_idx": 0, "n_words": 21}
-{"para_id": "lpnb0256:p0001", "doc_id": "lpnb0256", "para_idx": 1, "n_words": 21}
-{"para_id": "lpnb0256:p0002", "doc_id": "lpnb0256", "para_idx": 2, "n_words": 29}
-{"para_id": "lrcv0256:p0000", "doc_id": "lrcv0256", "para_idx": 0, "n_words": 14}
-{"para_id": "lrcv0256:p0001", "doc_id": "lrcv0256", "para_idx": 1, "n_words": 11}
-{"para_id": "lsbl0255:p0000", "doc_id": "lsbl0255", "para_idx": 0, "n_words": 10}
-{"para_id": "lsbl0255:p0001", "doc_id": "lsbl0255", "para_idx": 1, "n_words": 10}
-{"para_id": "lsbl0255:p0002", "doc_id": "lsbl0255", "para_idx": 2, "n_words": 8}
-{"para_id": "lsbl0255:p0003", "doc_id": "lsbl0255", "para_idx": 3, "n_words": 8}
-{"para_id": "lsbl0255:p0004", "doc_id": "lsbl0255", "para_idx": 4, "n_words": 39}
-{"para_id": "lswx0256:p0000", "doc_id": "lswx0256", "para_idx": 0, "n_words": 12}
-{"para_id": "lswx0256:p0001", "doc_id": "lswx0256", "para_idx": 1, "n_words": 21}
-{"para_id": "lswx0256:p0002", "doc_id": "lswx0256", "para_idx": 2, "n_words": 11}
-{"para_id": "ltbh0256:p0000", "doc_id": "ltbh0256", "para_idx": 0, "n_words": 50}
-{"para_id": "ltgn0255:p0000", "doc_id": "ltgn0255", "para_idx": 0, "n_words": 15}
-{"para_id": "ltgn0255:p0001", "doc_id": "ltgn0255", "para_idx": 1, "n_words": 54}
-{"para_id": "ltgn0255:p0002", "doc_id": "ltgn0255", "para_idx": 2, "n_words": 9}
-{"para_id": "ltgn0255:p0003", "doc_id": "ltgn0255", "para_idx": 3, "n_words": 17}
-{"para_id": "ltgn0255:p0004", "doc_id": "ltgn0255", "para_idx": 4, "n_words": 8}
-{"para_id": "lxhp0255:p0000", "doc_id": "lxhp0255", "para_idx": 0, "n_words": 43}
-{"para_id": "lxhp0255:p0001", "doc_id": "lxhp0255", "para_idx": 1, "n_words": 12}
-{"para_id": "lxhp0255:p0002", "doc_id": "lxhp0255", "para_idx": 2, "n_words": 16}
-{"para_id": "lxpf0256:p0000", "doc_id": "lxpf0256", "para_idx": 0, "n_words": 45}
-{"para_id": "lxpf0256:p0001", "doc_id": "lxpf0256", "para_idx": 1, "n_words": 35}
-{"para_id": "lxpf0256:p0002", "doc_id": "lxpf0256", "para_idx": 2, "n_words": 19}
-{"para_id": "lxpf0256:p0003", "doc_id": "lxpf0256", "para_idx": 3, "n_words": 45}
-{"para_id": "lxpf0256:p0004", "doc_id": "lxpf0256", "para_idx": 4, "n_words": 29}
-{"para_id": "lxvc0256:p0000", "doc_id": "lxvc0256", "para_idx": 0, "n_words": 21}
-{"para_id": "lycv0256:p0000", "doc_id": "lycv0256", "para_idx": 0, "n_words": 31}
-{"para_id": "lycv0256:p0001", "doc_id": "lycv0256", "para_idx": 1, "n_words": 12}
-{"para_id": "lycv0256:p0002", "doc_id": "lycv0256", "para_idx": 2, "n_words": 9}
-{"para_id": "lzyy0255:p0000", "doc_id": "lzyy0255", "para_idx": 0, "n_words": 21}
-{"para_id": "lzyy0255:p0001", "doc_id": "lzyy0255", "para_idx": 1, "n_words": 29}
-{"para_id": "lzyy0255:p0002", "doc_id": "lzyy0255", "para_idx": 2, "n_words": 14}
-{"para_id": "mgmn0255:p0000", "doc_id": "mgmn0255", "para_idx": 0, "n_words": 13}
-{"para_id": "mgmn0255:p0002", "doc_id": "mgmn0255", "para_idx": 2, "n_words": 12}
-{"para_id": "mhbg0256:p0000", "doc_id": "mhbg0256", "para_idx": 0, "n_words": 60}
-{"para_id": "mhbg0256:p0001", "doc_id": "mhbg0256", "para_idx": 1, "n_words": 64}
-{"para_id": "mhbg0256:p0002", "doc_id": "mhbg0256", "para_idx": 2, "n_words": 112}
-{"para_id": "mhbg0256:p0003", "doc_id": "mhbg0256", "para_idx": 3, "n_words": 27}
-{"para_id": "mhbg0256:p0004", "doc_id": "mhbg0256", "para_idx": 4, "n_words": 24}
-{"para_id": "mjjb0256:p0000", "doc_id": "mjjb0256", "para_idx": 0, "n_words": 10}
-{"para_id": "mkcd0256:p0000", "doc_id": "mkcd0256", "para_idx": 0, "n_words": 8}
-{"para_id": "mkcd0256:p0001", "doc_id": "mkcd0256", "para_idx": 1, "n_words": 22}
-{"para_id": "mqjy0255:p0000", "doc_id": "mqjy0255", "para_idx": 0, "n_words": 24}
-{"para_id": "mqjy0255:p0001", "doc_id": "mqjy0255", "para_idx": 1, "n_words": 61}
-{"para_id": "mrgn0255:p0000", "doc_id": "mrgn0255", "para_idx": 0, "n_words": 10}
-{"para_id": "mrvd0256:p0000", "doc_id": "mrvd0256", "para_idx": 0, "n_words": 8}
-{"para_id": "mrvd0256:p0001", "doc_id": "mrvd0256", "para_idx": 1, "n_words": 18}
-{"para_id": "mrxd0256:p0001", "doc_id": "mrxd0256", "para_idx": 1, "n_words": 15}
-{"para_id": "mrxd0256:p0002", "doc_id": "mrxd0256", "para_idx": 2, "n_words": 10}
-{"para_id": "mrxd0256:p0004", "doc_id": "mrxd0256", "para_idx": 4, "n_words": 20}
-{"para_id": "msbw0256:p0000", "doc_id": "msbw0256", "para_idx": 0, "n_words": 14}
-{"para_id": "msbw0256:p0001", "doc_id": "msbw0256", "para_idx": 1, "n_words": 8}
-{"para_id": "msbw0256:p0002", "doc_id": "msbw0256", "para_idx": 2, "n_words": 29}
-{"para_id": "msmh0256:p0000", "doc_id": "msmh0256", "para_idx": 0, "n_words": 16}
-{"para_id": "nfbp0255:p0000", "doc_id": "nfbp0255", "para_idx": 0, "n_words": 24}
-{"para_id": "ngnh0256:p0000", "doc_id": "ngnh0256", "para_idx": 0, "n_words": 12}
-{"para_id": "ngnh0256:p0001", "doc_id": "ngnh0256", "para_idx": 1, "n_words": 20}
-{"para_id": "ngnh0256:p0002", "doc_id": "ngnh0256", "para_idx": 2, "n_words": 119}
-{"para_id": "ngnh0256:p0003", "doc_id": "ngnh0256", "para_idx": 3, "n_words": 14}
-{"para_id": "ngnh0256:p0004", "doc_id": "ngnh0256", "para_idx": 4, "n_words": 63}
-{"para_id": "nhgx0256:p0000", "doc_id": "nhgx0256", "para_idx": 0, "n_words": 18}
-{"para_id": "nkcd0256:p0001", "doc_id": "nkcd0256", "para_idx": 1, "n_words": 10}
-{"para_id": "nkcd0256:p0002", "doc_id": "nkcd0256", "para_idx": 2, "n_words": 11}
-{"para_id": "nkgn0255:p0000", "doc_id": "nkgn0255", "para_idx": 0, "n_words": 19}
-{"para_id": "nlky0255:p0000", "doc_id": "nlky0255", "para_idx": 0, "n_words": 13}
-{"para_id": "nlky0255:p0001", "doc_id": "nlky0255", "para_idx": 1, "n_words": 51}
-{"para_id": "nlky0255:p0002", "doc_id": "nlky0255", "para_idx": 2, "n_words": 28}
-{"para_id": "nlwv0256:p0000", "doc_id": "nlwv0256", "para_idx": 0, "n_words": 18}
-{"para_id": "nlwv0256:p0001", "doc_id": "nlwv0256", "para_idx": 1, "n_words": 17}
-{"para_id": "nlwv0256:p0002", "doc_id": "nlwv0256", "para_idx": 2, "n_words": 31}
-{"para_id": "npgh0256:p0000", "doc_id": "npgh0256", "para_idx": 0, "n_words": 9}
-{"para_id": "npgh0256:p0001", "doc_id": "npgh0256", "para_idx": 1, "n_words": 45}
-{"para_id": "npgx0256:p0000", "doc_id": "npgx0256", "para_idx": 0, "n_words": 12}
-{"para_id": "npgx0256:p0001", "doc_id": "npgx0256", "para_idx": 1, "n_words": 12}
-{"para_id": "npmh0256:p0000", "doc_id": "npmh0256", "para_idx": 0, "n_words": 24}
-{"para_id": "npmh0256:p0001", "doc_id": "npmh0256", "para_idx": 1, "n_words": 12}
-{"para_id": "npny0255:p0000", "doc_id": "npny0255", "para_idx": 0, "n_words": 11}
-{"para_id": "npny0255:p0001", "doc_id": "npny0255", "para_idx": 1, "n_words": 10}
-{"para_id": "npny0255:p0002", "doc_id": "npny0255", "para_idx": 2, "n_words": 9}
-{"para_id": "npny0255:p0003", "doc_id": "npny0255", "para_idx": 3, "n_words": 10}
-{"para_id": "npny0255:p0004", "doc_id": "npny0255", "para_idx": 4, "n_words": 17}
-{"para_id": "npny0255:p0005", "doc_id": "npny0255", "para_idx": 5, "n_words": 12}
-{"para_id": "npny0255:p0006", "doc_id": "npny0255", "para_idx": 6, "n_words": 10}
-{"para_id": "npny0255:p0007", "doc_id": "npny0255", "para_idx": 7, "n_words": 8}
-{"para_id": "npny0255:p0008", "doc_id": "npny0255", "para_idx": 8, "n_words": 11}
-{"para_id": "nqvn0255:p0000", "doc_id": "nqvn0255", "para_idx": 0, "n_words": 10}
-{"para_id": "nqvn0255:p0001", "doc_id": "nqvn0255", "para_idx": 1, "n_words": 27}
-{"para_id": "nscp0255:p0000", "doc_id": "nscp0255", "para_idx": 0, "n_words": 29}
-{"para_id": "nsnb0256:p0000", "doc_id": "nsnb0256", "para_idx": 0, "n_words": 12}
-{"para_id": "nsnb0256:p0001", "doc_id": "nsnb0256", "para_idx": 1, "n_words": 35}
-{"para_id": "nsnb0256:p0002", "doc_id": "nsnb0256", "para_idx": 2, "n_words": 37}
-{"para_id": "nsph0256:p0000", "doc_id": "nsph0256", "para_idx": 0, "n_words": 81}
-{"para_id": "nswf0256:p0000", "doc_id": "nswf0256", "para_idx": 0, "n_words": 25}
-{"para_id": "ntkf0256:p0000", "doc_id": "ntkf0256", "para_idx": 0, "n_words": 62}
-{"para_id": "nyvw0256:p0000", "doc_id": "nyvw0256", "para_idx": 0, "n_words": 8}
-{"para_id": "nyvw0256:p0001", "doc_id": "nyvw0256", "para_idx": 1, "n_words": 13}
-{"para_id": "nyvw0256:p0002", "doc_id": "nyvw0256", "para_idx": 2, "n_words": 10}
-{"para_id": "pfpg0256:p0001", "doc_id": "pfpg0256", "para_idx": 1, "n_words": 13}
-{"para_id": "phkg0256:p0000", "doc_id": "phkg0256", "para_idx": 0, "n_words": 12}
-{"para_id": "pkbh0256:p0000", "doc_id": "pkbh0256", "para_idx": 0, "n_words": 30}
-{"para_id": "pkbh0256:p0001", "doc_id": "pkbh0256", "para_idx": 1, "n_words": 17}
-{"para_id": "pkbh0256:p0002", "doc_id": "pkbh0256", "para_idx": 2, "n_words": 11}
-{"para_id": "pkbh0256:p0003", "doc_id": "pkbh0256", "para_idx": 3, "n_words": 18}
-{"para_id": "pkbh0256:p0004", "doc_id": "pkbh0256", "para_idx": 4, "n_words": 10}
-{"para_id": "pkbh0256:p0005", "doc_id": "pkbh0256", "para_idx": 5, "n_words": 26}
-{"para_id": "pkbh0256:p0006", "doc_id": "pkbh0256", "para_idx": 6, "n_words": 26}
-{"para_id": "pkwn0255:p0000", "doc_id": "pkwn0255", "para_idx": 0, "n_words": 29}
-{"para_id": "pkwn0255:p0001", "doc_id": "pkwn0255", "para_idx": 1, "n_words": 37}
-{"para_id": "pkwn0255:p0002", "doc_id": "pkwn0255", "para_idx": 2, "n_words": 37}
-{"para_id": "pkwn0255:p0003", "doc_id": "pkwn0255", "para_idx": 3, "n_words": 68}
-{"para_id": "pkwn0255:p0004", "doc_id": "pkwn0255", "para_idx": 4, "n_words": 12}
-{"para_id": "plym0255:p0000", "doc_id": "plym0255", "para_idx": 0, "n_words": 17}
-{"para_id": "pnny0255:p0000", "doc_id": "pnny0255", "para_idx": 0, "n_words": 53}
-{"para_id": "pnny0255:p0001", "doc_id": "pnny0255", "para_idx": 1, "n_words": 17}
-{"para_id": "pnny0255:p0002", "doc_id": "pnny0255", "para_idx": 2, "n_words": 17}
-{"para_id": "pnny0255:p0003", "doc_id": "pnny0255", "para_idx": 3, "n_words": 8}
-{"para_id": "pnny0255:p0004", "doc_id": "pnny0255", "para_idx": 4, "n_words": 17}
-{"para_id": "pnpy0255:p0000", "doc_id": "pnpy0255", "para_idx": 0, "n_words": 45}
-{"para_id": "pppm0255:p0000", "doc_id": "pppm0255", "para_idx": 0, "n_words": 22}
-{"para_id": "pppm0255:p0001", "doc_id": "pppm0255", "para_idx": 1, "n_words": 24}
-{"para_id": "prll0255:p0000", "doc_id": "prll0255", "para_idx": 0, "n_words": 18}
-{"para_id": "ptlv0256:p0000", "doc_id": "ptlv0256", "para_idx": 0, "n_words": 20}
-{"para_id": "ptlv0256:p0001", "doc_id": "ptlv0256", "para_idx": 1, "n_words": 30}
-{"para_id": "ptlv0256:p0002", "doc_id": "ptlv0256", "para_idx": 2, "n_words": 18}
-{"para_id": "ptlv0256:p0003", "doc_id": "ptlv0256", "para_idx": 3, "n_words": 21}
-{"para_id": "pxvx0256:p0000", "doc_id": "pxvx0256", "para_idx": 0, "n_words": 10}
-{"para_id": "pxvx0256:p0001", "doc_id": "pxvx0256", "para_idx": 1, "n_words": 15}
-{"para_id": "pzld0256:p0000", "doc_id": "pzld0256", "para_idx": 0, "n_words": 12}
-{"para_id": "pzld0256:p0001", "doc_id": "pzld0256", "para_idx": 1, "n_words": 34}
-{"para_id": "pzld0256:p0002", "doc_id": "pzld0256", "para_idx": 2, "n_words": 13}
-{"para_id": "pzld0256:p0003", "doc_id": "pzld0256", "para_idx": 3, "n_words": 12}
-{"para_id": "pzld0256:p0004", "doc_id": "pzld0256", "para_idx": 4, "n_words": 39}
-{"para_id": "pzld0256:p0005", "doc_id": "pzld0256", "para_idx": 5, "n_words": 43}
-{"para_id": "pzld0256:p0006", "doc_id": "pzld0256", "para_idx": 6, "n_words": 49}
-{"para_id": "pzld0256:p0007", "doc_id": "pzld0256", "para_idx": 7, "n_words": 9}
-{"para_id": "qhvy0255:p0000", "doc_id": "qhvy0255", "para_idx": 0, "n_words": 28}
-{"para_id": "qhvy0255:p0001", "doc_id": "qhvy0255", "para_idx": 1, "n_words": 8}
-{"para_id": "qkhb0256:p0000", "doc_id": "qkhb0256", "para_idx": 0, "n_words": 46}
-{"para_id": "qkhb0256:p0001", "doc_id": "qkhb0256", "para_idx": 1, "n_words": 54}
-{"para_id": "qkhb0256:p0002", "doc_id": "qkhb0256", "para_idx": 2, "n_words": 55}
-{"para_id": "qkhb0256:p0003", "doc_id": "qkhb0256", "para_idx": 3, "n_words": 25}
-{"para_id": "qkwv0256:p0000", "doc_id": "qkwv0256", "para_idx": 0, "n_words": 92}
-{"para_id": "qmdf0257:p0000", "doc_id": "qmdf0257", "para_idx": 0, "n_words": 215}
-{"para_id": "qmdf0257:p0001", "doc_id": "qmdf0257", "para_idx": 1, "n_words": 142}
-{"para_id": "qmdf0257:p0002", "doc_id": "qmdf0257", "para_idx": 2, "n_words": 36}
-{"para_id": "qnhn0255:p0000", "doc_id": "qnhn0255", "para_idx": 0, "n_words": 23}
-{"para_id": "qnnf0256:p0000", "doc_id": "qnnf0256", "para_idx": 0, "n_words": 20}
-{"para_id": "qpcx0256:p0000", "doc_id": "qpcx0256", "para_idx": 0, "n_words": 10}
-{"para_id": "qqgn0255:p0000", "doc_id": "qqgn0255", "para_idx": 0, "n_words": 38}
-{"para_id": "qtkb0256:p0000", "doc_id": "qtkb0256", "para_idx": 0, "n_words": 13}
-{"para_id": "qtkb0256:p0001", "doc_id": "qtkb0256", "para_idx": 1, "n_words": 20}
-{"para_id": "qtkb0256:p0002", "doc_id": "qtkb0256", "para_idx": 2, "n_words": 24}
-{"para_id": "qtkb0256:p0003", "doc_id": "qtkb0256", "para_idx": 3, "n_words": 13}
-{"para_id": "qtkb0256:p0004", "doc_id": "qtkb0256", "para_idx": 4, "n_words": 21}
-{"para_id": "qtkb0256:p0005", "doc_id": "qtkb0256", "para_idx": 5, "n_words": 27}
-{"para_id": "qtkb0256:p0006", "doc_id": "qtkb0256", "para_idx": 6, "n_words": 8}
-{"para_id": "qtkb0256:p0007", "doc_id": "qtkb0256", "para_idx": 7, "n_words": 49}
-{"para_id": "qtkb0256:p0008", "doc_id": "qtkb0256", "para_idx": 8, "n_words": 21}
-{"para_id": "qtkb0256:p0009", "doc_id": "qtkb0256", "para_idx": 9, "n_words": 51}
-{"para_id": "qtkb0256:p0010", "doc_id": "qtkb0256", "para_idx": 10, "n_words": 20}
-{"para_id": "qtkb0256:p0011", "doc_id": "qtkb0256", "para_idx": 11, "n_words": 8}
-{"para_id": "qxhx0256:p0000", "doc_id": "qxhx0256", "para_idx": 0, "n_words": 52}
-{"para_id": "qxjb0256:p0000", "doc_id": "qxjb0256", "para_idx": 0, "n_words": 29}
-{"para_id": "rfhp0255:p0000", "doc_id": "rfhp0255", "para_idx": 0, "n_words": 15}
-{"para_id": "rfhp0255:p0001", "doc_id": "rfhp0255", "para_idx": 1, "n_words": 32}
-{"para_id": "rfhp0255:p0002", "doc_id": "rfhp0255", "para_idx": 2, "n_words": 21}
-{"para_id": "rfhp0255:p0003", "doc_id": "rfhp0255", "para_idx": 3, "n_words": 25}
-{"para_id": "rfmv0256:p0000", "doc_id": "rfmv0256", "para_idx": 0, "n_words": 8}
-{"para_id": "rfmv0256:p0001", "doc_id": "rfmv0256", "para_idx": 1, "n_words": 29}
-{"para_id": "rfmv0256:p0002", "doc_id": "rfmv0256", "para_idx": 2, "n_words": 27}
-{"para_id": "rfmv0256:p0003", "doc_id": "rfmv0256", "para_idx": 3, "n_words": 15}
-{"para_id": "rfmv0256:p0004", "doc_id": "rfmv0256", "para_idx": 4, "n_words": 9}
-{"para_id": "rhcg0256:p0000", "doc_id": "rhcg0256", "para_idx": 0, "n_words": 57}
-{"para_id": "rhcg0256:p0001", "doc_id": "rhcg0256", "para_idx": 1, "n_words": 30}
-{"para_id": "rhcg0256:p0002", "doc_id": "rhcg0256", "para_idx": 2, "n_words": 14}
-{"para_id": "rlff0256:p0000", "doc_id": "rlff0256", "para_idx": 0, "n_words": 21}
-{"para_id": "rmgm0255:p0000", "doc_id": "rmgm0255", "para_idx": 0, "n_words": 59}
-{"para_id": "rmgm0255:p0001", "doc_id": "rmgm0255", "para_idx": 1, "n_words": 12}
-{"para_id": "rmgm0255:p0002", "doc_id": "rmgm0255", "para_idx": 2, "n_words": 23}
-{"para_id": "rmjg0256:p0000", "doc_id": "rmjg0256", "para_idx": 0, "n_words": 47}
-{"para_id": "rmlj0256:p0000", "doc_id": "rmlj0256", "para_idx": 0, "n_words": 10}
-{"para_id": "rmlj0256:p0001", "doc_id": "rmlj0256", "para_idx": 1, "n_words": 809}
-{"para_id": "rnfg0256:p0000", "doc_id": "rnfg0256", "para_idx": 0, "n_words": 10}
-{"para_id": "rrcb0256:p0001", "doc_id": "rrcb0256", "para_idx": 1, "n_words": 15}
-{"para_id": "rrgw0256:p0000", "doc_id": "rrgw0256", "para_idx": 0, "n_words": 11}
-{"para_id": "rrmh0256:p0000", "doc_id": "rrmh0256", "para_idx": 0, "n_words": 23}
-{"para_id": "rrmh0256:p0001", "doc_id": "rrmh0256", "para_idx": 1, "n_words": 28}
-{"para_id": "rsfg0256:p0000", "doc_id": "rsfg0256", "para_idx": 0, "n_words": 8}
-{"para_id": "rsfg0256:p0001", "doc_id": "rsfg0256", "para_idx": 1, "n_words": 11}
-{"para_id": "rsxb0240:p0000", "doc_id": "rsxb0240", "para_idx": 0, "n_words": 14}
-{"para_id": "rtny0255:p0000", "doc_id": "rtny0255", "para_idx": 0, "n_words": 8}
-{"para_id": "rtny0255:p0001", "doc_id": "rtny0255", "para_idx": 1, "n_words": 28}
-{"para_id": "rxnh0256:p0000", "doc_id": "rxnh0256", "para_idx": 0, "n_words": 28}
-{"para_id": "rxnh0256:p0001", "doc_id": "rxnh0256", "para_idx": 1, "n_words": 13}
-{"para_id": "rxnh0256:p0002", "doc_id": "rxnh0256", "para_idx": 2, "n_words": 8}
-{"para_id": "rymk0255:p0000", "doc_id": "rymk0255", "para_idx": 0, "n_words": 13}
-{"para_id": "rynv0256:p0000", "doc_id": "rynv0256", "para_idx": 0, "n_words": 45}
-{"para_id": "rynv0256:p0001", "doc_id": "rynv0256", "para_idx": 1, "n_words": 26}
-{"para_id": "rzcy0250:p0000", "doc_id": "rzcy0250", "para_idx": 0, "n_words": 14}
-{"para_id": "rzcy0250:p0001", "doc_id": "rzcy0250", "para_idx": 1, "n_words": 15}
-{"para_id": "rzcy0250:p0002", "doc_id": "rzcy0250", "para_idx": 2, "n_words": 16}
-{"para_id": "rzcy0250:p0003", "doc_id": "rzcy0250", "para_idx": 3, "n_words": 37}
-{"para_id": "sgnn0255:p0000", "doc_id": "sgnn0255", "para_idx": 0, "n_words": 8}
-{"para_id": "sgnn0255:p0001", "doc_id": "sgnn0255", "para_idx": 1, "n_words": 84}
-{"para_id": "sgnn0255:p0002", "doc_id": "sgnn0255", "para_idx": 2, "n_words": 45}
-{"para_id": "sgnn0255:p0003", "doc_id": "sgnn0255", "para_idx": 3, "n_words": 42}
-{"para_id": "sgnn0255:p0004", "doc_id": "sgnn0255", "para_idx": 4, "n_words": 71}
-{"para_id": "sgnn0255:p0005", "doc_id": "sgnn0255", "para_idx": 5, "n_words": 55}
-{"para_id": "sgnn0255:p0006", "doc_id": "sgnn0255", "para_idx": 6, "n_words": 43}
-{"para_id": "sgnn0255:p0007", "doc_id": "sgnn0255", "para_idx": 7, "n_words": 16}
-{"para_id": "sgnn0255:p0008", "doc_id": "sgnn0255", "para_idx": 8, "n_words": 19}
-{"para_id": "sgnn0255:p0009", "doc_id": "sgnn0255", "para_idx": 9, "n_words": 23}
-{"para_id": "shhf0256:p0000", "doc_id": "shhf0256", "para_idx": 0, "n_words": 8}
-{"para_id": "shhf0256:p0001", "doc_id": "shhf0256", "para_idx": 1, "n_words": 13}
-{"para_id": "shhf0256:p0002", "doc_id": "shhf0256", "para_idx": 2, "n_words": 32}
-{"para_id": "shhf0256:p0003", "doc_id": "shhf0256", "para_idx": 3, "n_words": 14}
-{"para_id": "sjdn0255:p0000", "doc_id": "sjdn0255", "para_idx": 0, "n_words": 14}
-{"para_id": "sjdn0255:p0001", "doc_id": "sjdn0255", "para_idx": 1, "n_words": 14}
-{"para_id": "sjfh0256:p0000", "doc_id": "sjfh0256", "para_idx": 0, "n_words": 13}
-{"para_id": "sjfh0256:p0001", "doc_id": "sjfh0256", "para_idx": 1, "n_words": 13}
-{"para_id": "skjd0256:p0000", "doc_id": "skjd0256", "para_idx": 0, "n_words": 14}
-{"para_id": "skkg0256:p0000", "doc_id": "skkg0256", "para_idx": 0, "n_words": 22}
-{"para_id": "slwh0256:p0000", "doc_id": "slwh0256", "para_idx": 0, "n_words": 20}
-{"para_id": "slwh0256:p0001", "doc_id": "slwh0256", "para_idx": 1, "n_words": 8}
-{"para_id": "snkb0256:p0000", "doc_id": "snkb0256", "para_idx": 0, "n_words": 12}
-{"para_id": "snkb0256:p0001", "doc_id": "snkb0256", "para_idx": 1, "n_words": 17}
-{"para_id": "snyk0255:p0000", "doc_id": "snyk0255", "para_idx": 0, "n_words": 31}
-{"para_id": "snyk0255:p0001", "doc_id": "snyk0255", "para_idx": 1, "n_words": 112}
-{"para_id": "snyk0255:p0002", "doc_id": "snyk0255", "para_idx": 2, "n_words": 24}
-{"para_id": "snyk0255:p0003", "doc_id": "snyk0255", "para_idx": 3, "n_words": 120}
-{"para_id": "sqwp0255:p0000", "doc_id": "sqwp0255", "para_idx": 0, "n_words": 120}
-{"para_id": "sqwp0255:p0001", "doc_id": "sqwp0255", "para_idx": 1, "n_words": 12}
-{"para_id": "sqwp0255:p0002", "doc_id": "sqwp0255", "para_idx": 2, "n_words": 14}
-{"para_id": "stlh0256:p0000", "doc_id": "stlh0256", "para_idx": 0, "n_words": 44}
-{"para_id": "sxkv0256:p0000", "doc_id": "sxkv0256", "para_idx": 0, "n_words": 21}
-{"para_id": "sxkv0256:p0001", "doc_id": "sxkv0256", "para_idx": 1, "n_words": 30}
-{"para_id": "sxkv0256:p0002", "doc_id": "sxkv0256", "para_idx": 2, "n_words": 20}
-{"para_id": "sxkv0256:p0003", "doc_id": "sxkv0256", "para_idx": 3, "n_words": 13}
-{"para_id": "szxh0256:p0000", "doc_id": "szxh0256", "para_idx": 0, "n_words": 9}
-{"para_id": "szxh0256:p0001", "doc_id": "szxh0256", "para_idx": 1, "n_words": 11}
-{"para_id": "szxh0256:p0002", "doc_id": "szxh0256", "para_idx": 2, "n_words": 12}
-{"para_id": "tjdg0256:p0000", "doc_id": "tjdg0256", "para_idx": 0, "n_words": 22}
-{"para_id": "tjdg0256:p0001", "doc_id": "tjdg0256", "para_idx": 1, "n_words": 94}
-{"para_id": "tjdg0256:p0002", "doc_id": "tjdg0256", "para_idx": 2, "n_words": 23}
-{"para_id": "tkbm0255:p0000", "doc_id": "tkbm0255", "para_idx": 0, "n_words": 18}
-{"para_id": "tkdy0255:p0000", "doc_id": "tkdy0255", "para_idx": 0, "n_words": 8}
-{"para_id": "tkdy0255:p0001", "doc_id": "tkdy0255", "para_idx": 1, "n_words": 23}
-{"para_id": "tlgf0256:p0000", "doc_id": "tlgf0256", "para_idx": 0, "n_words": 149}
-{"para_id": "tlgf0256:p0001", "doc_id": "tlgf0256", "para_idx": 1, "n_words": 298}
-{"para_id": "tlgf0256:p0002", "doc_id": "tlgf0256", "para_idx": 2, "n_words": 167}
-{"para_id": "tlgf0256:p0003", "doc_id": "tlgf0256", "para_idx": 3, "n_words": 266}
-{"para_id": "tlgf0256:p0004", "doc_id": "tlgf0256", "para_idx": 4, "n_words": 52}
-{"para_id": "tlgf0256:p0005", "doc_id": "tlgf0256", "para_idx": 5, "n_words": 69}
-{"para_id": "tlgf0256:p0006", "doc_id": "tlgf0256", "para_idx": 6, "n_words": 13}
-{"para_id": "tllf0256:p0000", "doc_id": "tllf0256", "para_idx": 0, "n_words": 24}
-{"para_id": "tllf0256:p0001", "doc_id": "tllf0256", "para_idx": 1, "n_words": 20}
-{"para_id": "tmxn0255:p0000", "doc_id": "tmxn0255", "para_idx": 0, "n_words": 23}
-{"para_id": "tmxn0255:p0001", "doc_id": "tmxn0255", "para_idx": 1, "n_words": 22}
-{"para_id": "tpfg0256:p0000", "doc_id": "tpfg0256", "para_idx": 0, "n_words": 26}
-{"para_id": "tpfg0256:p0001", "doc_id": "tpfg0256", "para_idx": 1, "n_words": 16}
-{"para_id": "tpll0255:p0000", "doc_id": "tpll0255", "para_idx": 0, "n_words": 60}
-{"para_id": "trkh0256:p0000", "doc_id": "trkh0256", "para_idx": 0, "n_words": 99}
-{"para_id": "trkh0256:p0001", "doc_id": "trkh0256", "para_idx": 1, "n_words": 26}
-{"para_id": "trkh0256:p0002", "doc_id": "trkh0256", "para_idx": 2, "n_words": 18}
-{"para_id": "trkh0256:p0003", "doc_id": "trkh0256", "para_idx": 3, "n_words": 9}
-{"para_id": "trpf0256:p0000", "doc_id": "trpf0256", "para_idx": 0, "n_words": 27}
-{"para_id": "txgf0256:p0000", "doc_id": "txgf0256", "para_idx": 0, "n_words": 58}
-{"para_id": "txgh0256:p0000", "doc_id": "txgh0256", "para_idx": 0, "n_words": 104}
-{"para_id": "txxg0256:p0000", "doc_id": "txxg0256", "para_idx": 0, "n_words": 11}
-{"para_id": "txxg0256:p0001", "doc_id": "txxg0256", "para_idx": 1, "n_words": 63}
-{"para_id": "txxg0256:p0002", "doc_id": "txxg0256", "para_idx": 2, "n_words": 29}
-{"para_id": "xhyn0255:p0000", "doc_id": "xhyn0255", "para_idx": 0, "n_words": 27}
-{"para_id": "xkjh0256:p0000", "doc_id": "xkjh0256", "para_idx": 0, "n_words": 9}
-{"para_id": "xkjh0256:p0001", "doc_id": "xkjh0256", "para_idx": 1, "n_words": 20}
-{"para_id": "xkjh0256:p0002", "doc_id": "xkjh0256", "para_idx": 2, "n_words": 43}
-{"para_id": "xkjh0256:p0003", "doc_id": "xkjh0256", "para_idx": 3, "n_words": 27}
-{"para_id": "xkjh0256:p0004", "doc_id": "xkjh0256", "para_idx": 4, "n_words": 13}
-{"para_id": "xkjh0256:p0005", "doc_id": "xkjh0256", "para_idx": 5, "n_words": 17}
-{"para_id": "xkjh0256:p0006", "doc_id": "xkjh0256", "para_idx": 6, "n_words": 67}
-{"para_id": "xkjh0256:p0007", "doc_id": "xkjh0256", "para_idx": 7, "n_words": 24}
-{"para_id": "xkjh0256:p0008", "doc_id": "xkjh0256", "para_idx": 8, "n_words": 17}
-{"para_id": "xkjh0256:p0009", "doc_id": "xkjh0256", "para_idx": 9, "n_words": 60}
-{"para_id": "xkjh0256:p0010", "doc_id": "xkjh0256", "para_idx": 10, "n_words": 10}
-{"para_id": "xkjh0256:p0011", "doc_id": "xkjh0256", "para_idx": 11, "n_words": 12}
-{"para_id": "xkjh0256:p0012", "doc_id": "xkjh0256", "para_idx": 12, "n_words": 11}
-{"para_id": "xkjh0256:p0013", "doc_id": "xkjh0256", "para_idx": 13, "n_words": 82}
-{"para_id": "xkjh0256:p0014", "doc_id": "xkjh0256", "para_idx": 14, "n_words": 29}
-{"para_id": "xkjh0256:p0015", "doc_id": "xkjh0256", "para_idx": 15, "n_words": 246}
-{"para_id": "xkjh0256:p0016", "doc_id": "xkjh0256", "para_idx": 16, "n_words": 22}
-{"para_id": "xkjh0256:p0017", "doc_id": "xkjh0256", "para_idx": 17, "n_words": 62}
-{"para_id": "xkjh0256:p0018", "doc_id": "xkjh0256", "para_idx": 18, "n_words": 175}
-{"para_id": "xkjh0256:p0019", "doc_id": "xkjh0256", "para_idx": 19, "n_words": 16}
-{"para_id": "xkjh0256:p0020", "doc_id": "xkjh0256", "para_idx": 20, "n_words": 55}
-{"para_id": "xkjh0256:p0021", "doc_id": "xkjh0256", "para_idx": 21, "n_words": 93}
-{"para_id": "xkjh0256:p0022", "doc_id": "xkjh0256", "para_idx": 22, "n_words": 83}
-{"para_id": "xkjh0256:p0023", "doc_id": "xkjh0256", "para_idx": 23, "n_words": 234}
-{"para_id": "xkjh0256:p0024", "doc_id": "xkjh0256", "para_idx": 24, "n_words": 25}
-{"para_id": "xkjh0256:p0025", "doc_id": "xkjh0256", "para_idx": 25, "n_words": 157}
-{"para_id": "xkjh0256:p0026", "doc_id": "xkjh0256", "para_idx": 26, "n_words": 86}
-{"para_id": "xkjh0256:p0027", "doc_id": "xkjh0256", "para_idx": 27, "n_words": 60}
-{"para_id": "xkjh0256:p0028", "doc_id": "xkjh0256", "para_idx": 28, "n_words": 10}
-{"para_id": "xlcy0255:p0000", "doc_id": "xlcy0255", "para_idx": 0, "n_words": 32}
-{"para_id": "xlwl0255:p0000", "doc_id": "xlwl0255", "para_idx": 0, "n_words": 9}
-{"para_id": "xnby0255:p0000", "doc_id": "xnby0255", "para_idx": 0, "n_words": 21}
-{"para_id": "xnby0255:p0001", "doc_id": "xnby0255", "para_idx": 1, "n_words": 33}
-{"para_id": "xsjv0256:p0000", "doc_id": "xsjv0256", "para_idx": 0, "n_words": 21}
-{"para_id": "xxdg0256:p0000", "doc_id": "xxdg0256", "para_idx": 0, "n_words": 37}
-{"para_id": "xxdg0256:p0001", "doc_id": "xxdg0256", "para_idx": 1, "n_words": 24}
-{"para_id": "xxdg0256:p0002", "doc_id": "xxdg0256", "para_idx": 2, "n_words": 69}
-{"para_id": "xxdg0256:p0003", "doc_id": "xxdg0256", "para_idx": 3, "n_words": 117}
-{"para_id": "xxdg0256:p0004", "doc_id": "xxdg0256", "para_idx": 4, "n_words": 21}
-{"para_id": "xxdg0256:p0005", "doc_id": "xxdg0256", "para_idx": 5, "n_words": 80}
-{"para_id": "xxdg0256:p0006", "doc_id": "xxdg0256", "para_idx": 6, "n_words": 108}
-{"para_id": "xxdg0256:p0007", "doc_id": "xxdg0256", "para_idx": 7, "n_words": 17}
-{"para_id": "xxjd0256:p0000", "doc_id": "xxjd0256", "para_idx": 0, "n_words": 31}
-{"para_id": "xxpg0256:p0000", "doc_id": "xxpg0256", "para_idx": 0, "n_words": 46}
-{"para_id": "xxpg0256:p0001", "doc_id": "xxpg0256", "para_idx": 1, "n_words": 84}
-{"para_id": "xxpg0256:p0002", "doc_id": "xxpg0256", "para_idx": 2, "n_words": 25}
-{"para_id": "xxpg0256:p0003", "doc_id": "xxpg0256", "para_idx": 3, "n_words": 18}
-{"para_id": "xxpg0256:p0004", "doc_id": "xxpg0256", "para_idx": 4, "n_words": 9}
-{"para_id": "xxpg0256:p0005", "doc_id": "xxpg0256", "para_idx": 5, "n_words": 16}
-{"para_id": "xxpg0256:p0006", "doc_id": "xxpg0256", "para_idx": 6, "n_words": 69}
-{"para_id": "xxpg0256:p0007", "doc_id": "xxpg0256", "para_idx": 7, "n_words": 82}
-{"para_id": "xxpg0256:p0008", "doc_id": "xxpg0256", "para_idx": 8, "n_words": 11}
-{"para_id": "xxpg0256:p0009", "doc_id": "xxpg0256", "para_idx": 9, "n_words": 15}
-{"para_id": "xybg0256:p0000", "doc_id": "xybg0256", "para_idx": 0, "n_words": 17}
-{"para_id": "xylm0255:p0002", "doc_id": "xylm0255", "para_idx": 2, "n_words": 24}
-{"para_id": "xzvc0256:p0000", "doc_id": "xzvc0256", "para_idx": 0, "n_words": 13}
-{"para_id": "xzvc0256:p0001", "doc_id": "xzvc0256", "para_idx": 1, "n_words": 11}
-{"para_id": "xzvc0256:p0002", "doc_id": "xzvc0256", "para_idx": 2, "n_words": 17}
-{"para_id": "yhph0256:p0000", "doc_id": "yhph0256", "para_idx": 0, "n_words": 17}
-{"para_id": "yjhf0256:p0000", "doc_id": "yjhf0256", "para_idx": 0, "n_words": 18}
-{"para_id": "yjhf0256:p0001", "doc_id": "yjhf0256", "para_idx": 1, "n_words": 19}
-{"para_id": "yjhf0256:p0002", "doc_id": "yjhf0256", "para_idx": 2, "n_words": 17}
-{"para_id": "yjnf0256:p0000", "doc_id": "yjnf0256", "para_idx": 0, "n_words": 17}
-{"para_id": "yjnf0256:p0001", "doc_id": "yjnf0256", "para_idx": 1, "n_words": 36}
-{"para_id": "yjnf0256:p0002", "doc_id": "yjnf0256", "para_idx": 2, "n_words": 19}
-{"para_id": "yjxc0256:p0000", "doc_id": "yjxc0256", "para_idx": 0, "n_words": 10}
-{"para_id": "yjxc0256:p0001", "doc_id": "yjxc0256", "para_idx": 1, "n_words": 29}
-{"para_id": "yjxc0256:p0002", "doc_id": "yjxc0256", "para_idx": 2, "n_words": 9}
-{"para_id": "yjxc0256:p0003", "doc_id": "yjxc0256", "para_idx": 3, "n_words": 19}
-{"para_id": "yjxc0256:p0004", "doc_id": "yjxc0256", "para_idx": 4, "n_words": 17}
-{"para_id": "yjxc0256:p0005", "doc_id": "yjxc0256", "para_idx": 5, "n_words": 58}
-{"para_id": "ylyv0256:p0000", "doc_id": "ylyv0256", "para_idx": 0, "n_words": 31}
-{"para_id": "ynpp0255:p0000", "doc_id": "ynpp0255", "para_idx": 0, "n_words": 8}
-{"para_id": "ynpp0255:p0001", "doc_id": "ynpp0255", "para_idx": 1, "n_words": 8}
-{"para_id": "ynpp0255:p0002", "doc_id": "ynpp0255", "para_idx": 2, "n_words": 51}
-{"para_id": "ynpp0255:p0003", "doc_id": "ynpp0255", "para_idx": 3, "n_words": 16}
-{"para_id": "ynpp0255:p0004", "doc_id": "ynpp0255", "para_idx": 4, "n_words": 38}
-{"para_id": "ynpp0255:p0005", "doc_id": "ynpp0255", "para_idx": 5, "n_words": 11}
-{"para_id": "ynpp0255:p0006", "doc_id": "ynpp0255", "para_idx": 6, "n_words": 12}
-{"para_id": "ynpp0255:p0007", "doc_id": "ynpp0255", "para_idx": 7, "n_words": 18}
-{"para_id": "ynpp0255:p0008", "doc_id": "ynpp0255", "para_idx": 8, "n_words": 23}
-{"para_id": "ynpp0255:p0009", "doc_id": "ynpp0255", "para_idx": 9, "n_words": 12}
-{"para_id": "ynpp0255:p0010", "doc_id": "ynpp0255", "para_idx": 10, "n_words": 11}
-{"para_id": "ynwx0256:p0000", "doc_id": "ynwx0256", "para_idx": 0, "n_words": 45}
-{"para_id": "ynwx0256:p0001", "doc_id": "ynwx0256", "para_idx": 1, "n_words": 13}
-{"para_id": "ypnv0256:p0000", "doc_id": "ypnv0256", "para_idx": 0, "n_words": 31}
-{"para_id": "yrch0256:p0000", "doc_id": "yrch0256", "para_idx": 0, "n_words": 9}
-{"para_id": "yrch0256:p0001", "doc_id": "yrch0256", "para_idx": 1, "n_words": 12}
-{"para_id": "ysbv0256:p0000", "doc_id": "ysbv0256", "para_idx": 0, "n_words": 14}
-{"para_id": "yxbm0255:p0000", "doc_id": "yxbm0255", "para_idx": 0, "n_words": 29}
-{"para_id": "yxcw0256:p0000", "doc_id": "yxcw0256", "para_idx": 0, "n_words": 22}
-{"para_id": "yxcw0256:p0001", "doc_id": "yxcw0256", "para_idx": 1, "n_words": 19}
-{"para_id": "yxcw0256:p0002", "doc_id": "yxcw0256", "para_idx": 2, "n_words": 89}
-{"para_id": "yxny0255:p0000", "doc_id": "yxny0255", "para_idx": 0, "n_words": 37}
-{"para_id": "yygy0255:p0000", "doc_id": "yygy0255", "para_idx": 0, "n_words": 16}
-{"para_id": "yygy0255:p0001", "doc_id": "yygy0255", "para_idx": 1, "n_words": 11}
-{"para_id": "yygy0255:p0002", "doc_id": "yygy0255", "para_idx": 2, "n_words": 25}
-{"para_id": "yygy0255:p0003", "doc_id": "yygy0255", "para_idx": 3, "n_words": 19}
-{"para_id": "yygy0255:p0004", "doc_id": "yygy0255", "para_idx": 4, "n_words": 138}
-{"para_id": "yygy0255:p0005", "doc_id": "yygy0255", "para_idx": 5, "n_words": 43}
-{"para_id": "yygy0255:p0006", "doc_id": "yygy0255", "para_idx": 6, "n_words": 9}
-{"para_id": "zgng0256:p0000", "doc_id": "zgng0256", "para_idx": 0, "n_words": 55}
-{"para_id": "zgwg0256:p0000", "doc_id": "zgwg0256", "para_idx": 0, "n_words": 71}
-{"para_id": "zjhh0256:p0000", "doc_id": "zjhh0256", "para_idx": 0, "n_words": 365}
-{"para_id": "zkmv0256:p0000", "doc_id": "zkmv0256", "para_idx": 0, "n_words": 10}
-{"para_id": "zlmn0255:p0000", "doc_id": "zlmn0255", "para_idx": 0, "n_words": 25}
-{"para_id": "zmcn0255:p0000", "doc_id": "zmcn0255", "para_idx": 0, "n_words": 16}
-{"para_id": "zmcn0255:p0001", "doc_id": "zmcn0255", "para_idx": 1, "n_words": 23}
-{"para_id": "zmcn0255:p0002", "doc_id": "zmcn0255", "para_idx": 2, "n_words": 63}
-{"para_id": "zmcn0255:p0003", "doc_id": "zmcn0255", "para_idx": 3, "n_words": 24}
-{"para_id": "zmlv0256:p0000", "doc_id": "zmlv0256", "para_idx": 0, "n_words": 28}
-{"para_id": "zncp0255:p0000", "doc_id": "zncp0255", "para_idx": 0, "n_words": 44}
-{"para_id": "zncp0255:p0001", "doc_id": "zncp0255", "para_idx": 1, "n_words": 28}
-{"para_id": "znfg0256:p0000", "doc_id": "znfg0256", "para_idx": 0, "n_words": 39}
-{"para_id": "znjf0256:p0000", "doc_id": "znjf0256", "para_idx": 0, "n_words": 18}
-{"para_id": "znjf0256:p0001", "doc_id": "znjf0256", "para_idx": 1, "n_words": 54}
-{"para_id": "zqcy0255:p0000", "doc_id": "zqcy0255", "para_idx": 0, "n_words": 78}
-{"para_id": "zqcy0255:p0001", "doc_id": "zqcy0255", "para_idx": 1, "n_words": 87}
-{"para_id": "zqcy0255:p0002", "doc_id": "zqcy0255", "para_idx": 2, "n_words": 19}
-{"para_id": "zqng0256:p0000", "doc_id": "zqng0256", "para_idx": 0, "n_words": 13}
-{"para_id": "zqng0256:p0001", "doc_id": "zqng0256", "para_idx": 1, "n_words": 16}
-{"para_id": "zqng0256:p0002", "doc_id": "zqng0256", "para_idx": 2, "n_words": 8}
-{"para_id": "zrvg0256:p0000", "doc_id": "zrvg0256", "para_idx": 0, "n_words": 8}
-{"para_id": "zrvg0256:p0001", "doc_id": "zrvg0256", "para_idx": 1, "n_words": 27}
-{"para_id": "zrvg0256:p0002", "doc_id": "zrvg0256", "para_idx": 2, "n_words": 41}
-{"para_id": "zrvg0256:p0003", "doc_id": "zrvg0256", "para_idx": 3, "n_words": 23}
-{"para_id": "ztbd0256:p0001", "doc_id": "ztbd0256", "para_idx": 1, "n_words": 29}
-{"para_id": "ztvg0256:p0000", "doc_id": "ztvg0256", "para_idx": 0, "n_words": 15}
-{"para_id": "ztvg0256:p0001", "doc_id": "ztvg0256", "para_idx": 1, "n_words": 33}
-{"para_id": "zxkf0256:p0000", "doc_id": "zxkf0256", "para_idx": 0, "n_words": 66}
-{"para_id": "zxxm0255:p0000", "doc_id": "zxxm0255", "para_idx": 0, "n_words": 8}
-{"para_id": "zxxm0255:p0001", "doc_id": "zxxm0255", "para_idx": 1, "n_words": 55}
-{"para_id": "zyfl0255:p0000", "doc_id": "zyfl0255", "para_idx": 0, "n_words": 14}
-{"para_id": "zyfl0255:p0001", "doc_id": "zyfl0255", "para_idx": 1, "n_words": 17}
-{"para_id": "zyfl0255:p0002", "doc_id": "zyfl0255", "para_idx": 2, "n_words": 18}
-{"para_id": "zzvc0256:p0000", "doc_id": "zzvc0256", "para_idx": 0, "n_words": 21}
+{"_header": "Every UCSF training paragraph: position, plus the agreement label where both annotators agreed. No text.", "_why": "DATA_STATEMENT section 6 promises paragraph positions for the UCSF documents. data/manifests/ucsf_corpus_documents.jsonl publishes the 247 document IDs and their download URLs but only a per-document paragraph COUNT, so it does not say which paragraphs of each document entered the corpus. This file does, which is what lets a replicator rebuild the exact training set from the download script without receiving any text.", "_position_encoding": "Position is para_id (DOC:pNNNN) plus the integer para_idx, the paragraph's ordinal within its document under scripts/30_build_paragraphs.py. NOT character offsets. n_words lets a replicator confirm a reconstructed paragraph.", "_label_status": "UNLABELLED. No UCSF paragraph was ever annotated, and nothing here may be cited as a UCSF label. The corpus design treats them as assumed negatives (an assumption, not a measurement), but every training path filters on label.notna(), so as of commit 8fc8494 all 648 are in fact DROPPED before any model is fitted; they currently serve only the source-probe and text-quality diagnostics (56_shortcut_battery.py, 59_synthetic_diagnostics.py).", "_no_text": "No field carries document text. Every value is checked against a bare-identifier allowlist before writing (assert_no_text).", "_n_rows": 648, "_n_documents": 247, "_n_labelled": 575, "_n_positive": 57, "_n_unlabelled_disagreements": 73, "_slice": "train", "_source_parquet": "data/processed/paragraphs_ucsf.parquet", "_companion_manifest": "data/manifests/ucsf_corpus_documents.jsonl (document IDs and S3 download URLs)", "_generating_script": "scripts/62_publish_label_manifests.py", "_generated_at": "2026-12-09T18:28:13-06:00", "_git_commit": "16fe4ebb95b41251d8d03d3a158e4ae7a1af6bdc-dirty"}
+{"para_id": "fgfl0255:p0000", "doc_id": "fgfl0255", "para_idx": 0, "n_words": 15, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fgvd0256:p0000", "doc_id": "fgvd0256", "para_idx": 0, "n_words": 55, "label": null, "label_category": null, "label_source": null}
+{"para_id": "fgvd0256:p0001", "doc_id": "fgvd0256", "para_idx": 1, "n_words": 50, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fgvd0256:p0002", "doc_id": "fgvd0256", "para_idx": 2, "n_words": 75, "label": null, "label_category": null, "label_source": null}
+{"para_id": "fgvd0256:p0003", "doc_id": "fgvd0256", "para_idx": 3, "n_words": 27, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fgvd0256:p0004", "doc_id": "fgvd0256", "para_idx": 4, "n_words": 37, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fgvd0256:p0005", "doc_id": "fgvd0256", "para_idx": 5, "n_words": 18, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fgvd0256:p0006", "doc_id": "fgvd0256", "para_idx": 6, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fgvh0256:p0000", "doc_id": "fgvh0256", "para_idx": 0, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fhvg0256:p0000", "doc_id": "fhvg0256", "para_idx": 0, "n_words": 14, "label": null, "label_category": null, "label_source": null}
+{"para_id": "fhvg0256:p0001", "doc_id": "fhvg0256", "para_idx": 1, "n_words": 15, "label": null, "label_category": null, "label_source": null}
+{"para_id": "fhvg0256:p0002", "doc_id": "fhvg0256", "para_idx": 2, "n_words": 14, "label": 1, "label_category": "unreleased_financials", "label_source": "annotator_agreement"}
+{"para_id": "fhvg0256:p0003", "doc_id": "fhvg0256", "para_idx": 3, "n_words": 22, "label": 1, "label_category": "unreleased_financials", "label_source": "annotator_agreement"}
+{"para_id": "fhvp0255:p0000", "doc_id": "fhvp0255", "para_idx": 0, "n_words": 24, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fhvp0255:p0001", "doc_id": "fhvp0255", "para_idx": 1, "n_words": 36, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fhvv0256:p0000", "doc_id": "fhvv0256", "para_idx": 0, "n_words": 59, "label": 1, "label_category": "unreleased_financials", "label_source": "annotator_agreement"}
+{"para_id": "fjgn0255:p0000", "doc_id": "fjgn0255", "para_idx": 0, "n_words": 25, "label": null, "label_category": null, "label_source": null}
+{"para_id": "fjgn0255:p0001", "doc_id": "fjgn0255", "para_idx": 1, "n_words": 21, "label": null, "label_category": null, "label_source": null}
+{"para_id": "fjgn0255:p0002", "doc_id": "fjgn0255", "para_idx": 2, "n_words": 9, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fjgn0255:p0003", "doc_id": "fjgn0255", "para_idx": 3, "n_words": 9, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fjgn0255:p0004", "doc_id": "fjgn0255", "para_idx": 4, "n_words": 11, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fjgn0255:p0005", "doc_id": "fjgn0255", "para_idx": 5, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fjgn0255:p0006", "doc_id": "fjgn0255", "para_idx": 6, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fkdy0255:p0000", "doc_id": "fkdy0255", "para_idx": 0, "n_words": 23, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fkdy0255:p0001", "doc_id": "fkdy0255", "para_idx": 1, "n_words": 17, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fkdy0255:p0002", "doc_id": "fkdy0255", "para_idx": 2, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fkdy0255:p0003", "doc_id": "fkdy0255", "para_idx": 3, "n_words": 15, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fkfg0256:p0000", "doc_id": "fkfg0256", "para_idx": 0, "n_words": 21, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "flfv0256:p0000", "doc_id": "flfv0256", "para_idx": 0, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "flfv0256:p0001", "doc_id": "flfv0256", "para_idx": 1, "n_words": 47, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "flfv0256:p0002", "doc_id": "flfv0256", "para_idx": 2, "n_words": 57, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "flfv0256:p0003", "doc_id": "flfv0256", "para_idx": 3, "n_words": 28, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "flfv0256:p0004", "doc_id": "flfv0256", "para_idx": 4, "n_words": 49, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "flfv0256:p0005", "doc_id": "flfv0256", "para_idx": 5, "n_words": 18, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "flfv0256:p0006", "doc_id": "flfv0256", "para_idx": 6, "n_words": 37, "label": null, "label_category": null, "label_source": null}
+{"para_id": "flfv0256:p0007", "doc_id": "flfv0256", "para_idx": 7, "n_words": 55, "label": null, "label_category": null, "label_source": null}
+{"para_id": "flfv0256:p0008", "doc_id": "flfv0256", "para_idx": 8, "n_words": 23, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "flfv0256:p0009", "doc_id": "flfv0256", "para_idx": 9, "n_words": 9, "label": null, "label_category": null, "label_source": null}
+{"para_id": "flfv0256:p0010", "doc_id": "flfv0256", "para_idx": 10, "n_words": 32, "label": null, "label_category": null, "label_source": null}
+{"para_id": "fmmf0256:p0000", "doc_id": "fmmf0256", "para_idx": 0, "n_words": 16, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fmmf0256:p0001", "doc_id": "fmmf0256", "para_idx": 1, "n_words": 24, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fmmf0256:p0002", "doc_id": "fmmf0256", "para_idx": 2, "n_words": 11, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fmmf0256:p0003", "doc_id": "fmmf0256", "para_idx": 3, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fmmf0256:p0004", "doc_id": "fmmf0256", "para_idx": 4, "n_words": 22, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fmmf0256:p0005", "doc_id": "fmmf0256", "para_idx": 5, "n_words": 11, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fmmf0256:p0006", "doc_id": "fmmf0256", "para_idx": 6, "n_words": 19, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fmmf0256:p0007", "doc_id": "fmmf0256", "para_idx": 7, "n_words": 11, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fncx0256:p0000", "doc_id": "fncx0256", "para_idx": 0, "n_words": 37, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fnpy0255:p0000", "doc_id": "fnpy0255", "para_idx": 0, "n_words": 22, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fnpy0255:p0001", "doc_id": "fnpy0255", "para_idx": 1, "n_words": 16, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fnpy0255:p0002", "doc_id": "fnpy0255", "para_idx": 2, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fnpy0255:p0003", "doc_id": "fnpy0255", "para_idx": 3, "n_words": 9, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fnpy0255:p0004", "doc_id": "fnpy0255", "para_idx": 4, "n_words": 22, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fpmn0255:p0000", "doc_id": "fpmn0255", "para_idx": 0, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fpmn0255:p0001", "doc_id": "fpmn0255", "para_idx": 1, "n_words": 9, "label": null, "label_category": null, "label_source": null}
+{"para_id": "fpmn0255:p0002", "doc_id": "fpmn0255", "para_idx": 2, "n_words": 23, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fpxm0255:p0000", "doc_id": "fpxm0255", "para_idx": 0, "n_words": 9, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fpxm0255:p0001", "doc_id": "fpxm0255", "para_idx": 1, "n_words": 18, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fpxm0255:p0002", "doc_id": "fpxm0255", "para_idx": 2, "n_words": 20, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fqbg0256:p0000", "doc_id": "fqbg0256", "para_idx": 0, "n_words": 41, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fsjk0255:p0000", "doc_id": "fsjk0255", "para_idx": 0, "n_words": 26, "label": null, "label_category": null, "label_source": null}
+{"para_id": "fsjk0255:p0001", "doc_id": "fsjk0255", "para_idx": 1, "n_words": 51, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fsjk0255:p0002", "doc_id": "fsjk0255", "para_idx": 2, "n_words": 76, "label": null, "label_category": null, "label_source": null}
+{"para_id": "fsjk0255:p0003", "doc_id": "fsjk0255", "para_idx": 3, "n_words": 23, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fskf0256:p0000", "doc_id": "fskf0256", "para_idx": 0, "n_words": 24, "label": 1, "label_category": "unreleased_financials", "label_source": "annotator_agreement"}
+{"para_id": "ftkf0257:p0000", "doc_id": "ftkf0257", "para_idx": 0, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ftkf0257:p0001", "doc_id": "ftkf0257", "para_idx": 1, "n_words": 9, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fywf0250:p0000", "doc_id": "fywf0250", "para_idx": 0, "n_words": 9, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "fzgp0255:p0000", "doc_id": "fzgp0255", "para_idx": 0, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ggbv0256:p0000", "doc_id": "ggbv0256", "para_idx": 0, "n_words": 22, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ggbv0256:p0001", "doc_id": "ggbv0256", "para_idx": 1, "n_words": 16, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ggmc0256:p0000", "doc_id": "ggmc0256", "para_idx": 0, "n_words": 14, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ggmm0255:p0000", "doc_id": "ggmm0255", "para_idx": 0, "n_words": 9, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ggmm0255:p0001", "doc_id": "ggmm0255", "para_idx": 1, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ghnn0255:p0000", "doc_id": "ghnn0255", "para_idx": 0, "n_words": 62, "label": null, "label_category": null, "label_source": null}
+{"para_id": "ghnn0255:p0001", "doc_id": "ghnn0255", "para_idx": 1, "n_words": 18, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ghnn0255:p0002", "doc_id": "ghnn0255", "para_idx": 2, "n_words": 12, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ghnn0255:p0003", "doc_id": "ghnn0255", "para_idx": 3, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ghwh0256:p0000", "doc_id": "ghwh0256", "para_idx": 0, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ghwh0256:p0001", "doc_id": "ghwh0256", "para_idx": 1, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ghwh0256:p0002", "doc_id": "ghwh0256", "para_idx": 2, "n_words": 24, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "gjhh0256:p0000", "doc_id": "gjhh0256", "para_idx": 0, "n_words": 80, "label": null, "label_category": null, "label_source": null}
+{"para_id": "gjvb0256:p0000", "doc_id": "gjvb0256", "para_idx": 0, "n_words": 37, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "gmgn0255:p0000", "doc_id": "gmgn0255", "para_idx": 0, "n_words": 16, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "gmgn0255:p0001", "doc_id": "gmgn0255", "para_idx": 1, "n_words": 50, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "gmgn0255:p0002", "doc_id": "gmgn0255", "para_idx": 2, "n_words": 69, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "gmhx0256:p0000", "doc_id": "gmhx0256", "para_idx": 0, "n_words": 121, "label": null, "label_category": null, "label_source": null}
+{"para_id": "gmhx0256:p0001", "doc_id": "gmhx0256", "para_idx": 1, "n_words": 17, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "gpby0255:p0000", "doc_id": "gpby0255", "para_idx": 0, "n_words": 9, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "gpby0255:p0001", "doc_id": "gpby0255", "para_idx": 1, "n_words": 21, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "gpby0255:p0002", "doc_id": "gpby0255", "para_idx": 2, "n_words": 17, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "gpby0255:p0003", "doc_id": "gpby0255", "para_idx": 3, "n_words": 18, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "gpby0255:p0004", "doc_id": "gpby0255", "para_idx": 4, "n_words": 17, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "gpjh0256:p0000", "doc_id": "gpjh0256", "para_idx": 0, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "gpjh0256:p0001", "doc_id": "gpjh0256", "para_idx": 1, "n_words": 22, "label": null, "label_category": null, "label_source": null}
+{"para_id": "gpjh0256:p0002", "doc_id": "gpjh0256", "para_idx": 2, "n_words": 70, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "grcc0256:p0000", "doc_id": "grcc0256", "para_idx": 0, "n_words": 19, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "grcc0256:p0001", "doc_id": "grcc0256", "para_idx": 1, "n_words": 32, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "gsfm0255:p0000", "doc_id": "gsfm0255", "para_idx": 0, "n_words": 36, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "gsfm0255:p0001", "doc_id": "gsfm0255", "para_idx": 1, "n_words": 16, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "gsll0255:p0000", "doc_id": "gsll0255", "para_idx": 0, "n_words": 74, "label": null, "label_category": null, "label_source": null}
+{"para_id": "gtbw0256:p0000", "doc_id": "gtbw0256", "para_idx": 0, "n_words": 12, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "gtbw0256:p0001", "doc_id": "gtbw0256", "para_idx": 1, "n_words": 11, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "gtbw0256:p0002", "doc_id": "gtbw0256", "para_idx": 2, "n_words": 14, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "gxhk0255:p0000", "doc_id": "gxhk0255", "para_idx": 0, "n_words": 98, "label": 1, "label_category": "legal", "label_source": "annotator_agreement"}
+{"para_id": "gzbw0256:p0000", "doc_id": "gzbw0256", "para_idx": 0, "n_words": 22, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "gzbw0256:p0001", "doc_id": "gzbw0256", "para_idx": 1, "n_words": 28, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hghk0255:p0000", "doc_id": "hghk0255", "para_idx": 0, "n_words": 31, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hghv0256:p0000", "doc_id": "hghv0256", "para_idx": 0, "n_words": 35, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hghv0256:p0001", "doc_id": "hghv0256", "para_idx": 1, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hgnh0256:p0000", "doc_id": "hgnh0256", "para_idx": 0, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hgnh0256:p0001", "doc_id": "hgnh0256", "para_idx": 1, "n_words": 11, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hhvy0255:p0000", "doc_id": "hhvy0255", "para_idx": 0, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hhvy0255:p0001", "doc_id": "hhvy0255", "para_idx": 1, "n_words": 32, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hhxx0256:p0000", "doc_id": "hhxx0256", "para_idx": 0, "n_words": 39, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hjgf0256:p0000", "doc_id": "hjgf0256", "para_idx": 0, "n_words": 15, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hjph0256:p0000", "doc_id": "hjph0256", "para_idx": 0, "n_words": 29, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hjph0256:p0001", "doc_id": "hjph0256", "para_idx": 1, "n_words": 60, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hjph0256:p0002", "doc_id": "hjph0256", "para_idx": 2, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hjvh0256:p0000", "doc_id": "hjvh0256", "para_idx": 0, "n_words": 20, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hjvh0256:p0001", "doc_id": "hjvh0256", "para_idx": 1, "n_words": 653, "label": 1, "label_category": "strategy_ma", "label_source": "annotator_agreement"}
+{"para_id": "hjvh0256:p0002", "doc_id": "hjvh0256", "para_idx": 2, "n_words": 24, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hjyd0256:p0000", "doc_id": "hjyd0256", "para_idx": 0, "n_words": 15, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hkwp0255:p0000", "doc_id": "hkwp0255", "para_idx": 0, "n_words": 31, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hlwv0256:p0000", "doc_id": "hlwv0256", "para_idx": 0, "n_words": 45, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hmfg0256:p0000", "doc_id": "hmfg0256", "para_idx": 0, "n_words": 95, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hmfg0256:p0001", "doc_id": "hmfg0256", "para_idx": 1, "n_words": 25, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hmpf0256:p0000", "doc_id": "hmpf0256", "para_idx": 0, "n_words": 22, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hmpf0256:p0001", "doc_id": "hmpf0256", "para_idx": 1, "n_words": 24, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hpdx0256:p0000", "doc_id": "hpdx0256", "para_idx": 0, "n_words": 12, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hpdx0256:p0001", "doc_id": "hpdx0256", "para_idx": 1, "n_words": 19, "label": null, "label_category": null, "label_source": null}
+{"para_id": "hqbx0256:p0000", "doc_id": "hqbx0256", "para_idx": 0, "n_words": 42, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hqbx0256:p0001", "doc_id": "hqbx0256", "para_idx": 1, "n_words": 64, "label": null, "label_category": null, "label_source": null}
+{"para_id": "hqbx0256:p0002", "doc_id": "hqbx0256", "para_idx": 2, "n_words": 19, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hqbx0256:p0003", "doc_id": "hqbx0256", "para_idx": 3, "n_words": 102, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hqbx0256:p0004", "doc_id": "hqbx0256", "para_idx": 4, "n_words": 59, "label": null, "label_category": null, "label_source": null}
+{"para_id": "hqbx0256:p0005", "doc_id": "hqbx0256", "para_idx": 5, "n_words": 30, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hrch0256:p0000", "doc_id": "hrch0256", "para_idx": 0, "n_words": 31, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hrch0256:p0001", "doc_id": "hrch0256", "para_idx": 1, "n_words": 24, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "htcy0255:p0000", "doc_id": "htcy0255", "para_idx": 0, "n_words": 28, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "htcy0255:p0001", "doc_id": "htcy0255", "para_idx": 1, "n_words": 71, "label": null, "label_category": null, "label_source": null}
+{"para_id": "htcy0255:p0002", "doc_id": "htcy0255", "para_idx": 2, "n_words": 115, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "htcy0255:p0003", "doc_id": "htcy0255", "para_idx": 3, "n_words": 23, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hxlp0255:p0000", "doc_id": "hxlp0255", "para_idx": 0, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hxmh0256:p0000", "doc_id": "hxmh0256", "para_idx": 0, "n_words": 81, "label": 1, "label_category": "strategy_ma", "label_source": "annotator_agreement"}
+{"para_id": "hxmh0256:p0001", "doc_id": "hxmh0256", "para_idx": 1, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hybh0256:p0000", "doc_id": "hybh0256", "para_idx": 0, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hybh0256:p0001", "doc_id": "hybh0256", "para_idx": 1, "n_words": 25, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "hzlb0256:p0000", "doc_id": "hzlb0256", "para_idx": 0, "n_words": 71, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jfbp0255:p0000", "doc_id": "jfbp0255", "para_idx": 0, "n_words": 18, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jgbd0256:p0000", "doc_id": "jgbd0256", "para_idx": 0, "n_words": 8, "label": null, "label_category": null, "label_source": null}
+{"para_id": "jgbd0256:p0001", "doc_id": "jgbd0256", "para_idx": 1, "n_words": 11, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jgbd0256:p0002", "doc_id": "jgbd0256", "para_idx": 2, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jgbd0256:p0003", "doc_id": "jgbd0256", "para_idx": 3, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jggh0256:p0000", "doc_id": "jggh0256", "para_idx": 0, "n_words": 21, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jggh0256:p0001", "doc_id": "jggh0256", "para_idx": 1, "n_words": 11, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jggh0256:p0002", "doc_id": "jggh0256", "para_idx": 2, "n_words": 32, "label": 1, "label_category": "personnel", "label_source": "annotator_agreement"}
+{"para_id": "jgph0256:p0000", "doc_id": "jgph0256", "para_idx": 0, "n_words": 27, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jgyb0256:p0000", "doc_id": "jgyb0256", "para_idx": 0, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jgyb0256:p0001", "doc_id": "jgyb0256", "para_idx": 1, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jhnf0256:p0000", "doc_id": "jhnf0256", "para_idx": 0, "n_words": 14, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jhnf0256:p0001", "doc_id": "jhnf0256", "para_idx": 1, "n_words": 42, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jjjg0256:p0000", "doc_id": "jjjg0256", "para_idx": 0, "n_words": 48, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jjjg0256:p0001", "doc_id": "jjjg0256", "para_idx": 1, "n_words": 24, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jjjg0256:p0002", "doc_id": "jjjg0256", "para_idx": 2, "n_words": 30, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jjjg0256:p0003", "doc_id": "jjjg0256", "para_idx": 3, "n_words": 60, "label": 1, "label_category": "legal", "label_source": "annotator_agreement"}
+{"para_id": "jjjg0256:p0004", "doc_id": "jjjg0256", "para_idx": 4, "n_words": 23, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jlwn0255:p0000", "doc_id": "jlwn0255", "para_idx": 0, "n_words": 20, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jlwn0255:p0001", "doc_id": "jlwn0255", "para_idx": 1, "n_words": 30, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jncb0237:p0000", "doc_id": "jncb0237", "para_idx": 0, "n_words": 18, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jncb0237:p0001", "doc_id": "jncb0237", "para_idx": 1, "n_words": 35, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jncf0257:p0000", "doc_id": "jncf0257", "para_idx": 0, "n_words": 19, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jncf0257:p0001", "doc_id": "jncf0257", "para_idx": 1, "n_words": 9, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jnvg0256:p0000", "doc_id": "jnvg0256", "para_idx": 0, "n_words": 31, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jpdg0256:p0000", "doc_id": "jpdg0256", "para_idx": 0, "n_words": 23, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jpdg0256:p0001", "doc_id": "jpdg0256", "para_idx": 1, "n_words": 24, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jpfp0255:p0000", "doc_id": "jpfp0255", "para_idx": 0, "n_words": 22, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jpfp0255:p0001", "doc_id": "jpfp0255", "para_idx": 1, "n_words": 16, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jqjd0256:p0000", "doc_id": "jqjd0256", "para_idx": 0, "n_words": 12, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jqjd0256:p0001", "doc_id": "jqjd0256", "para_idx": 1, "n_words": 12, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jqjd0256:p0002", "doc_id": "jqjd0256", "para_idx": 2, "n_words": 26, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jryf0256:p0000", "doc_id": "jryf0256", "para_idx": 0, "n_words": 25, "label": 1, "label_category": "product_ip", "label_source": "annotator_agreement"}
+{"para_id": "jsgp0255:p0000", "doc_id": "jsgp0255", "para_idx": 0, "n_words": 28, "label": null, "label_category": null, "label_source": null}
+{"para_id": "jsgp0255:p0001", "doc_id": "jsgp0255", "para_idx": 1, "n_words": 17, "label": null, "label_category": null, "label_source": null}
+{"para_id": "jzkh0256:p0000", "doc_id": "jzkh0256", "para_idx": 0, "n_words": 26, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jzkh0256:p0001", "doc_id": "jzkh0256", "para_idx": 1, "n_words": 57, "label": null, "label_category": null, "label_source": null}
+{"para_id": "jzkh0256:p0002", "doc_id": "jzkh0256", "para_idx": 2, "n_words": 15, "label": null, "label_category": null, "label_source": null}
+{"para_id": "jzkh0256:p0003", "doc_id": "jzkh0256", "para_idx": 3, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "jzkh0256:p0004", "doc_id": "jzkh0256", "para_idx": 4, "n_words": 18, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "khcx0256:p0000", "doc_id": "khcx0256", "para_idx": 0, "n_words": 33, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "kjcn0255:p0000", "doc_id": "kjcn0255", "para_idx": 0, "n_words": 33, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "kjvp0255:p0000", "doc_id": "kjvp0255", "para_idx": 0, "n_words": 46, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "klfb0256:p0000", "doc_id": "klfb0256", "para_idx": 0, "n_words": 11, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "klfb0256:p0001", "doc_id": "klfb0256", "para_idx": 1, "n_words": 14, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "kmmf0256:p0000", "doc_id": "kmmf0256", "para_idx": 0, "n_words": 41, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "kmmf0256:p0001", "doc_id": "kmmf0256", "para_idx": 1, "n_words": 76, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "kmmf0256:p0002", "doc_id": "kmmf0256", "para_idx": 2, "n_words": 40, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "kmmf0256:p0003", "doc_id": "kmmf0256", "para_idx": 3, "n_words": 75, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "kmmf0256:p0004", "doc_id": "kmmf0256", "para_idx": 4, "n_words": 25, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "kmmf0256:p0005", "doc_id": "kmmf0256", "para_idx": 5, "n_words": 34, "label": null, "label_category": null, "label_source": null}
+{"para_id": "kmmf0256:p0006", "doc_id": "kmmf0256", "para_idx": 6, "n_words": 19, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "kmmf0256:p0007", "doc_id": "kmmf0256", "para_idx": 7, "n_words": 25, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "knpb0256:p0000", "doc_id": "knpb0256", "para_idx": 0, "n_words": 61, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "kpwn0255:p0000", "doc_id": "kpwn0255", "para_idx": 0, "n_words": 32, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "kqbn0255:p0000", "doc_id": "kqbn0255", "para_idx": 0, "n_words": 14, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "kqbn0255:p0001", "doc_id": "kqbn0255", "para_idx": 1, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "kqbn0255:p0002", "doc_id": "kqbn0255", "para_idx": 2, "n_words": 30, "label": null, "label_category": null, "label_source": null}
+{"para_id": "kqbn0255:p0003", "doc_id": "kqbn0255", "para_idx": 3, "n_words": 18, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "kqbn0255:p0004", "doc_id": "kqbn0255", "para_idx": 4, "n_words": 31, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "kqbn0255:p0005", "doc_id": "kqbn0255", "para_idx": 5, "n_words": 11, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "kqbn0255:p0006", "doc_id": "kqbn0255", "para_idx": 6, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "kqbn0255:p0007", "doc_id": "kqbn0255", "para_idx": 7, "n_words": 38, "label": null, "label_category": null, "label_source": null}
+{"para_id": "kqbn0255:p0008", "doc_id": "kqbn0255", "para_idx": 8, "n_words": 29, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "krdp0255:p0000", "doc_id": "krdp0255", "para_idx": 0, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "krdp0255:p0001", "doc_id": "krdp0255", "para_idx": 1, "n_words": 25, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "krny0255:p0000", "doc_id": "krny0255", "para_idx": 0, "n_words": 74, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "krvg0256:p0000", "doc_id": "krvg0256", "para_idx": 0, "n_words": 64, "label": null, "label_category": null, "label_source": null}
+{"para_id": "kzxk0255:p0000", "doc_id": "kzxk0255", "para_idx": 0, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lfmv0256:p0000", "doc_id": "lfmv0256", "para_idx": 0, "n_words": 12, "label": null, "label_category": null, "label_source": null}
+{"para_id": "lfmv0256:p0001", "doc_id": "lfmv0256", "para_idx": 1, "n_words": 23, "label": null, "label_category": null, "label_source": null}
+{"para_id": "lfmv0256:p0002", "doc_id": "lfmv0256", "para_idx": 2, "n_words": 329, "label": null, "label_category": null, "label_source": null}
+{"para_id": "lgmg0256:p0000", "doc_id": "lgmg0256", "para_idx": 0, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lhdx0256:p0001", "doc_id": "lhdx0256", "para_idx": 1, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lhdx0256:p0002", "doc_id": "lhdx0256", "para_idx": 2, "n_words": 26, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lhmm0255:p0000", "doc_id": "lhmm0255", "para_idx": 0, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lhmm0255:p0001", "doc_id": "lhmm0255", "para_idx": 1, "n_words": 24, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lhmm0255:p0002", "doc_id": "lhmm0255", "para_idx": 2, "n_words": 240, "label": 1, "label_category": "strategy_ma", "label_source": "annotator_agreement"}
+{"para_id": "lhmm0255:p0003", "doc_id": "lhmm0255", "para_idx": 3, "n_words": 16, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lhmm0255:p0004", "doc_id": "lhmm0255", "para_idx": 4, "n_words": 124, "label": 1, "label_category": "strategy_ma", "label_source": "annotator_agreement"}
+{"para_id": "lhmm0255:p0005", "doc_id": "lhmm0255", "para_idx": 5, "n_words": 40, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lhmm0255:p0006", "doc_id": "lhmm0255", "para_idx": 6, "n_words": 11, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lknv0256:p0000", "doc_id": "lknv0256", "para_idx": 0, "n_words": 66, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lknv0256:p0001", "doc_id": "lknv0256", "para_idx": 1, "n_words": 15, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lljv0256:p0000", "doc_id": "lljv0256", "para_idx": 0, "n_words": 9, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lljv0256:p0001", "doc_id": "lljv0256", "para_idx": 1, "n_words": 24, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lljv0256:p0003", "doc_id": "lljv0256", "para_idx": 3, "n_words": 20, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "llpv0256:p0000", "doc_id": "llpv0256", "para_idx": 0, "n_words": 14, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lngy0255:p0000", "doc_id": "lngy0255", "para_idx": 0, "n_words": 28, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lpnb0256:p0000", "doc_id": "lpnb0256", "para_idx": 0, "n_words": 21, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lpnb0256:p0001", "doc_id": "lpnb0256", "para_idx": 1, "n_words": 21, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lpnb0256:p0002", "doc_id": "lpnb0256", "para_idx": 2, "n_words": 29, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lrcv0256:p0000", "doc_id": "lrcv0256", "para_idx": 0, "n_words": 14, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lrcv0256:p0001", "doc_id": "lrcv0256", "para_idx": 1, "n_words": 11, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lsbl0255:p0000", "doc_id": "lsbl0255", "para_idx": 0, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lsbl0255:p0001", "doc_id": "lsbl0255", "para_idx": 1, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lsbl0255:p0002", "doc_id": "lsbl0255", "para_idx": 2, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lsbl0255:p0003", "doc_id": "lsbl0255", "para_idx": 3, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lsbl0255:p0004", "doc_id": "lsbl0255", "para_idx": 4, "n_words": 39, "label": 1, "label_category": "strategy_ma", "label_source": "annotator_agreement"}
+{"para_id": "lswx0256:p0000", "doc_id": "lswx0256", "para_idx": 0, "n_words": 12, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lswx0256:p0001", "doc_id": "lswx0256", "para_idx": 1, "n_words": 21, "label": null, "label_category": null, "label_source": null}
+{"para_id": "lswx0256:p0002", "doc_id": "lswx0256", "para_idx": 2, "n_words": 11, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ltbh0256:p0000", "doc_id": "ltbh0256", "para_idx": 0, "n_words": 50, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ltgn0255:p0000", "doc_id": "ltgn0255", "para_idx": 0, "n_words": 15, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ltgn0255:p0001", "doc_id": "ltgn0255", "para_idx": 1, "n_words": 54, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ltgn0255:p0002", "doc_id": "ltgn0255", "para_idx": 2, "n_words": 9, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ltgn0255:p0003", "doc_id": "ltgn0255", "para_idx": 3, "n_words": 17, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ltgn0255:p0004", "doc_id": "ltgn0255", "para_idx": 4, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lxhp0255:p0000", "doc_id": "lxhp0255", "para_idx": 0, "n_words": 43, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lxhp0255:p0001", "doc_id": "lxhp0255", "para_idx": 1, "n_words": 12, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lxhp0255:p0002", "doc_id": "lxhp0255", "para_idx": 2, "n_words": 16, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lxpf0256:p0000", "doc_id": "lxpf0256", "para_idx": 0, "n_words": 45, "label": null, "label_category": null, "label_source": null}
+{"para_id": "lxpf0256:p0001", "doc_id": "lxpf0256", "para_idx": 1, "n_words": 35, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lxpf0256:p0002", "doc_id": "lxpf0256", "para_idx": 2, "n_words": 19, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lxpf0256:p0003", "doc_id": "lxpf0256", "para_idx": 3, "n_words": 45, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lxpf0256:p0004", "doc_id": "lxpf0256", "para_idx": 4, "n_words": 29, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lxvc0256:p0000", "doc_id": "lxvc0256", "para_idx": 0, "n_words": 21, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lycv0256:p0000", "doc_id": "lycv0256", "para_idx": 0, "n_words": 31, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lycv0256:p0001", "doc_id": "lycv0256", "para_idx": 1, "n_words": 12, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lycv0256:p0002", "doc_id": "lycv0256", "para_idx": 2, "n_words": 9, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lzyy0255:p0000", "doc_id": "lzyy0255", "para_idx": 0, "n_words": 21, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lzyy0255:p0001", "doc_id": "lzyy0255", "para_idx": 1, "n_words": 29, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "lzyy0255:p0002", "doc_id": "lzyy0255", "para_idx": 2, "n_words": 14, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "mgmn0255:p0000", "doc_id": "mgmn0255", "para_idx": 0, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "mgmn0255:p0002", "doc_id": "mgmn0255", "para_idx": 2, "n_words": 12, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "mhbg0256:p0000", "doc_id": "mhbg0256", "para_idx": 0, "n_words": 60, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "mhbg0256:p0001", "doc_id": "mhbg0256", "para_idx": 1, "n_words": 64, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "mhbg0256:p0002", "doc_id": "mhbg0256", "para_idx": 2, "n_words": 112, "label": 1, "label_category": "strategy_ma", "label_source": "annotator_agreement"}
+{"para_id": "mhbg0256:p0003", "doc_id": "mhbg0256", "para_idx": 3, "n_words": 27, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "mhbg0256:p0004", "doc_id": "mhbg0256", "para_idx": 4, "n_words": 24, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "mjjb0256:p0000", "doc_id": "mjjb0256", "para_idx": 0, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "mkcd0256:p0000", "doc_id": "mkcd0256", "para_idx": 0, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "mkcd0256:p0001", "doc_id": "mkcd0256", "para_idx": 1, "n_words": 22, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "mqjy0255:p0000", "doc_id": "mqjy0255", "para_idx": 0, "n_words": 24, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "mqjy0255:p0001", "doc_id": "mqjy0255", "para_idx": 1, "n_words": 61, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "mrgn0255:p0000", "doc_id": "mrgn0255", "para_idx": 0, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "mrvd0256:p0000", "doc_id": "mrvd0256", "para_idx": 0, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "mrvd0256:p0001", "doc_id": "mrvd0256", "para_idx": 1, "n_words": 18, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "mrxd0256:p0001", "doc_id": "mrxd0256", "para_idx": 1, "n_words": 15, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "mrxd0256:p0002", "doc_id": "mrxd0256", "para_idx": 2, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "mrxd0256:p0004", "doc_id": "mrxd0256", "para_idx": 4, "n_words": 20, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "msbw0256:p0000", "doc_id": "msbw0256", "para_idx": 0, "n_words": 14, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "msbw0256:p0001", "doc_id": "msbw0256", "para_idx": 1, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "msbw0256:p0002", "doc_id": "msbw0256", "para_idx": 2, "n_words": 29, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "msmh0256:p0000", "doc_id": "msmh0256", "para_idx": 0, "n_words": 16, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "nfbp0255:p0000", "doc_id": "nfbp0255", "para_idx": 0, "n_words": 24, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ngnh0256:p0000", "doc_id": "ngnh0256", "para_idx": 0, "n_words": 12, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ngnh0256:p0001", "doc_id": "ngnh0256", "para_idx": 1, "n_words": 20, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ngnh0256:p0002", "doc_id": "ngnh0256", "para_idx": 2, "n_words": 119, "label": 1, "label_category": "strategy_ma", "label_source": "annotator_agreement"}
+{"para_id": "ngnh0256:p0003", "doc_id": "ngnh0256", "para_idx": 3, "n_words": 14, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ngnh0256:p0004", "doc_id": "ngnh0256", "para_idx": 4, "n_words": 63, "label": null, "label_category": null, "label_source": null}
+{"para_id": "nhgx0256:p0000", "doc_id": "nhgx0256", "para_idx": 0, "n_words": 18, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "nkcd0256:p0001", "doc_id": "nkcd0256", "para_idx": 1, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "nkcd0256:p0002", "doc_id": "nkcd0256", "para_idx": 2, "n_words": 11, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "nkgn0255:p0000", "doc_id": "nkgn0255", "para_idx": 0, "n_words": 19, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "nlky0255:p0000", "doc_id": "nlky0255", "para_idx": 0, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "nlky0255:p0001", "doc_id": "nlky0255", "para_idx": 1, "n_words": 51, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "nlky0255:p0002", "doc_id": "nlky0255", "para_idx": 2, "n_words": 28, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "nlwv0256:p0000", "doc_id": "nlwv0256", "para_idx": 0, "n_words": 18, "label": 1, "label_category": "unreleased_financials", "label_source": "annotator_agreement"}
+{"para_id": "nlwv0256:p0001", "doc_id": "nlwv0256", "para_idx": 1, "n_words": 17, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "nlwv0256:p0002", "doc_id": "nlwv0256", "para_idx": 2, "n_words": 31, "label": 1, "label_category": "personnel", "label_source": "annotator_agreement"}
+{"para_id": "npgh0256:p0000", "doc_id": "npgh0256", "para_idx": 0, "n_words": 9, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "npgh0256:p0001", "doc_id": "npgh0256", "para_idx": 1, "n_words": 45, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "npgx0256:p0000", "doc_id": "npgx0256", "para_idx": 0, "n_words": 12, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "npgx0256:p0001", "doc_id": "npgx0256", "para_idx": 1, "n_words": 12, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "npmh0256:p0000", "doc_id": "npmh0256", "para_idx": 0, "n_words": 24, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "npmh0256:p0001", "doc_id": "npmh0256", "para_idx": 1, "n_words": 12, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "npny0255:p0000", "doc_id": "npny0255", "para_idx": 0, "n_words": 11, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "npny0255:p0001", "doc_id": "npny0255", "para_idx": 1, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "npny0255:p0002", "doc_id": "npny0255", "para_idx": 2, "n_words": 9, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "npny0255:p0003", "doc_id": "npny0255", "para_idx": 3, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "npny0255:p0004", "doc_id": "npny0255", "para_idx": 4, "n_words": 17, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "npny0255:p0005", "doc_id": "npny0255", "para_idx": 5, "n_words": 12, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "npny0255:p0006", "doc_id": "npny0255", "para_idx": 6, "n_words": 10, "label": null, "label_category": null, "label_source": null}
+{"para_id": "npny0255:p0007", "doc_id": "npny0255", "para_idx": 7, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "npny0255:p0008", "doc_id": "npny0255", "para_idx": 8, "n_words": 11, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "nqvn0255:p0000", "doc_id": "nqvn0255", "para_idx": 0, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "nqvn0255:p0001", "doc_id": "nqvn0255", "para_idx": 1, "n_words": 27, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "nscp0255:p0000", "doc_id": "nscp0255", "para_idx": 0, "n_words": 29, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "nsnb0256:p0000", "doc_id": "nsnb0256", "para_idx": 0, "n_words": 12, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "nsnb0256:p0001", "doc_id": "nsnb0256", "para_idx": 1, "n_words": 35, "label": null, "label_category": null, "label_source": null}
+{"para_id": "nsnb0256:p0002", "doc_id": "nsnb0256", "para_idx": 2, "n_words": 37, "label": null, "label_category": null, "label_source": null}
+{"para_id": "nsph0256:p0000", "doc_id": "nsph0256", "para_idx": 0, "n_words": 81, "label": null, "label_category": null, "label_source": null}
+{"para_id": "nswf0256:p0000", "doc_id": "nswf0256", "para_idx": 0, "n_words": 25, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ntkf0256:p0000", "doc_id": "ntkf0256", "para_idx": 0, "n_words": 62, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "nyvw0256:p0000", "doc_id": "nyvw0256", "para_idx": 0, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "nyvw0256:p0001", "doc_id": "nyvw0256", "para_idx": 1, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "nyvw0256:p0002", "doc_id": "nyvw0256", "para_idx": 2, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "pfpg0256:p0001", "doc_id": "pfpg0256", "para_idx": 1, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "phkg0256:p0000", "doc_id": "phkg0256", "para_idx": 0, "n_words": 12, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "pkbh0256:p0000", "doc_id": "pkbh0256", "para_idx": 0, "n_words": 30, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "pkbh0256:p0001", "doc_id": "pkbh0256", "para_idx": 1, "n_words": 17, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "pkbh0256:p0002", "doc_id": "pkbh0256", "para_idx": 2, "n_words": 11, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "pkbh0256:p0003", "doc_id": "pkbh0256", "para_idx": 3, "n_words": 18, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "pkbh0256:p0004", "doc_id": "pkbh0256", "para_idx": 4, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "pkbh0256:p0005", "doc_id": "pkbh0256", "para_idx": 5, "n_words": 26, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "pkbh0256:p0006", "doc_id": "pkbh0256", "para_idx": 6, "n_words": 26, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "pkwn0255:p0000", "doc_id": "pkwn0255", "para_idx": 0, "n_words": 29, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "pkwn0255:p0001", "doc_id": "pkwn0255", "para_idx": 1, "n_words": 37, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "pkwn0255:p0002", "doc_id": "pkwn0255", "para_idx": 2, "n_words": 37, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "pkwn0255:p0003", "doc_id": "pkwn0255", "para_idx": 3, "n_words": 68, "label": null, "label_category": null, "label_source": null}
+{"para_id": "pkwn0255:p0004", "doc_id": "pkwn0255", "para_idx": 4, "n_words": 12, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "plym0255:p0000", "doc_id": "plym0255", "para_idx": 0, "n_words": 17, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "pnny0255:p0000", "doc_id": "pnny0255", "para_idx": 0, "n_words": 53, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "pnny0255:p0001", "doc_id": "pnny0255", "para_idx": 1, "n_words": 17, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "pnny0255:p0002", "doc_id": "pnny0255", "para_idx": 2, "n_words": 17, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "pnny0255:p0003", "doc_id": "pnny0255", "para_idx": 3, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "pnny0255:p0004", "doc_id": "pnny0255", "para_idx": 4, "n_words": 17, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "pnpy0255:p0000", "doc_id": "pnpy0255", "para_idx": 0, "n_words": 45, "label": 1, "label_category": "deal_terms", "label_source": "annotator_agreement"}
+{"para_id": "pppm0255:p0000", "doc_id": "pppm0255", "para_idx": 0, "n_words": 22, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "pppm0255:p0001", "doc_id": "pppm0255", "para_idx": 1, "n_words": 24, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "prll0255:p0000", "doc_id": "prll0255", "para_idx": 0, "n_words": 18, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ptlv0256:p0000", "doc_id": "ptlv0256", "para_idx": 0, "n_words": 20, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ptlv0256:p0001", "doc_id": "ptlv0256", "para_idx": 1, "n_words": 30, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ptlv0256:p0002", "doc_id": "ptlv0256", "para_idx": 2, "n_words": 18, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ptlv0256:p0003", "doc_id": "ptlv0256", "para_idx": 3, "n_words": 21, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "pxvx0256:p0000", "doc_id": "pxvx0256", "para_idx": 0, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "pxvx0256:p0001", "doc_id": "pxvx0256", "para_idx": 1, "n_words": 15, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "pzld0256:p0000", "doc_id": "pzld0256", "para_idx": 0, "n_words": 12, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "pzld0256:p0001", "doc_id": "pzld0256", "para_idx": 1, "n_words": 34, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "pzld0256:p0002", "doc_id": "pzld0256", "para_idx": 2, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "pzld0256:p0003", "doc_id": "pzld0256", "para_idx": 3, "n_words": 12, "label": null, "label_category": null, "label_source": null}
+{"para_id": "pzld0256:p0004", "doc_id": "pzld0256", "para_idx": 4, "n_words": 39, "label": null, "label_category": null, "label_source": null}
+{"para_id": "pzld0256:p0005", "doc_id": "pzld0256", "para_idx": 5, "n_words": 43, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "pzld0256:p0006", "doc_id": "pzld0256", "para_idx": 6, "n_words": 49, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "pzld0256:p0007", "doc_id": "pzld0256", "para_idx": 7, "n_words": 9, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "qhvy0255:p0000", "doc_id": "qhvy0255", "para_idx": 0, "n_words": 28, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "qhvy0255:p0001", "doc_id": "qhvy0255", "para_idx": 1, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "qkhb0256:p0000", "doc_id": "qkhb0256", "para_idx": 0, "n_words": 46, "label": null, "label_category": null, "label_source": null}
+{"para_id": "qkhb0256:p0001", "doc_id": "qkhb0256", "para_idx": 1, "n_words": 54, "label": null, "label_category": null, "label_source": null}
+{"para_id": "qkhb0256:p0002", "doc_id": "qkhb0256", "para_idx": 2, "n_words": 55, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "qkhb0256:p0003", "doc_id": "qkhb0256", "para_idx": 3, "n_words": 25, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "qkwv0256:p0000", "doc_id": "qkwv0256", "para_idx": 0, "n_words": 92, "label": 1, "label_category": "deal_terms", "label_source": "annotator_agreement"}
+{"para_id": "qmdf0257:p0000", "doc_id": "qmdf0257", "para_idx": 0, "n_words": 215, "label": 1, "label_category": "strategy_ma", "label_source": "annotator_agreement"}
+{"para_id": "qmdf0257:p0001", "doc_id": "qmdf0257", "para_idx": 1, "n_words": 142, "label": 1, "label_category": "strategy_ma", "label_source": "annotator_agreement"}
+{"para_id": "qmdf0257:p0002", "doc_id": "qmdf0257", "para_idx": 2, "n_words": 36, "label": 1, "label_category": "personnel", "label_source": "annotator_agreement"}
+{"para_id": "qnhn0255:p0000", "doc_id": "qnhn0255", "para_idx": 0, "n_words": 23, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "qnnf0256:p0000", "doc_id": "qnnf0256", "para_idx": 0, "n_words": 20, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "qpcx0256:p0000", "doc_id": "qpcx0256", "para_idx": 0, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "qqgn0255:p0000", "doc_id": "qqgn0255", "para_idx": 0, "n_words": 38, "label": null, "label_category": null, "label_source": null}
+{"para_id": "qtkb0256:p0000", "doc_id": "qtkb0256", "para_idx": 0, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "qtkb0256:p0001", "doc_id": "qtkb0256", "para_idx": 1, "n_words": 20, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "qtkb0256:p0002", "doc_id": "qtkb0256", "para_idx": 2, "n_words": 24, "label": null, "label_category": null, "label_source": null}
+{"para_id": "qtkb0256:p0003", "doc_id": "qtkb0256", "para_idx": 3, "n_words": 13, "label": null, "label_category": null, "label_source": null}
+{"para_id": "qtkb0256:p0004", "doc_id": "qtkb0256", "para_idx": 4, "n_words": 21, "label": null, "label_category": null, "label_source": null}
+{"para_id": "qtkb0256:p0005", "doc_id": "qtkb0256", "para_idx": 5, "n_words": 27, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "qtkb0256:p0006", "doc_id": "qtkb0256", "para_idx": 6, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "qtkb0256:p0007", "doc_id": "qtkb0256", "para_idx": 7, "n_words": 49, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "qtkb0256:p0008", "doc_id": "qtkb0256", "para_idx": 8, "n_words": 21, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "qtkb0256:p0009", "doc_id": "qtkb0256", "para_idx": 9, "n_words": 51, "label": null, "label_category": null, "label_source": null}
+{"para_id": "qtkb0256:p0010", "doc_id": "qtkb0256", "para_idx": 10, "n_words": 20, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "qtkb0256:p0011", "doc_id": "qtkb0256", "para_idx": 11, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "qxhx0256:p0000", "doc_id": "qxhx0256", "para_idx": 0, "n_words": 52, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "qxjb0256:p0000", "doc_id": "qxjb0256", "para_idx": 0, "n_words": 29, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rfhp0255:p0000", "doc_id": "rfhp0255", "para_idx": 0, "n_words": 15, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rfhp0255:p0001", "doc_id": "rfhp0255", "para_idx": 1, "n_words": 32, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rfhp0255:p0002", "doc_id": "rfhp0255", "para_idx": 2, "n_words": 21, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rfhp0255:p0003", "doc_id": "rfhp0255", "para_idx": 3, "n_words": 25, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rfmv0256:p0000", "doc_id": "rfmv0256", "para_idx": 0, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rfmv0256:p0001", "doc_id": "rfmv0256", "para_idx": 1, "n_words": 29, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rfmv0256:p0002", "doc_id": "rfmv0256", "para_idx": 2, "n_words": 27, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rfmv0256:p0003", "doc_id": "rfmv0256", "para_idx": 3, "n_words": 15, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rfmv0256:p0004", "doc_id": "rfmv0256", "para_idx": 4, "n_words": 9, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rhcg0256:p0000", "doc_id": "rhcg0256", "para_idx": 0, "n_words": 57, "label": null, "label_category": null, "label_source": null}
+{"para_id": "rhcg0256:p0001", "doc_id": "rhcg0256", "para_idx": 1, "n_words": 30, "label": null, "label_category": null, "label_source": null}
+{"para_id": "rhcg0256:p0002", "doc_id": "rhcg0256", "para_idx": 2, "n_words": 14, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rlff0256:p0000", "doc_id": "rlff0256", "para_idx": 0, "n_words": 21, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rmgm0255:p0000", "doc_id": "rmgm0255", "para_idx": 0, "n_words": 59, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rmgm0255:p0001", "doc_id": "rmgm0255", "para_idx": 1, "n_words": 12, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rmgm0255:p0002", "doc_id": "rmgm0255", "para_idx": 2, "n_words": 23, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rmjg0256:p0000", "doc_id": "rmjg0256", "para_idx": 0, "n_words": 47, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rmlj0256:p0000", "doc_id": "rmlj0256", "para_idx": 0, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rmlj0256:p0001", "doc_id": "rmlj0256", "para_idx": 1, "n_words": 809, "label": 1, "label_category": "deal_terms", "label_source": "annotator_agreement"}
+{"para_id": "rnfg0256:p0000", "doc_id": "rnfg0256", "para_idx": 0, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rrcb0256:p0001", "doc_id": "rrcb0256", "para_idx": 1, "n_words": 15, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rrgw0256:p0000", "doc_id": "rrgw0256", "para_idx": 0, "n_words": 11, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rrmh0256:p0000", "doc_id": "rrmh0256", "para_idx": 0, "n_words": 23, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rrmh0256:p0001", "doc_id": "rrmh0256", "para_idx": 1, "n_words": 28, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rsfg0256:p0000", "doc_id": "rsfg0256", "para_idx": 0, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rsfg0256:p0001", "doc_id": "rsfg0256", "para_idx": 1, "n_words": 11, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rsxb0240:p0000", "doc_id": "rsxb0240", "para_idx": 0, "n_words": 14, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rtny0255:p0000", "doc_id": "rtny0255", "para_idx": 0, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rtny0255:p0001", "doc_id": "rtny0255", "para_idx": 1, "n_words": 28, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rxnh0256:p0000", "doc_id": "rxnh0256", "para_idx": 0, "n_words": 28, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rxnh0256:p0001", "doc_id": "rxnh0256", "para_idx": 1, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rxnh0256:p0002", "doc_id": "rxnh0256", "para_idx": 2, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rymk0255:p0000", "doc_id": "rymk0255", "para_idx": 0, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rynv0256:p0000", "doc_id": "rynv0256", "para_idx": 0, "n_words": 45, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rynv0256:p0001", "doc_id": "rynv0256", "para_idx": 1, "n_words": 26, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rzcy0250:p0000", "doc_id": "rzcy0250", "para_idx": 0, "n_words": 14, "label": null, "label_category": null, "label_source": null}
+{"para_id": "rzcy0250:p0001", "doc_id": "rzcy0250", "para_idx": 1, "n_words": 15, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rzcy0250:p0002", "doc_id": "rzcy0250", "para_idx": 2, "n_words": 16, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "rzcy0250:p0003", "doc_id": "rzcy0250", "para_idx": 3, "n_words": 37, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "sgnn0255:p0000", "doc_id": "sgnn0255", "para_idx": 0, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "sgnn0255:p0001", "doc_id": "sgnn0255", "para_idx": 1, "n_words": 84, "label": null, "label_category": null, "label_source": null}
+{"para_id": "sgnn0255:p0002", "doc_id": "sgnn0255", "para_idx": 2, "n_words": 45, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "sgnn0255:p0003", "doc_id": "sgnn0255", "para_idx": 3, "n_words": 42, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "sgnn0255:p0004", "doc_id": "sgnn0255", "para_idx": 4, "n_words": 71, "label": null, "label_category": null, "label_source": null}
+{"para_id": "sgnn0255:p0005", "doc_id": "sgnn0255", "para_idx": 5, "n_words": 55, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "sgnn0255:p0006", "doc_id": "sgnn0255", "para_idx": 6, "n_words": 43, "label": null, "label_category": null, "label_source": null}
+{"para_id": "sgnn0255:p0007", "doc_id": "sgnn0255", "para_idx": 7, "n_words": 16, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "sgnn0255:p0008", "doc_id": "sgnn0255", "para_idx": 8, "n_words": 19, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "sgnn0255:p0009", "doc_id": "sgnn0255", "para_idx": 9, "n_words": 23, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "shhf0256:p0000", "doc_id": "shhf0256", "para_idx": 0, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "shhf0256:p0001", "doc_id": "shhf0256", "para_idx": 1, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "shhf0256:p0002", "doc_id": "shhf0256", "para_idx": 2, "n_words": 32, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "shhf0256:p0003", "doc_id": "shhf0256", "para_idx": 3, "n_words": 14, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "sjdn0255:p0000", "doc_id": "sjdn0255", "para_idx": 0, "n_words": 14, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "sjdn0255:p0001", "doc_id": "sjdn0255", "para_idx": 1, "n_words": 14, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "sjfh0256:p0000", "doc_id": "sjfh0256", "para_idx": 0, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "sjfh0256:p0001", "doc_id": "sjfh0256", "para_idx": 1, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "skjd0256:p0000", "doc_id": "skjd0256", "para_idx": 0, "n_words": 14, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "skkg0256:p0000", "doc_id": "skkg0256", "para_idx": 0, "n_words": 22, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "slwh0256:p0000", "doc_id": "slwh0256", "para_idx": 0, "n_words": 20, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "slwh0256:p0001", "doc_id": "slwh0256", "para_idx": 1, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "snkb0256:p0000", "doc_id": "snkb0256", "para_idx": 0, "n_words": 12, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "snkb0256:p0001", "doc_id": "snkb0256", "para_idx": 1, "n_words": 17, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "snyk0255:p0000", "doc_id": "snyk0255", "para_idx": 0, "n_words": 31, "label": 1, "label_category": "strategy_ma", "label_source": "annotator_agreement"}
+{"para_id": "snyk0255:p0001", "doc_id": "snyk0255", "para_idx": 1, "n_words": 112, "label": 1, "label_category": "strategy_ma", "label_source": "annotator_agreement"}
+{"para_id": "snyk0255:p0002", "doc_id": "snyk0255", "para_idx": 2, "n_words": 24, "label": null, "label_category": null, "label_source": null}
+{"para_id": "snyk0255:p0003", "doc_id": "snyk0255", "para_idx": 3, "n_words": 120, "label": 1, "label_category": "product_ip", "label_source": "annotator_agreement"}
+{"para_id": "sqwp0255:p0000", "doc_id": "sqwp0255", "para_idx": 0, "n_words": 120, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "sqwp0255:p0001", "doc_id": "sqwp0255", "para_idx": 1, "n_words": 12, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "sqwp0255:p0002", "doc_id": "sqwp0255", "para_idx": 2, "n_words": 14, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "stlh0256:p0000", "doc_id": "stlh0256", "para_idx": 0, "n_words": 44, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "sxkv0256:p0000", "doc_id": "sxkv0256", "para_idx": 0, "n_words": 21, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "sxkv0256:p0001", "doc_id": "sxkv0256", "para_idx": 1, "n_words": 30, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "sxkv0256:p0002", "doc_id": "sxkv0256", "para_idx": 2, "n_words": 20, "label": null, "label_category": null, "label_source": null}
+{"para_id": "sxkv0256:p0003", "doc_id": "sxkv0256", "para_idx": 3, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "szxh0256:p0000", "doc_id": "szxh0256", "para_idx": 0, "n_words": 9, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "szxh0256:p0001", "doc_id": "szxh0256", "para_idx": 1, "n_words": 11, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "szxh0256:p0002", "doc_id": "szxh0256", "para_idx": 2, "n_words": 12, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "tjdg0256:p0000", "doc_id": "tjdg0256", "para_idx": 0, "n_words": 22, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "tjdg0256:p0001", "doc_id": "tjdg0256", "para_idx": 1, "n_words": 94, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "tjdg0256:p0002", "doc_id": "tjdg0256", "para_idx": 2, "n_words": 23, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "tkbm0255:p0000", "doc_id": "tkbm0255", "para_idx": 0, "n_words": 18, "label": 1, "label_category": "deal_terms", "label_source": "annotator_agreement"}
+{"para_id": "tkdy0255:p0000", "doc_id": "tkdy0255", "para_idx": 0, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "tkdy0255:p0001", "doc_id": "tkdy0255", "para_idx": 1, "n_words": 23, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "tlgf0256:p0000", "doc_id": "tlgf0256", "para_idx": 0, "n_words": 149, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "tlgf0256:p0001", "doc_id": "tlgf0256", "para_idx": 1, "n_words": 298, "label": 1, "label_category": "strategy_ma", "label_source": "annotator_agreement"}
+{"para_id": "tlgf0256:p0002", "doc_id": "tlgf0256", "para_idx": 2, "n_words": 167, "label": 1, "label_category": "strategy_ma", "label_source": "annotator_agreement"}
+{"para_id": "tlgf0256:p0003", "doc_id": "tlgf0256", "para_idx": 3, "n_words": 266, "label": 1, "label_category": "strategy_ma", "label_source": "annotator_agreement"}
+{"para_id": "tlgf0256:p0004", "doc_id": "tlgf0256", "para_idx": 4, "n_words": 52, "label": 1, "label_category": "strategy_ma", "label_source": "annotator_agreement"}
+{"para_id": "tlgf0256:p0005", "doc_id": "tlgf0256", "para_idx": 5, "n_words": 69, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "tlgf0256:p0006", "doc_id": "tlgf0256", "para_idx": 6, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "tllf0256:p0000", "doc_id": "tllf0256", "para_idx": 0, "n_words": 24, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "tllf0256:p0001", "doc_id": "tllf0256", "para_idx": 1, "n_words": 20, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "tmxn0255:p0000", "doc_id": "tmxn0255", "para_idx": 0, "n_words": 23, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "tmxn0255:p0001", "doc_id": "tmxn0255", "para_idx": 1, "n_words": 22, "label": null, "label_category": null, "label_source": null}
+{"para_id": "tpfg0256:p0000", "doc_id": "tpfg0256", "para_idx": 0, "n_words": 26, "label": 1, "label_category": "personnel", "label_source": "annotator_agreement"}
+{"para_id": "tpfg0256:p0001", "doc_id": "tpfg0256", "para_idx": 1, "n_words": 16, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "tpll0255:p0000", "doc_id": "tpll0255", "para_idx": 0, "n_words": 60, "label": null, "label_category": null, "label_source": null}
+{"para_id": "trkh0256:p0000", "doc_id": "trkh0256", "para_idx": 0, "n_words": 99, "label": 1, "label_category": "personnel", "label_source": "annotator_agreement"}
+{"para_id": "trkh0256:p0001", "doc_id": "trkh0256", "para_idx": 1, "n_words": 26, "label": null, "label_category": null, "label_source": null}
+{"para_id": "trkh0256:p0002", "doc_id": "trkh0256", "para_idx": 2, "n_words": 18, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "trkh0256:p0003", "doc_id": "trkh0256", "para_idx": 3, "n_words": 9, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "trpf0256:p0000", "doc_id": "trpf0256", "para_idx": 0, "n_words": 27, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "txgf0256:p0000", "doc_id": "txgf0256", "para_idx": 0, "n_words": 58, "label": null, "label_category": null, "label_source": null}
+{"para_id": "txgh0256:p0000", "doc_id": "txgh0256", "para_idx": 0, "n_words": 104, "label": null, "label_category": null, "label_source": null}
+{"para_id": "txxg0256:p0000", "doc_id": "txxg0256", "para_idx": 0, "n_words": 11, "label": 1, "label_category": "unreleased_financials", "label_source": "annotator_agreement"}
+{"para_id": "txxg0256:p0001", "doc_id": "txxg0256", "para_idx": 1, "n_words": 63, "label": 1, "label_category": "unreleased_financials", "label_source": "annotator_agreement"}
+{"para_id": "txxg0256:p0002", "doc_id": "txxg0256", "para_idx": 2, "n_words": 29, "label": null, "label_category": null, "label_source": null}
+{"para_id": "xhyn0255:p0000", "doc_id": "xhyn0255", "para_idx": 0, "n_words": 27, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xkjh0256:p0000", "doc_id": "xkjh0256", "para_idx": 0, "n_words": 9, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xkjh0256:p0001", "doc_id": "xkjh0256", "para_idx": 1, "n_words": 20, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xkjh0256:p0002", "doc_id": "xkjh0256", "para_idx": 2, "n_words": 43, "label": null, "label_category": null, "label_source": null}
+{"para_id": "xkjh0256:p0003", "doc_id": "xkjh0256", "para_idx": 3, "n_words": 27, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xkjh0256:p0004", "doc_id": "xkjh0256", "para_idx": 4, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xkjh0256:p0005", "doc_id": "xkjh0256", "para_idx": 5, "n_words": 17, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xkjh0256:p0006", "doc_id": "xkjh0256", "para_idx": 6, "n_words": 67, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xkjh0256:p0007", "doc_id": "xkjh0256", "para_idx": 7, "n_words": 24, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xkjh0256:p0008", "doc_id": "xkjh0256", "para_idx": 8, "n_words": 17, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xkjh0256:p0009", "doc_id": "xkjh0256", "para_idx": 9, "n_words": 60, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xkjh0256:p0010", "doc_id": "xkjh0256", "para_idx": 10, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xkjh0256:p0011", "doc_id": "xkjh0256", "para_idx": 11, "n_words": 12, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xkjh0256:p0012", "doc_id": "xkjh0256", "para_idx": 12, "n_words": 11, "label": 1, "label_category": "personnel", "label_source": "annotator_agreement"}
+{"para_id": "xkjh0256:p0013", "doc_id": "xkjh0256", "para_idx": 13, "n_words": 82, "label": 1, "label_category": "deal_terms", "label_source": "annotator_agreement"}
+{"para_id": "xkjh0256:p0014", "doc_id": "xkjh0256", "para_idx": 14, "n_words": 29, "label": null, "label_category": null, "label_source": null}
+{"para_id": "xkjh0256:p0015", "doc_id": "xkjh0256", "para_idx": 15, "n_words": 246, "label": 1, "label_category": "unreleased_financials", "label_source": "annotator_agreement"}
+{"para_id": "xkjh0256:p0016", "doc_id": "xkjh0256", "para_idx": 16, "n_words": 22, "label": null, "label_category": null, "label_source": null}
+{"para_id": "xkjh0256:p0017", "doc_id": "xkjh0256", "para_idx": 17, "n_words": 62, "label": 1, "label_category": "deal_terms", "label_source": "annotator_agreement"}
+{"para_id": "xkjh0256:p0018", "doc_id": "xkjh0256", "para_idx": 18, "n_words": 175, "label": 1, "label_category": "legal", "label_source": "annotator_agreement"}
+{"para_id": "xkjh0256:p0019", "doc_id": "xkjh0256", "para_idx": 19, "n_words": 16, "label": 1, "label_category": "unreleased_financials", "label_source": "annotator_agreement"}
+{"para_id": "xkjh0256:p0020", "doc_id": "xkjh0256", "para_idx": 20, "n_words": 55, "label": 1, "label_category": "deal_terms", "label_source": "annotator_agreement"}
+{"para_id": "xkjh0256:p0021", "doc_id": "xkjh0256", "para_idx": 21, "n_words": 93, "label": 1, "label_category": "deal_terms", "label_source": "annotator_agreement"}
+{"para_id": "xkjh0256:p0022", "doc_id": "xkjh0256", "para_idx": 22, "n_words": 83, "label": 1, "label_category": "deal_terms", "label_source": "annotator_agreement"}
+{"para_id": "xkjh0256:p0023", "doc_id": "xkjh0256", "para_idx": 23, "n_words": 234, "label": 1, "label_category": "unreleased_financials", "label_source": "annotator_agreement"}
+{"para_id": "xkjh0256:p0024", "doc_id": "xkjh0256", "para_idx": 24, "n_words": 25, "label": 1, "label_category": "strategy_ma", "label_source": "annotator_agreement"}
+{"para_id": "xkjh0256:p0025", "doc_id": "xkjh0256", "para_idx": 25, "n_words": 157, "label": 1, "label_category": "strategy_ma", "label_source": "annotator_agreement"}
+{"para_id": "xkjh0256:p0026", "doc_id": "xkjh0256", "para_idx": 26, "n_words": 86, "label": 1, "label_category": "strategy_ma", "label_source": "annotator_agreement"}
+{"para_id": "xkjh0256:p0027", "doc_id": "xkjh0256", "para_idx": 27, "n_words": 60, "label": 1, "label_category": "unreleased_financials", "label_source": "annotator_agreement"}
+{"para_id": "xkjh0256:p0028", "doc_id": "xkjh0256", "para_idx": 28, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xlcy0255:p0000", "doc_id": "xlcy0255", "para_idx": 0, "n_words": 32, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xlwl0255:p0000", "doc_id": "xlwl0255", "para_idx": 0, "n_words": 9, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xnby0255:p0000", "doc_id": "xnby0255", "para_idx": 0, "n_words": 21, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xnby0255:p0001", "doc_id": "xnby0255", "para_idx": 1, "n_words": 33, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xsjv0256:p0000", "doc_id": "xsjv0256", "para_idx": 0, "n_words": 21, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xxdg0256:p0000", "doc_id": "xxdg0256", "para_idx": 0, "n_words": 37, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xxdg0256:p0001", "doc_id": "xxdg0256", "para_idx": 1, "n_words": 24, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xxdg0256:p0002", "doc_id": "xxdg0256", "para_idx": 2, "n_words": 69, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xxdg0256:p0003", "doc_id": "xxdg0256", "para_idx": 3, "n_words": 117, "label": 1, "label_category": "personnel", "label_source": "annotator_agreement"}
+{"para_id": "xxdg0256:p0004", "doc_id": "xxdg0256", "para_idx": 4, "n_words": 21, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xxdg0256:p0005", "doc_id": "xxdg0256", "para_idx": 5, "n_words": 80, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xxdg0256:p0006", "doc_id": "xxdg0256", "para_idx": 6, "n_words": 108, "label": null, "label_category": null, "label_source": null}
+{"para_id": "xxdg0256:p0007", "doc_id": "xxdg0256", "para_idx": 7, "n_words": 17, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xxjd0256:p0000", "doc_id": "xxjd0256", "para_idx": 0, "n_words": 31, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xxpg0256:p0000", "doc_id": "xxpg0256", "para_idx": 0, "n_words": 46, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xxpg0256:p0001", "doc_id": "xxpg0256", "para_idx": 1, "n_words": 84, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xxpg0256:p0002", "doc_id": "xxpg0256", "para_idx": 2, "n_words": 25, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xxpg0256:p0003", "doc_id": "xxpg0256", "para_idx": 3, "n_words": 18, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xxpg0256:p0004", "doc_id": "xxpg0256", "para_idx": 4, "n_words": 9, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xxpg0256:p0005", "doc_id": "xxpg0256", "para_idx": 5, "n_words": 16, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xxpg0256:p0006", "doc_id": "xxpg0256", "para_idx": 6, "n_words": 69, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xxpg0256:p0007", "doc_id": "xxpg0256", "para_idx": 7, "n_words": 82, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xxpg0256:p0008", "doc_id": "xxpg0256", "para_idx": 8, "n_words": 11, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xxpg0256:p0009", "doc_id": "xxpg0256", "para_idx": 9, "n_words": 15, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xybg0256:p0000", "doc_id": "xybg0256", "para_idx": 0, "n_words": 17, "label": null, "label_category": null, "label_source": null}
+{"para_id": "xylm0255:p0002", "doc_id": "xylm0255", "para_idx": 2, "n_words": 24, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xzvc0256:p0000", "doc_id": "xzvc0256", "para_idx": 0, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xzvc0256:p0001", "doc_id": "xzvc0256", "para_idx": 1, "n_words": 11, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "xzvc0256:p0002", "doc_id": "xzvc0256", "para_idx": 2, "n_words": 17, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "yhph0256:p0000", "doc_id": "yhph0256", "para_idx": 0, "n_words": 17, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "yjhf0256:p0000", "doc_id": "yjhf0256", "para_idx": 0, "n_words": 18, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "yjhf0256:p0001", "doc_id": "yjhf0256", "para_idx": 1, "n_words": 19, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "yjhf0256:p0002", "doc_id": "yjhf0256", "para_idx": 2, "n_words": 17, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "yjnf0256:p0000", "doc_id": "yjnf0256", "para_idx": 0, "n_words": 17, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "yjnf0256:p0001", "doc_id": "yjnf0256", "para_idx": 1, "n_words": 36, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "yjnf0256:p0002", "doc_id": "yjnf0256", "para_idx": 2, "n_words": 19, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "yjxc0256:p0000", "doc_id": "yjxc0256", "para_idx": 0, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "yjxc0256:p0001", "doc_id": "yjxc0256", "para_idx": 1, "n_words": 29, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "yjxc0256:p0002", "doc_id": "yjxc0256", "para_idx": 2, "n_words": 9, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "yjxc0256:p0003", "doc_id": "yjxc0256", "para_idx": 3, "n_words": 19, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "yjxc0256:p0004", "doc_id": "yjxc0256", "para_idx": 4, "n_words": 17, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "yjxc0256:p0005", "doc_id": "yjxc0256", "para_idx": 5, "n_words": 58, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ylyv0256:p0000", "doc_id": "ylyv0256", "para_idx": 0, "n_words": 31, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ynpp0255:p0000", "doc_id": "ynpp0255", "para_idx": 0, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ynpp0255:p0001", "doc_id": "ynpp0255", "para_idx": 1, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ynpp0255:p0002", "doc_id": "ynpp0255", "para_idx": 2, "n_words": 51, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ynpp0255:p0003", "doc_id": "ynpp0255", "para_idx": 3, "n_words": 16, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ynpp0255:p0004", "doc_id": "ynpp0255", "para_idx": 4, "n_words": 38, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ynpp0255:p0005", "doc_id": "ynpp0255", "para_idx": 5, "n_words": 11, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ynpp0255:p0006", "doc_id": "ynpp0255", "para_idx": 6, "n_words": 12, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ynpp0255:p0007", "doc_id": "ynpp0255", "para_idx": 7, "n_words": 18, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ynpp0255:p0008", "doc_id": "ynpp0255", "para_idx": 8, "n_words": 23, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ynpp0255:p0009", "doc_id": "ynpp0255", "para_idx": 9, "n_words": 12, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ynpp0255:p0010", "doc_id": "ynpp0255", "para_idx": 10, "n_words": 11, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ynwx0256:p0000", "doc_id": "ynwx0256", "para_idx": 0, "n_words": 45, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ynwx0256:p0001", "doc_id": "ynwx0256", "para_idx": 1, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ypnv0256:p0000", "doc_id": "ypnv0256", "para_idx": 0, "n_words": 31, "label": null, "label_category": null, "label_source": null}
+{"para_id": "yrch0256:p0000", "doc_id": "yrch0256", "para_idx": 0, "n_words": 9, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "yrch0256:p0001", "doc_id": "yrch0256", "para_idx": 1, "n_words": 12, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ysbv0256:p0000", "doc_id": "ysbv0256", "para_idx": 0, "n_words": 14, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "yxbm0255:p0000", "doc_id": "yxbm0255", "para_idx": 0, "n_words": 29, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "yxcw0256:p0000", "doc_id": "yxcw0256", "para_idx": 0, "n_words": 22, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "yxcw0256:p0001", "doc_id": "yxcw0256", "para_idx": 1, "n_words": 19, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "yxcw0256:p0002", "doc_id": "yxcw0256", "para_idx": 2, "n_words": 89, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "yxny0255:p0000", "doc_id": "yxny0255", "para_idx": 0, "n_words": 37, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "yygy0255:p0000", "doc_id": "yygy0255", "para_idx": 0, "n_words": 16, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "yygy0255:p0001", "doc_id": "yygy0255", "para_idx": 1, "n_words": 11, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "yygy0255:p0002", "doc_id": "yygy0255", "para_idx": 2, "n_words": 25, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "yygy0255:p0003", "doc_id": "yygy0255", "para_idx": 3, "n_words": 19, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "yygy0255:p0004", "doc_id": "yygy0255", "para_idx": 4, "n_words": 138, "label": 1, "label_category": "deal_terms", "label_source": "annotator_agreement"}
+{"para_id": "yygy0255:p0005", "doc_id": "yygy0255", "para_idx": 5, "n_words": 43, "label": 1, "label_category": "deal_terms", "label_source": "annotator_agreement"}
+{"para_id": "yygy0255:p0006", "doc_id": "yygy0255", "para_idx": 6, "n_words": 9, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "zgng0256:p0000", "doc_id": "zgng0256", "para_idx": 0, "n_words": 55, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "zgwg0256:p0000", "doc_id": "zgwg0256", "para_idx": 0, "n_words": 71, "label": null, "label_category": null, "label_source": null}
+{"para_id": "zjhh0256:p0000", "doc_id": "zjhh0256", "para_idx": 0, "n_words": 365, "label": 1, "label_category": "deal_terms", "label_source": "annotator_agreement"}
+{"para_id": "zkmv0256:p0000", "doc_id": "zkmv0256", "para_idx": 0, "n_words": 10, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "zlmn0255:p0000", "doc_id": "zlmn0255", "para_idx": 0, "n_words": 25, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "zmcn0255:p0000", "doc_id": "zmcn0255", "para_idx": 0, "n_words": 16, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "zmcn0255:p0001", "doc_id": "zmcn0255", "para_idx": 1, "n_words": 23, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "zmcn0255:p0002", "doc_id": "zmcn0255", "para_idx": 2, "n_words": 63, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "zmcn0255:p0003", "doc_id": "zmcn0255", "para_idx": 3, "n_words": 24, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "zmlv0256:p0000", "doc_id": "zmlv0256", "para_idx": 0, "n_words": 28, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "zncp0255:p0000", "doc_id": "zncp0255", "para_idx": 0, "n_words": 44, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "zncp0255:p0001", "doc_id": "zncp0255", "para_idx": 1, "n_words": 28, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "znfg0256:p0000", "doc_id": "znfg0256", "para_idx": 0, "n_words": 39, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "znjf0256:p0000", "doc_id": "znjf0256", "para_idx": 0, "n_words": 18, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "znjf0256:p0001", "doc_id": "znjf0256", "para_idx": 1, "n_words": 54, "label": 1, "label_category": "unreleased_financials", "label_source": "annotator_agreement"}
+{"para_id": "zqcy0255:p0000", "doc_id": "zqcy0255", "para_idx": 0, "n_words": 78, "label": 1, "label_category": "legal", "label_source": "annotator_agreement"}
+{"para_id": "zqcy0255:p0001", "doc_id": "zqcy0255", "para_idx": 1, "n_words": 87, "label": 1, "label_category": "strategy_ma", "label_source": "annotator_agreement"}
+{"para_id": "zqcy0255:p0002", "doc_id": "zqcy0255", "para_idx": 2, "n_words": 19, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "zqng0256:p0000", "doc_id": "zqng0256", "para_idx": 0, "n_words": 13, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "zqng0256:p0001", "doc_id": "zqng0256", "para_idx": 1, "n_words": 16, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "zqng0256:p0002", "doc_id": "zqng0256", "para_idx": 2, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "zrvg0256:p0000", "doc_id": "zrvg0256", "para_idx": 0, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "zrvg0256:p0001", "doc_id": "zrvg0256", "para_idx": 1, "n_words": 27, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "zrvg0256:p0002", "doc_id": "zrvg0256", "para_idx": 2, "n_words": 41, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "zrvg0256:p0003", "doc_id": "zrvg0256", "para_idx": 3, "n_words": 23, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ztbd0256:p0001", "doc_id": "ztbd0256", "para_idx": 1, "n_words": 29, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ztvg0256:p0000", "doc_id": "ztvg0256", "para_idx": 0, "n_words": 15, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "ztvg0256:p0001", "doc_id": "ztvg0256", "para_idx": 1, "n_words": 33, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "zxkf0256:p0000", "doc_id": "zxkf0256", "para_idx": 0, "n_words": 66, "label": null, "label_category": null, "label_source": null}
+{"para_id": "zxxm0255:p0000", "doc_id": "zxxm0255", "para_idx": 0, "n_words": 8, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "zxxm0255:p0001", "doc_id": "zxxm0255", "para_idx": 1, "n_words": 55, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "zyfl0255:p0000", "doc_id": "zyfl0255", "para_idx": 0, "n_words": 14, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "zyfl0255:p0001", "doc_id": "zyfl0255", "para_idx": 1, "n_words": 17, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "zyfl0255:p0002", "doc_id": "zyfl0255", "para_idx": 2, "n_words": 18, "label": 0, "label_category": null, "label_source": "annotator_agreement"}
+{"para_id": "zzvc0256:p0000", "doc_id": "zzvc0256", "para_idx": 0, "n_words": 21, "label": 1, "label_category": "personnel", "label_source": "annotator_agreement"}

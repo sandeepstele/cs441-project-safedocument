@@ -103,7 +103,8 @@ VAL_FIELDS = (
 `meta` and `fact_ids`: the first two are the corpus, and the last two are
 free-form strings that have carried text in the past."""
 
-UCSF_FIELDS = ("para_id", "doc_id", "para_idx", "n_words")
+UCSF_FIELDS = ("para_id", "doc_id", "para_idx", "n_words", "label",
+               "label_category", "label_source")
 """Published columns for the UCSF index. No label column: there are no UCSF
 labels (see `_label_status` in that file's header)."""
 
@@ -119,6 +120,17 @@ PARA_ID = re.compile(r"^[A-Za-z0-9_.\-]+:p\d{4}$")
 ALLOWED_STRINGS = frozenset(CONFIDENTIAL_CATEGORIES) | {"adjudicated"}
 """Controlled-vocabulary values the manifests may carry in `label_category`
 and `label_source`. Any other free-form string is a bug or a leak."""
+
+UCSF_ALLOWED_STRINGS = frozenset(CONFIDENTIAL_CATEGORIES) | {"annotator_agreement"}
+"""As `ALLOWED_STRINGS`, for the UCSF index.
+
+# why: a SEPARATE allowlist rather than widening `ALLOWED_STRINGS`, so the
+# val_real manifest still cannot emit "annotator_agreement" and the UCSF index
+# still cannot emit "adjudicated". Nothing on this corpus was adjudicated, and
+# the frozen slice's gold column must not be claimable here by accident. The
+# guard refused this value when the labels were first published, which is the
+# allowlist doing its job -- widen it deliberately, per corpus, or not at all.
+"""
 
 
 def assert_no_text(row: dict, *, allow_strings: frozenset[str]) -> None:
@@ -309,14 +321,78 @@ def main() -> int:
 
     ucsf = schema.read(PROCESSED / "paragraphs_ucsf.parquet")
     ucsf = ucsf.sort_values("para_id")
-    ucsf_rows = records(ucsf, UCSF_FIELDS, allow_strings=frozenset())
+    ucsf_rows = records(ucsf, UCSF_FIELDS, allow_strings=UCSF_ALLOWED_STRINGS)
     n_ucsf_labelled = int(ucsf["label"].notna().sum())
-    if n_ucsf_labelled:
-        problems.append(f"{n_ucsf_labelled} UCSF paragraphs now carry labels; this script "
-                        "publishes positions only and its header would misstate that")
+    n_ucsf_pos = int((ucsf["label"] == 1).sum())
+    # why: this guard used to FAIL whenever any UCSF label appeared, because the
+    # header promised an unlabelled file. R-20 authorised the annotation and
+    # R-29 recorded it, so labels are now expected and the guard is INVERTED:
+    # it fires when the count differs from the 575 R-29 recorded, which is what
+    # a lost or re-run write-back looks like.
+    if n_ucsf_labelled != 575:
+        problems.append(f"UCSF carries {n_ucsf_labelled} labels; R-29 recorded 575 "
+                        "agreement labels. A mismatch means the write-back was re-run or "
+                        "the annotations changed -- reconcile before publishing")
 
     ucsf_header = {
-        "_header": "Every UCSF training paragraph's position. UNLABELLED -- no label field.",
+        "_header": "Every UCSF training paragraph: position, plus the agreement "
+                   "label where both annotators agreed. No text.",
+        "_why": "DATA_STATEMENT section 6 promises paragraph positions for the UCSF "
+                "documents. data/manifests/ucsf_corpus_documents.jsonl publishes the 247 "
+                "document IDs and their download URLs but only a per-document paragraph "
+                "COUNT, so it does not say which paragraphs of each document entered the "
+                "corpus. This file does, which is what lets a replicator rebuild the exact "
+                "training set from the download script without receiving any text.",
+        "_position_encoding": "Position is para_id (DOC:pNNNN) plus the integer para_idx, "
+                              "the paragraph's ordinal within its document under "
+                              "scripts/30_build_paragraphs.py. NOT character offsets. "
+                              "n_words lets a replicator confirm a reconstructed paragraph.",
+        "_label_status": "LABELLED AS OF 2026-12-09 (R-20 authorised, R-29 "
+                         "recorded). 575 of 648 paragraphs carry a label where both LLM "
+                         "annotators agreed; the 73 disagreements are left null rather "
+                         "than tie-broken. label_source is 'annotator_agreement', NOT "
+                         "'adjudicated' -- nothing was adjudicated on this corpus, and "
+                         "'adjudicated' is reserved for the frozen headline slice whose "
+                         "disagreements were resolved. These are two LLM annotators and "
+                         "are NOT an inter-annotator reliability statistic; only "
+                         "human_a/human_b support that claim. SUPERSEDED: this field read "
+                         "'UNLABELLED. No UCSF paragraph was ever annotated' and described "
+                         "the corpus as assumed negatives. That was true until R-20 and is "
+                         "now false -- and the assumption was wrong on the merits: 57 of "
+                         "the 575 agreed labels are POSITIVE (9.9%), in the categories O-7 "
+                         "predicted (strategy/M&A, unreleased financials, deal terms, "
+                         "personnel).",
+        "_no_text": "No field carries document text. Every value is checked against a "
+                    "bare-identifier allowlist before writing (assert_no_text).",
+        "_n_rows": n_val,
+        "_n_positive": n_pos,
+        "_prevalence": round(n_pos / n_val, 6) if n_val else None,
+        "_n_documents": int(val["doc_id"].nunique()),
+        "_slice": "val_real",
+        "_source_parquet": "data/processed/paragraphs_exhibits.parquet",
+        "_generating_script": SCRIPT,
+        "_generated_at": stamp,
+        "_git_commit": commit,
+    }
+
+    ucsf = schema.read(PROCESSED / "paragraphs_ucsf.parquet")
+    ucsf = ucsf.sort_values("para_id")
+    ucsf_rows = records(ucsf, UCSF_FIELDS, allow_strings=UCSF_ALLOWED_STRINGS)
+    n_ucsf_labelled = int(ucsf["label"].notna().sum())
+    n_ucsf_pos = int((ucsf["label"] == 1).sum())
+    # why: this guard used to FAIL whenever any UCSF label appeared, because the
+    # header promised an unlabelled file. R-20 authorised the annotation and
+    # R-29 recorded it, so labels are now expected and the guard is INVERTED:
+    # it fires when the count differs from the 575 R-29 recorded, which is what
+    # a lost or re-run write-back looks like.
+    if n_ucsf_labelled != 575:
+        problems.append(f"UCSF carries {n_ucsf_labelled} labels; R-29 recorded 575 "
+                        "agreement labels. A mismatch means the write-back was re-run or "
+                        "the annotations changed -- reconcile before publishing")
+
+    ucsf_header = {
+        "_header": "Every UCSF training paragraph: position, plus the agreement "
+                   "label where both annotators agreed. No text.",
         "_why": "DATA_STATEMENT section 6 promises paragraph positions for the UCSF "
                 "documents. data/manifests/ucsf_corpus_documents.jsonl publishes the 247 "
                 "document IDs and their download URLs but only a per-document paragraph "
@@ -340,6 +416,8 @@ def main() -> int:
         "_n_rows": len(ucsf_rows),
         "_n_documents": int(ucsf["doc_id"].nunique()),
         "_n_labelled": n_ucsf_labelled,
+        "_n_positive": n_ucsf_pos,
+        "_n_unlabelled_disagreements": len(ucsf_rows) - n_ucsf_labelled,
         "_slice": "train",
         "_source_parquet": "data/processed/paragraphs_ucsf.parquet",
         "_companion_manifest": "data/manifests/ucsf_corpus_documents.jsonl (document IDs "
@@ -353,10 +431,16 @@ def main() -> int:
           f"({n_pos / n_val:.3%}), {val_header['_n_documents']} documents")
     print(f"ucsf paragraph index {len(ucsf_rows):>4,} rows, "
           f"{ucsf_header['_n_documents']} documents, {n_ucsf_labelled} labelled")
+    # why: this line compares val_real against final_slices.csv, so it must
+    # reflect THAT comparison. It previously printed MISMATCH whenever the
+    # global `problems` list was non-empty, so a UCSF-only problem reported
+    # itself as a val_real mismatch -- which is how it read on 2026-12-09.
+    _val_ok = expected and int(expected["labelled"]) == n_val and int(
+        expected["n_positive"]) == n_pos
     if expected:
         print(f"final_slices.csv    {int(expected['labelled']):>5,} labelled, "
               f"{int(expected['n_positive']):>4,} positive -> "
-              f"{'MATCH' if not problems else 'MISMATCH'}")
+              f"{'MATCH' if _val_ok else 'MISMATCH'}")
     for problem in problems:
         print(f"  FAIL: {problem}")
     if problems:
