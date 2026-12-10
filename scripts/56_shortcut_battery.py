@@ -87,8 +87,22 @@ def _top_terms(df: pd.DataFrame, text_col: str, n: int = 8) -> dict:
     }
 
 
+#: The slice that must not enter any diagnostic without an explicit flag.
+FROZEN_SLICE = "test_real_internal"
+
+
 def main() -> int:
     """Run the battery, write both tables and a provenance record."""
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--include-frozen-test", action="store_true",
+        help=("pool the frozen test slice into the source probe. CLAUDE.md "
+              "forbids reading it; passing this is a disclosable act and the "
+              "manifest records it."))
+    args = parser.parse_args()
+
     exhibits = schema.read(INPUTS["exhibits"])
     val = exhibits[(exhibits["slice"] == "val_real") & exhibits["label"].notna()].copy()
     if val.empty:
@@ -111,9 +125,24 @@ def main() -> int:
     # probe against whichever source sits at row 0, and the AUC then depends
     # on row order. A binary column asks the question the probe is named for.
     #
-    # why: run on the whole unfrozen paragraph corpus, which is the frame the
-    # original pre-freeze row used, NOT the frozen test slice -- otherwise the
-    # two rows are not comparable.
+    # why: run on the whole UNFROZEN paragraph corpus, NOT the frozen test
+    # slice. This comment said exactly that from the start while the code did
+    # the opposite: `exhibits` is the whole parquet, so val_real (873) +
+    # test_real_internal (1,100) + unsampled (1,570) were all pooled, 26.3% of
+    # the probe frame was frozen, and both the cross-validated probe AND the
+    # un-cross-validated `_top_terms` fit were trained on frozen test text.
+    # The caption then called all 4,191 rows "unfrozen". Found by an external
+    # audit, 2026-12-09; see DECISIONS.md R-31. A comment that asserts the
+    # opposite of its code is worse than no comment, so the filter below is
+    # what now makes the comment true.
+    frozen = exhibits["slice"] == FROZEN_SLICE
+    if not args.include_frozen_test:
+        exhibits = exhibits[~frozen]
+    elif frozen.any():
+        print(f"WARNING: including {int(frozen.sum())} FROZEN paragraphs in the "
+              "probe. CLAUDE.md forbids reading that slice; the manifest records "
+              "this.", file=sys.stderr)
+
     probe_frame = pd.concat([
         exhibits.assign(corpus="exhibit"),
         schema.read(INPUTS["ucsf"]).assign(corpus="ucsf"),

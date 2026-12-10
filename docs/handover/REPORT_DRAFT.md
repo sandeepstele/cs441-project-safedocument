@@ -275,12 +275,21 @@ our own corpus carry a single label throughout** (limitation 15), so a
 document-level shortcut is available and would score well.
 
 We tested it. For each arm we computed the observed standard deviation of the
-per-document flag rate across the 36 filings, divided by the standard
-deviation expected if flagging were independent Bernoulli within each
-document. A ratio of 1.0 means paragraph-level decisions; a large ratio means
+per-section flag rate across the 36 filing sections, divided by the
+standard deviation expected if flagging were independent Bernoulli within
+each section. **The unit matters and we got it wrong first:** the EDGAR
+slice is **12 companies x 3 sections** (Item 1, Item 1A, Item 7 of one 10-K),
+not 36 independent documents. Three sections of the same filing are not
+independent draws, so every EDGAR interval first reported here — including
+[0.354, 0.454] — was **too narrow**, and the dispersion unit was mislabelled
+"documents". Found by an external audit; corrected to company-level
+resampling. The flag RATES are unaffected; only their intervals move, and
+they move wider. Twelve clusters is very few, so the corrected intervals are
+correspondingly wide and approximate — which is the honest resolution of this
+slice rather than a regression. A ratio of 1.0 means paragraph-level decisions; a large ratio means
 whole documents move together.
 
-| arm | flag rate | dispersion ratio | filings silent | mixed | saturated |
+| arm | flag rate | section dispersion | sections silent | mixed | saturated |
 |---|---|---|---|---|---|
 | **tfidf+lr real-only (selected)** | 0.408 | **1.53** | 0.028 | **0.972** | **0.000** |
 | tfidf+lr real+edgar | 0.042 | **1.05** | **0.472** | 0.528 | 0.000 |
@@ -290,8 +299,8 @@ whole documents move together.
 | keyword-rule | 0.010 | 0.81 | 0.694 | 0.306 | 0.000 |
 
 **The deflationary reading fails for the served arm.** It flags two paragraphs
-in five, scattered across 97.2% of filings, at a dispersion ratio of 1.53 —
-and **not one filing is flagged wholesale.** That is not a model recognising a
+in five, scattered across 97.2% of filing *sections*, at a dispersion ratio
+of 1.53 — and **not one section is flagged wholesale.** That is not a model recognising a
 genre. It is a genuine per-paragraph false-alarm rate, firing inside almost
 every document it reads. R-19 therefore stands on its own mechanism.
 

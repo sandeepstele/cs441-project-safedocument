@@ -1,6 +1,6 @@
 {
-  "run_at": "2026-12-09T15:44:06-06:00",
-  "git_commit": "f987a8ab8943776be360e14e4540a6939eff8167-dirty",
+  "run_at": "2026-12-09T18:41:46-06:00",
+  "git_commit": "f38e7e47ec62bb663db4d79de4980340273e825b-dirty",
   "script": "scripts/56_shortcut_battery.py",
   "inputs": {
     "exhibits": "/Users/sandeep/Sandeep/Projects/cs441-proj/cs441-project-safedocument/data/processed/paragraphs_exhibits.parquet",
@@ -30,24 +30,25 @@
     {
       "probe": "source_probe_exhibit_vs_ucsf",
       "arm": "raw text",
-      "auc": 0.9691745678315441,
-      "top_exhibit_features": "and, google, of, google com, ad, revenue, adx, ravi",
-      "top_ucsf_features": "mckinsey, purdue, pharma, you, tomorrow, mckinsey company, opioid, arnie"
+      "auc": 0.9633779809281242,
+      "top_exhibit_features": "and, of, google, ravi, revenue, competition, in, ad",
+      "top_ucsf_features": "mckinsey, purdue, you, mckinsey company, pharma, tomorrow, opioid, will"
     },
     {
       "probe": "source_probe_exhibit_vs_ucsf",
       "arm": "entities masked",
-      "auc": 0.9597005745984954,
-      "top_exhibit_features": "and, of, ad, revenue, ravi, search, in, competition",
-      "top_ucsf_features": "org company, you, opioid, tomorrow, pharma, arnie, rob, meeting"
+      "auc": 0.954613963806896,
+      "top_exhibit_features": "and, of, ravi, revenue, in, competition, ad, 2022",
+      "top_ucsf_features": "org company, you, tomorrow, opioid, pharma, will, team, meeting"
     }
   ],
-  "n_probe_paragraphs": 4191,
+  "n_probe_paragraphs": 3091,
   "probes": [
     {
       "probe": "length_only",
       "asks": "does length alone predict the label",
-      "auc": 0.609572192513369
+      "auc": 0.7350374331550802,
+      "auc_rank_wordcount": 0.79351871657754
     },
     {
       "probe": "keyword_only",

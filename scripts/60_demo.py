@@ -9,9 +9,10 @@ have already done the thing the user was trying to avoid.
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 
-from safedoc.app.demo import build_app
+from safedoc.app.demo import REVIEW_BAND, build_app
 from safedoc.config import TABLES
 
 MODEL_DIR = Path("models")
@@ -44,9 +45,20 @@ def load_model(encoder: str):
             print(f"  arm       : {bundle.get('arm')}")
             print(f"  threshold : {bundle.get('threshold')}")
             print(f"  from commit: {bundle.get('git_commit', 'unknown')}")
-            return bundle["model"], bundle.get("encoder") or encoder
+            # why: RETURN THE BUNDLE'S OWN THRESHOLD. This previously printed
+            # it and threw it away, and main() then called
+            # frozen_threshold("embed"), a substring match that picks the
+            # FIRST alphabetical row containing "embed" -- `embed+mlp [mixed]`
+            # at tau 0.04624 -- while the served bundle is
+            # `tfidf+lr [real-only]` at tau 0.33781. Wrong model family AND
+            # wrong training mix. Because the app's REVIEW_BAND is 0.10, a tau
+            # of 0.04624 makes the "clear" verdict unreachable (it needs
+            # score < -0.054) and tau + 0.10 = 0.146 sits below the observed
+            # minimum score, so every paragraph came back FLAGGED. Found by an
+            # external audit, 2026-12-09; see DECISIONS.md R-32.
+            return bundle["model"], bundle.get("encoder") or encoder, bundle.get("threshold")
         print(f"loaded trained model: {bundles[0].name}")
-        return bundle, encoder
+        return bundle, encoder, None
 
     from safedoc.models.keyword import KeywordRule
 
@@ -100,9 +112,22 @@ def main() -> int:
                              "point is that documents stay local)")
     args = parser.parse_args()
 
-    model, encoder = load_model(args.encoder)
-    threshold = frozen_threshold("embed")
-    print(f"threshold: {threshold:.4f}")
+    model, encoder, bundle_threshold = load_model(args.encoder)
+    # why: the served bundle's own calibrated threshold wins. `frozen_threshold`
+    # remains only as the fallback for a bundle that carries none, and it is
+    # now asked for the arm actually being served rather than the string
+    # "embed". A demo that reports a different arm's operating point is worse
+    # than one that reports none.
+    if bundle_threshold is not None:
+        threshold = float(bundle_threshold)
+        print(f"threshold: {threshold:.4f} (from the served bundle)")
+    else:
+        threshold = frozen_threshold("tfidf+lr [real-only]")
+        print(f"threshold: {threshold:.4f} (fallback: bundle carried none)")
+    if threshold <= REVIEW_BAND:
+        print(f"WARNING: threshold {threshold:.4f} <= REVIEW_BAND {REVIEW_BAND}; "
+              f"the 'clear' verdict is unreachable at this operating point.",
+              file=sys.stderr)
 
     app = build_app(model, encoder=encoder, threshold=threshold)
     app.launch(server_port=args.port, share=args.share, inbrowser=False)

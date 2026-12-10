@@ -190,7 +190,7 @@ def build_app(model, *, encoder: str = "minilm", threshold: float = 0.5):
 
         button.click(run, inputs=[box, slider], outputs=[out, summary])
         gr.Markdown(
-            "---\n**Limitations.** Trained largely on generated documents and "
+            "---\n**Limitations.** Trained on 590 real paragraphs (93 positive) from court exhibits, no generated text and "
             "evaluated on court exhibits from a different industry. It misses "
             "confidential paragraphs and flags harmless ones; the measured "
             "rates are in the project report. It is a prompt to look, not a "

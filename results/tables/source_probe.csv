@@ -1,3 +1,3 @@
 probe,arm,auc,top_exhibit_features,top_ucsf_features,auc_drop_from_masking
-source_probe_exhibit_vs_ucsf,raw text,0.9691745678315441,"and, google, of, google com, ad, revenue, adx, ravi","mckinsey, purdue, pharma, you, tomorrow, mckinsey company, opioid, arnie",
-source_probe_exhibit_vs_ucsf,entities masked,0.9597005745984954,"and, of, ad, revenue, ravi, search, in, competition","org company, you, opioid, tomorrow, pharma, arnie, rob, meeting",0.00947399323304865
+source_probe_exhibit_vs_ucsf,raw text,0.9633779809281242,"and, of, google, ravi, revenue, competition, in, ad","mckinsey, purdue, you, mckinsey company, pharma, tomorrow, opioid, will",
+source_probe_exhibit_vs_ucsf,entities masked,0.954613963806896,"and, of, ravi, revenue, in, competition, ad, 2022","org company, you, tomorrow, opioid, pharma, will, team, meeting",0.008764017121228207

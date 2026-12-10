@@ -11,6 +11,122 @@ on but cheap to change · `OPEN` needs a human.
 
 ## RULED
 
+### R-31. AUDIT: the shortcut battery was fitting on frozen test text. R-1 survives the fix
+*2026-12-09. External audit, verified independently.* `56_shortcut_battery.py`
+pooled the WHOLE exhibit parquet into the source probe with no slice filter:
+val_real (873) + **frozen test_real_internal (1,100)** + unsampled (1,570) +
+UCSF (648) = 4,191 rows, **26.3% of them frozen**. The published caption called
+all 4,191 "unfrozen paragraphs". Worse, the frozen text was *fitted on* twice —
+`cross_val_predict` over group-disjoint folds, and `_top_terms`, which fits
+TF-IDF+LR on the entire frame with no CV and whose coefficients are what gets
+published.
+
+**A comment asserted the opposite of the code.** `56:112-114` read "run on the
+whole unfrozen paragraph corpus ... NOT the frozen test slice", and
+`eval/shortcuts.py`'s docstring listed "Run on val_real, never on the frozen
+test slice" under decisions baked in. Both false for this probe. A comment
+that contradicts its code is worse than no comment.
+
+**Fixed and re-run with the `--include-frozen-test` gate (the pattern from
+script 65). R-1 SURVIVES:**
+
+| arm | with frozen (4,191) | unfrozen only (3,091) |
+|---|---|---|
+| raw text | 0.9692 | **0.9634** |
+| entities masked | 0.9597 | **0.9546** |
+
+The conclusion — slices are separable by subject matter, not text quality — is
+unchanged, and the caption now states the true count. **The breach did not
+manufacture the result**, which is the best outcome available once a breach has
+happened, and is not a reason to treat the next one as safe.
+
+**Still open, same class:** `59_synthetic_diagnostics.py` pools frozen rows for
+`text_quality_by_source` (an aggregate read, no fit), and
+`58_annotator_structure.py` — my own script — reads frozen labels with no flag
+and records `"slice": "test_real_internal"` in its manifest without a breach
+marker. That is the third frozen-slice read of the day and the second of mine.
+
+---
+
+### R-32. AUDIT: the demo served a different arm's threshold; nothing could be "clear"
+*2026-12-09. External audit, verified by executing the real code path.*
+`60_demo.py` loaded `tfidf_lr_real-only.joblib`, **printed its threshold
+(0.33781) and discarded it**, then called `frozen_threshold("embed")` — a
+substring match returning the first alphabetical row containing "embed",
+`embed+mlp [mixed]` at **tau 0.04624**. Wrong model family *and* wrong
+training mix.
+
+With `REVIEW_BAND = 0.10`, "clear" requires `score < tau - 0.10 = -0.054`,
+impossible for a probability. And `tau + 0.10 = 0.146` sits below the observed
+minimum score, so on a 58-paragraph test document the demo returned
+**FLAGGED 58, REVIEW 0, clear 0** — it would have told a grader "58 of 58
+paragraphs flagged (100%)", with the slider labelled "frozen value 0.05".
+
+**Fixed:** `load_model` now returns the bundle's own threshold, the fallback
+asks for the arm actually served, and a warning fires if `threshold <=
+REVIEW_BAND`. Also corrected: the user-facing limitation said the model was
+"Trained largely on generated documents" when `tfidf+lr [real-only]` saw
+**590 real paragraphs and zero synthetic**.
+
+**One audit overstatement, recorded so it is not repeated:** "clear" is not
+unreachable *ever* — the slider rescores at its own tau, and at 0.50 clear
+returns. The defensible claim is that it is unreachable at the threshold the
+demo opens with, and for any slider position <= 0.10.
+
+---
+
+### R-33. AUDIT `HEADLINE RIGOUR`: Figure 4 and R-11 compare two different estimands
+*2026-12-09. External audit; verified decisively from published tables alone.*
+
+Figure 4 plots a randomization test (p = 0.43) beside McNemar
+(p = 2.8e-36) and titles it *"The same comparison under two tests: 35 orders
+of magnitude apart — McNemar treats paragraphs as independent."* **They are not
+the same comparison.**
+
+- `document_randomization_test(..., metric_fn=f2_of)` tests **ΔF2**:
+  0.7449 vs 0.7595, **ΔF2 = -0.0146**.
+- `mcnemar` defines `ok = (pred == y_true)` and tests **overall 0/1
+  accuracy**: 475/1100 = 0.432 vs 688/1100 = 0.626, **-213 net correct**.
+  It never receives a metric argument and is structurally incapable of
+  testing F2.
+
+**The dispositive check.** From the published `n_discordant = 313` and the
+accuracy difference -213, the counts must be b = 50, c = 263. Feeding those
+into the module's own mid-p formula reproduces the published value
+**exactly — 2.755408e-36 — and does so for all three rows.** The McNemar
+p-values in this project are accuracy p-values.
+
+**So R-11's sentence is a non-sequitur**, and it is the one the report's
+rigour section leads with: *"McNemar treats 313 discordant paragraphs as
+independent ... so it manufactures overwhelming significance for a 0.015 F2
+difference."* Those 313 are discordant **on accuracy**; they are not evidence
+about the F2 difference at all.
+
+**Clustering explains 1-2 decades of a 35-decade gap, not 35.** z = -213/sqrt(313)
+= **-12.04**; dividing by sqrt(design effect) at the project's own measured
+values gives p = 8.9e-29 (DE 1.17), 1.4e-17 (DE 1.99), 7.5e-16 (DE 2.23). The
+accuracy difference stays decisively significant. **The other ~33 decades are
+the metric swap**: the embedding arm buys 36 true positives for 249 false
+positives, which nearly cancel under F2 and not at all under accuracy.
+
+**A worse defect in the same figure, which the audit missed.** Row 3
+(`tfidf_vs_keyword_rule`) is annotated **"the two tests agree"** because the
+p-values are numerically close — while ΔF2 = **+0.4915 favouring the trained
+model** and accuracy is **-91 net correct favouring the keyword rule**. The
+two tests point in opposite directions and the figure says they agree.
+
+**Two audit overstatements, refuted:** z is -12.04, not -12.62; and the design
+effect is 1.17-2.23, not 5-10 — which makes the audit's own conclusion
+*stronger*, since at the real DE the result survives at p ~ 1e-16.
+
+**One point in the project's favour:** R-11's "ICC 0.278" is the right unit
+for *this* question (overall correctness, all 1,100 paragraphs) even though
+R-10 struck it as the wrong unit for recall certification. It needs a
+cross-reference explaining why it is admissible here, not deletion.
+
+---
+
+
 ### R-30. MEASURED: the false-alarm rate decomposes. Register is ~15 points of it; the rest is real
 *2026-12-09. Served arm `tfidf+lr [real-only]` from `models/tfidf_lr_real-only.joblib`
 at its frozen threshold 0.338, scored on UCSF paragraphs both annotators
