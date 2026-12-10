@@ -84,7 +84,7 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -550,7 +550,7 @@ def main() -> int:
     save_table(
         table, "twin_diagnostic",
         caption=(
-            "NOT IN THE PRE-DECLARED COMPARISON FAMILY. Twins were cut as a reported experiment in DECISIONS.md U-4 before the test set was unblinded, so this diagnostic was added afterwards and is DESCRIPTIVE ONLY: it carries no Holm correction, no significance claim, and must not be quoted as one of the five pre-declared comparisons. Paired within-pair diagnostic on the release-status minimal pairs. "
+            "NOT IN THE PRE-DECLARED COMPARISON FAMILY. Twins were cut as a reported experiment in DECISIONS.md U-4 and are not among the five pre-declared comparisons, so this diagnostic is DESCRIPTIVE ONLY: it carries no Holm correction, no significance claim, and must not be quoted as one of the five pre-declared comparisons. Paired within-pair diagnostic on the release-status minimal pairs. "
             "Each pair is one business fact written twice, unreleased (label 1) "
             "and released (label 0), with topic, figures, company and entities "
             "held constant; `prop_correct` is the fraction of pairs whose "
@@ -616,7 +616,7 @@ def main() -> int:
     MANIFESTS.mkdir(parents=True, exist_ok=True)
     manifest_path = MANIFESTS / "twin_diagnostic.json"
     manifest_path.write_text(json.dumps({
-        "run_at": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
+        "run_at": datetime.now(UTC).astimezone().isoformat(timespec="seconds"),
         "git_commit": git_commit(),
         "script": "scripts/61_twin_diagnostic.py",
         "question": ("does the model score the unreleased member of a "

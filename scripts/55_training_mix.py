@@ -878,6 +878,18 @@ def main() -> int:
             print(reg[["model", "threshold", "n_flagged", "flag_rate",
                        "flag_rate_ci"]].to_string(index=False))
 
+    # Calibration scores, computed ONCE and shared.
+    #
+    # why: the matched-recall table fits its threshold on these, and the
+    # persistence block archives them. Computing them twice would risk the
+    # archived scores and the threshold describing different numbers, and
+    # would double the calibration inference for the fine-tuned family.
+    calib_scores: dict = {}
+    for _n in sorted(scored_frames):
+        _s = _score_on(_n, calib)
+        if _s is not None:
+            calib_scores[_n] = _s
+
     # why: the per-model scores on both all-negative slices are persisted to a
     # gitignored interim file. Two separate interval-methodology corrections in
     # one day each needed a full refit to recompute numbers from scores that
@@ -888,8 +900,11 @@ def main() -> int:
         from safedoc.config import INTERIM
         INTERIM.mkdir(parents=True, exist_ok=True)
         _long = []
+        _test_scores = {k: v["score"].to_numpy() for k, v in scored_frames.items()}
         for _slice_name, _store, _frame in (("edgar_test", edgar_scores, pub),
-                                            ("ucsf_negatives", ucsf_scores, neg)):
+                                            ("ucsf_negatives", ucsf_scores, neg),
+                                            ("test_real_internal", _test_scores, test),
+                                            ("calibration", calib_scores, calib)):
             if _frame is None:
                 continue
             for _m, _sc in _store.items():
@@ -916,10 +931,33 @@ def main() -> int:
     # threshold changes.
     if edgar_scores or ucsf_scores:
         y_t = test["label"].astype(int).to_numpy()
+        y_c = calib["label"].astype(int).to_numpy()
         mr_rows = []
         for name in sorted(scored_frames):
             sc_t = scored_frames[name]["score"].to_numpy()
-            tau_m = matched_recall_threshold(sc_t, y_t, args.target_recall)
+            # why: the matched threshold is fitted on the CALIBRATION half,
+            # never on the frozen test slice. An earlier version of this block
+            # fitted it on `y_t`, which made every learned arm's `recall_test`
+            # exactly 0.901596 -- pinned by construction, not measured -- and
+            # biased `precision_test` optimistically, because the same 1,100
+            # rows whose labels chose the threshold were then scored at it.
+            # That is an ORACLE threshold and it is a protocol this project
+            # forbids everywhere else: RCPS exists precisely so test labels
+            # never select an operating point.
+            # why: matching on `calib` costs exact equality of test recall and
+            # buys back three things. The threshold is deployable, because it
+            # uses only data a deployer would have. `recall_test` becomes a
+            # real measurement that varies by arm, and the spread across arms
+            # is itself informative -- it is how well each arm's calibration
+            # transfers. And `precision_test` is uncontaminated.
+            # why: the flag rates on EDGAR and UCSF were already unbiased
+            # GIVEN the threshold, since those slices are disjoint from test.
+            # What changes for them is that the threshold they are evaluated
+            # at is now one a deployer could actually have chosen.
+            sc_c = calib_scores.get(name)
+            if sc_c is None:
+                continue
+            tau_m = matched_recall_threshold(sc_c, y_c, args.target_recall)
             if tau_m is None:
                 continue
             pred_t = (sc_t >= tau_m).astype(int)
@@ -945,8 +983,11 @@ def main() -> int:
                                          n_resamples=N_RESAMPLES)
             row = {
                 "model": name,
-                "target_recall": float(args.target_recall),
+                "target_recall_on_calibration": float(args.target_recall),
                 "threshold_matched": tau_m,
+                "recall_calibration": float(
+                    (sc_c[y_c == 1] >= tau_m).mean()) if (y_c == 1).any()
+                    else float("nan"),
                 "threshold_frozen": float(thresholds[name]),
                 "recall_test": tp / (tp + fn) if (tp + fn) else float("nan"),
                 "recall_test_ci": f"[{r_ci['low']:.3f}, {r_ci['high']:.3f}]",
@@ -976,20 +1017,32 @@ def main() -> int:
         if mr_rows:
             mr = pd.DataFrame(mr_rows)
             _save(mr, "false_alarm_matched_recall",
-                  caption=f"False-alarm rates on both all-negative slices with "
-                          f"RECALL HELD AT {args.target_recall:.2f} on the "
-                          f"frozen test slice, instead of at each arm's own "
-                          f"RCPS threshold. This is the table that RANKS arms: "
-                          f"a low flag rate at a fixed threshold can simply "
-                          f"mean a timid operating point. An arm unable to "
-                          f"reach the target at any threshold appears with its "
-                          f"floor threshold, flagging nearly everything, which "
-                          f"is the honest cost of running it at this recall. "
-                          f"The frozen-threshold tables answer a different and "
-                          f"equally necessary question and are not superseded.")
-            print(f"\nFALSE ALARMS AT MATCHED RECALL "
-                  f"{args.target_recall:.2f} (this is the table that ranks arms)")
-            cols = [c for c in ("model", "threshold_matched", "recall_test",
+                  caption=f"False-alarm rates on both all-negative slices at "
+                          f"a threshold chosen to reach recall "
+                          f"{args.target_recall:.2f} ON THE CALIBRATION HALF. "
+                          f"This is the table that RANKS arms: a low flag rate "
+                          f"at each arm's own operating point can simply mean a "
+                          f"timid threshold. The threshold NEVER uses frozen "
+                          f"test labels, so `recall_test` is a measurement "
+                          f"rather than a target -- the spread across arms is "
+                          f"how well each one's calibration transfers -- and "
+                          f"`precision_test` is uncontaminated. Intervals "
+                          f"condition on the estimated threshold, as every "
+                          f"other table in this project does; RCPS threshold "
+                          f"noise is disclosed separately and is not included "
+                          f"here. Constant models (all-positive, all-negative) "
+                          f"have no meaningful matched threshold and their rows "
+                          f"are degenerate by definition; the keyword rule "
+                          f"reaching the target only at its floor, and so "
+                          f"flagging everything, is the honest cost of running "
+                          f"it at this recall. The frozen-threshold tables "
+                          f"answer a different and equally necessary question "
+                          f"and are not superseded.")
+            print(f"\nFALSE ALARMS AT RECALL {args.target_recall:.2f} MATCHED "
+                  f"ON THE CALIBRATION HALF (no frozen test labels choose this "
+                  f"threshold; recall_test is therefore measured, not pinned)")
+            cols = [c for c in ("model", "threshold_matched",
+                                "recall_calibration", "recall_test",
                                 "precision_test", "precision_test_ci",
                                 "flag_rate_edgar_public",
                                 "flag_rate_edgar_public_ci",

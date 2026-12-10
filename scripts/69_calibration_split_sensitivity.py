@@ -60,15 +60,14 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
 
-from freeze_lib import code_provenance, git_commit  # noqa: E402
-
 import numpy as np
 import pandas as pd
+from freeze_lib import code_provenance, git_commit  # noqa: E402
 
 from safedoc import schema
 from safedoc.config import MANIFESTS, PROCESSED, SEED
@@ -311,7 +310,7 @@ def main() -> int:
 
     MANIFESTS.mkdir(parents=True, exist_ok=True)
     (MANIFESTS / "calibration_split_sensitivity.json").write_text(json.dumps({
-        "run_at": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
+        "run_at": datetime.now(UTC).astimezone().isoformat(timespec="seconds"),
         **code_provenance(["scripts/69_calibration_split_sensitivity.py",
                            "src/safedoc"]),
         "script": "scripts/69_calibration_split_sensitivity.py",

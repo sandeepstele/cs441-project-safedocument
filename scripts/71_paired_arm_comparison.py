@@ -46,8 +46,13 @@ Decisions baked in:
   slice on its 242 real documents, UCSF on `doc_id`, and EDGAR on the
   two-stage company-then-section draw, for the reasons in
   `bootstrap.nested_cluster_bootstrap`.
-* Both arms are scored at their OWN matched-recall-0.90 thresholds, so the
-  comparison holds recall fixed rather than the operating point.
+* Both arms are scored at their own thresholds chosen to reach recall 0.90
+  ON THE CALIBRATION HALF, never on the frozen test labels. Fitting the
+  threshold on test labels -- which an earlier version of this script and of
+  `55_training_mix.py` both did -- pins `recall_test` by construction and
+  biases any test-side precision comparison optimistically. The cost is that
+  test recall is only approximately matched; the achieved recall per arm is
+  printed so the reader can see how close.
 """
 
 from __future__ import annotations
@@ -177,20 +182,33 @@ def main() -> int:
         print("need labelled val_real and test_real_internal first", file=sys.stderr)
         return 1
 
-    real_train, _calib = group_holdout(
+    real_train, calib = group_holdout(
         val, test_size=1 - args.real_train_fraction, seed=SEED)
     scorers = fit_arms(real_train, encoder=args.encoder)
 
     y_test = test["label"].astype(int).to_numpy()
+    y_calib = calib["label"].astype(int).to_numpy()
     print(f"frozen test slice: {len(test):,} paragraphs, "
           f"{test['doc_id'].nunique()} documents, digest {freeze_hash(test)[:12]}")
 
-    # Each arm at its OWN matched-recall threshold.
+    # Each arm at its OWN matched-recall threshold, FITTED ON CALIBRATION.
+    #
+    # why: never on the frozen test labels. Fitting there would make
+    # `recall_test` identical across arms by construction rather than
+    # measured, and would bias the precision comparison optimistically,
+    # because the rows whose labels chose the threshold are the rows then
+    # scored at it. That is an oracle threshold and this project forbids the
+    # protocol everywhere else -- RCPS exists so test labels never select an
+    # operating point. An earlier version of this script did exactly that.
+    # why: the cost is that test recall is only approximately matched between
+    # the arms; the printed recall per arm shows how close, and any gap is
+    # itself a measurement of how well each arm's calibration transfers.
     taus, test_scores = {}, {}
     for arm, scorer in scorers.items():
         s = scorer(test)
         test_scores[arm] = s
-        taus[arm] = matched_recall_threshold(s, y_test, args.target_recall)
+        taus[arm] = matched_recall_threshold(
+            scorer(calib), y_calib, args.target_recall)
         pred = (s >= taus[arm]).astype(int)
         tp = int(((pred == 1) & (y_test == 1)).sum())
         fp = int(((pred == 1) & (y_test == 0)).sum())
@@ -277,8 +295,10 @@ def main() -> int:
     save_table(table, "paired_arm_comparison",
                caption=f"PAIRED difference between the unselected arm "
                        f"({ARM_A}) and the selected one ({ARM_B}), both at "
-                       f"their own matched-recall-{args.target_recall:.2f} "
-                       f"thresholds. Same resampled clusters score both arms; "
+                       f"their own thresholds for recall "
+                       f"{args.target_recall:.2f} ON THE CALIBRATION HALF -- "
+                       f"never fitted on frozen test labels. Same resampled "
+                       f"clusters score both arms; "
                        f"the statistic returns the difference directly, so "
                        f"these are NOT two marginal intervals differenced. "
                        f"A negative difference on a flag-rate row means the "
@@ -298,8 +318,8 @@ def main() -> int:
     MANIFESTS.mkdir(parents=True, exist_ok=True)
     (MANIFESTS / "paired_arm_comparison.json").write_text(json.dumps({
         "run_at": datetime.now(UTC).astimezone().isoformat(timespec="seconds"),
-        **code_provenance(["scripts/70_paired_arm_comparison.py", "src/safedoc"]),
-        "script": "scripts/70_paired_arm_comparison.py",
+        **code_provenance(["scripts/71_paired_arm_comparison.py", "src/safedoc"]),
+        "script": "scripts/71_paired_arm_comparison.py",
         "git_commit": git_commit(),
         "read_frozen_test_slice": True,
         "read_frozen_test_slice_reason": (
@@ -310,7 +330,8 @@ def main() -> int:
                        "documents": int(test["doc_id"].nunique()),
                        "freeze_hash": freeze_hash(test)},
         "arm_a": ARM_A, "arm_b": ARM_B,
-        "target_recall": float(args.target_recall),
+        "target_recall_on_calibration": float(args.target_recall),
+        "threshold_fitted_on": "calibration half; never frozen test labels",
         "thresholds": {k: float(v) for k, v in taus.items()},
         "n_resamples": N_RESAMPLES,
         "status": "EXPLORATORY; outside the pre-declared Holm family",
