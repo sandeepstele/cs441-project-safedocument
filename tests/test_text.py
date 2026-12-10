@@ -1006,3 +1006,48 @@ def test_schema_validate_catches_a_duplicate_para_id() -> None:
     paragraphs += S.to_paragraphs(MESSY_EMAIL, **DOC_KWARGS)
     with pytest.raises(ValueError, match="duplicate para_id"):
         schema.validate(schema.to_frame(paragraphs))
+
+
+def test_feature_extraction_actually_strips_the_placeholder() -> None:
+    """The contract in this module is WIRED UP, not merely documented.
+
+    `clean.py` states in three places that feature extraction must drop
+    `[REDACTED]`, because only produced documents carry redactions. For most
+    of the project's life nothing called the stripper: the token reached the
+    vectoriser and `word__redacted` ranked 30 of 40,149 features at +0.4717
+    (DECISIONS.md R-39). Testing `strip_redaction_placeholders` in isolation
+    did not catch that -- the function worked, it just had no callers. This
+    test asserts the wiring instead of the helper.
+    """
+    from safedoc.models.tfidf_lr import build_vectorizer
+
+    texts = [
+        f"We told {C.REDACTION_PLACEHOLDER} about the covenant headroom.",
+        "The company reported revenue growth in the public filing.",
+        f"{C.REDACTION_PLACEHOLDER} signed the agreement before the deadline.",
+        "Ordinary public prose about the quarterly results and outlook.",
+    ]
+    names = build_vectorizer(min_df=1).fit(texts).get_feature_names_out()
+    assert not [n for n in names if "redact" in n.lower()], (
+        "the redaction placeholder reached the vectoriser; R-39 has regressed"
+    )
+
+
+def test_model_preprocessor_still_lowercases() -> None:
+    """Supplying `preprocessor=` must not silently disable `lowercase=True`.
+
+    scikit-learn's `build_preprocessor()` returns a supplied `preprocessor`
+    unchanged, so wiring the placeholder strip in as one would have dropped
+    the lowercasing that `tfidf_lr` documents as load-bearing ("CONFIDENTIAL"
+    in a header and "confidential" mid-sentence must be one feature). That
+    would have been a second, invisible change riding along with R-39.
+    """
+    from safedoc.models.tfidf_lr import build_vectorizer, model_preprocessor
+
+    assert model_preprocessor("CONFIDENTIAL Memo") == "confidential memo"
+
+    names = build_vectorizer(
+        use_char_ngrams=False, min_df=1
+    ).fit(["CONFIDENTIAL memo", "confidential note"]).get_feature_names_out()
+    assert "confidential" in names
+    assert "CONFIDENTIAL" not in names

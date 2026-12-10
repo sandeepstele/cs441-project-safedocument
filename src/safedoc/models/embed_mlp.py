@@ -46,6 +46,7 @@ from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.neural_network import MLPClassifier
 
 from safedoc.config import EMBED_CACHE, SEED
+from safedoc.text.clean import strip_redaction_placeholders
 
 # why: all-MiniLM-L6-v2 is the committed encoder for one reason only — the
 # project proposal named it (DECISIONS.md P-4). It is 384-d, 22.7M parameters,
@@ -130,6 +131,7 @@ def encode(
     batch_size: int = 64,
     cache: bool = True,
     device: str | None = None,
+    strip_placeholders: bool = True,
 ) -> np.ndarray:
     """Embed paragraphs, caching by (encoder, exact text list).
 
@@ -147,6 +149,11 @@ def encode(
         cache: If False, always recompute and write nothing.
         device: Passed to `SentenceTransformer`; None lets
             sentence-transformers choose (GPU if visible, else CPU).
+        strip_placeholders: Remove `[REDACTED]` before encoding, which is the
+            documented feature-extraction contract (R-39). Default True.
+            Pass False only to study the placeholder's effect deliberately;
+            it changes the cache key, so the two settings never share
+            cached vectors.
 
     Returns:
         float32 array of shape (len(texts), 384), L2-normalised rows.
@@ -166,6 +173,22 @@ def encode(
     """
     if encoder not in ENCODERS:
         raise ValueError(f"unknown encoder {encoder!r}; choose from {sorted(ENCODERS)}")
+
+    # why: DECISIONS.md R-39. `clean.py` creates `[REDACTED]` for human
+    # annotators and states in three places that feature extraction must
+    # remove it again -- only produced documents carry redactions, so the
+    # token is a label leak and, worse, a SOURCE-identity cue (its label-lift
+    # reverses by corpus: 4.58x in exhibits, 0.28x in UCSF). Nothing called
+    # the stripper. It is applied HERE, above `_cache_key`, so the cache key
+    # is computed from the text the encoder actually sees: stripped and
+    # unstripped inputs therefore occupy different cache entries instead of
+    # one silently serving the other. Applied in `encode` rather than at each
+    # call site because this is the single entry point every embedding
+    # consumer goes through, which is what keeps the cleaning identical
+    # across model families -- the property clean.py's docstring says makes
+    # the model comparison a comparison of models.
+    if strip_placeholders:
+        texts = [strip_redaction_placeholders(t) for t in texts]
 
     model_name = ENCODERS[encoder]
     path: Path | None = None

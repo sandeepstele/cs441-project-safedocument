@@ -82,6 +82,37 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import FeatureUnion, Pipeline
 
 from safedoc.config import SEED
+from safedoc.text.clean import strip_redaction_placeholders
+
+
+def model_preprocessor(text: str) -> str:
+    """Strip ``[REDACTED]`` placeholders, then lowercase. For `preprocessor=`.
+
+    This is the project's documented feature-extraction contract, finally
+    wired up: `clean.py` CREATES the placeholder for human annotators (rule 4
+    of the labelling guideline needs the hole to be visible) and states in
+    three places that feature extraction must remove it again, because only
+    produced documents carry redactions, so the token is a label leak.
+    Nothing called it; the token reached the vectoriser and ranked 30 of
+    40,149 features at +0.4717. See DECISIONS.md R-39.
+
+    Args:
+        text: One raw paragraph.
+
+    Returns:
+        The paragraph with placeholders removed and lowercased.
+    """
+    # why: the .lower() is NOT redundant with `lowercase=True`. In
+    # scikit-learn, `build_preprocessor()` returns `self.preprocessor`
+    # UNCHANGED when one is supplied, so setting `preprocessor=` silently
+    # disables the lowercasing that `lowercase=True` would otherwise do --
+    # and this file documents lowercasing as load-bearing (it is what makes
+    # "CONFIDENTIAL" in a header and "confidential" mid-sentence one
+    # feature). Dropping it here would have been an invisible second change
+    # riding along with the placeholder fix. `strip_accents` is left at its
+    # default of None, so this function reproduces the default preprocessing
+    # chain exactly, plus the strip.
+    return strip_redaction_placeholders(text).lower()
 
 MONEY_AWARE_TOKEN_PATTERN = r"(?u)[$€£]\d[\d,.]*|\d[\d,.]*%|\b\w\w+\b"
 """Keep currency amounts and percentages as tokens.
@@ -144,6 +175,12 @@ def build_vectorizer(*, use_char_ngrams: bool = True, min_df: int = 2) -> Featur
         # character n-grams below do not recover it either, since they see the
         # same lowercased text.
         lowercase=True,
+        # why: R-39. Supplying a preprocessor overrides sklearn's default
+        # chain, so `model_preprocessor` re-applies the lowercasing above as
+        # well as stripping the placeholder. Both sub-vectorisers get the
+        # same function: the char block would otherwise still see "redacted"
+        # as character n-grams even after the word block stopped seeing it.
+        preprocessor=model_preprocessor,
     )
     if not use_char_ngrams:
         return word
@@ -163,6 +200,7 @@ def build_vectorizer(*, use_char_ngrams: bool = True, min_df: int = 2) -> Featur
         sublinear_tf=True,
         min_df=min_df,
         lowercase=True,
+        preprocessor=model_preprocessor,  # why: R-39, as above.
     )
     # why: FeatureUnion concatenates the two sparse blocks, so the character
     # block contributes far more columns than the word block and is NOT

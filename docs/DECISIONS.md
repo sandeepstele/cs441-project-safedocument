@@ -206,9 +206,18 @@ walked past it.
 
 ---
 
-### R-39. OPEN DECISION: a one-line fix would improve the project's worst number
-*2026-12-09. Measured, not estimated; the baseline reproduces the published
-threshold 0.33780954 and the EDGAR count 1458/3576 bit-exactly.*
+### R-39. FIXED: the redaction placeholder no longer reaches feature extraction
+*2026-12-09. Authorised by Sandeep and implemented the same day. Measured,
+not estimated; the pre-fix baseline reproduced the published threshold
+0.33780954 and the EDGAR count 1458/3576 bit-exactly, and the post-fix code
+reproduces the predicted fix numbers bit-exactly (verification below).*
+
+**STATUS: code fixed, published artifacts NOT yet regenerated.** The fix
+changes model behaviour, so every table, every model file and the demo
+bundle are stale until `55_training_mix.py` re-runs. That re-run belongs to
+session 13, whose run was live on the file when this landed. **Do not quote
+the fixed numbers from any published table until that re-run completes** --
+until then the tables are pre-fix and the code is post-fix.
 
 `strip_redaction_placeholders` has **zero production callers**.
 `clean.py` **writes** `[REDACTED]` (0.00% of `text_raw` carries it; the
@@ -226,9 +235,80 @@ positive.
 the headline false-alarm rate falls 5.9 points. `word__redacted` drops from
 rank 30 to rank 30,250 with a negative coefficient.
 
-**Why it is a decision and not a fix:** it requires re-running
-`55_training_mix.py`, which moves every published operating point, and session
-13's fine-tune run is live on that file.
+**CORRECTION TO THE ESTIMAND, and it narrows the claim.** The precision
+figures above are measured on **UCSF**, not on `test_real_internal`. The
+measuring script states "Evaluation NEVER touches test_real_internal" and
+uses two held-out permitted sets: UCSF (575 labelled, 57 positive) for
+AP/recall/precision, and EDGAR test (3,576, prevalence 0) for the
+false-alarm rate. So:
+
+* the **EDGAR false-alarm improvement 0.408 -> 0.349 is directly on the
+  published quantity** R-19 cites, because that is the same slice;
+* the **precision improvement 0.216 -> 0.336 is on UCSF**, a proxy slice.
+  The headline precision, 0.475, is measured on `test_real_internal`.
+  **Whether the headline precision rises by a comparable amount is NOT
+  measured and cannot be known until 55 re-runs.**
+
+Describing the UCSF gain as "+12 points against the project's single failing
+target" conflates the two slices, because the 0.75 precision target is scored
+on `test_real_internal`. I stated it that way to Sandeep; it is corrected
+here. The fix is still right -- it is the module's own documented contract,
+and it improves the one published number it directly touches -- but the
+precision claim is a proxy result until the re-run lands.
+
+**IMPLEMENTATION, and how it was verified.** The strip is wired in at feature
+extraction for each family that needed it, not at call sites:
+
+* `tfidf_lr.build_vectorizer` -- `preprocessor=model_preprocessor` on BOTH
+  the word and char sub-vectorisers. The char block would otherwise still see
+  `redacted` as character n-grams after the word block stopped seeing it.
+* `embed_mlp.encode` -- applied above `_cache_key`, so stripped and
+  unstripped inputs occupy different cache entries rather than one silently
+  serving the other. Exposed as `strip_placeholders: bool = True`.
+* `keyword.py` -- **no change needed**, verified: no rule term matches
+  `redact`.
+* `finetune.py` -- **NOT DONE, and it is session 13's file** (uncommitted
+  changes, live run). Handed to 13 with the above as the pattern. Until it
+  lands, the fine-tuned family still sees the placeholder, so its EDGAR
+  figure of 0.952 is a PRE-FIX number.
+
+**A trap avoided, recorded because it would have been invisible.**
+scikit-learn's `build_preprocessor()` returns a supplied `preprocessor`
+unchanged, so setting `preprocessor=` **silently disables `lowercase=True`**.
+Wiring the strip in naively would have shipped a second, unannounced change
+-- the loss of lowercasing, which `tfidf_lr` documents as load-bearing.
+`model_preprocessor` re-applies `.lower()` explicitly and leaves
+`strip_accents` at None, reproducing sklearn's default chain exactly plus the
+strip. `test_model_preprocessor_still_lowercases` locks it.
+
+**Verified by re-running the measuring script against the fixed code.** Its
+BASELINE arm -- which applies no strip of its own -- now reproduces the
+predicted fix row exactly: threshold **0.3544**, UCSF AP **0.4618**,
+precision **0.3364**, EDGAR false-alarm **0.3487** (1247/3576),
+`word__redacted` at rank **30250/40126** with coefficient **-0.0179**. Its
+explicit-strip arm now differs from baseline by **0.0000 on every metric**,
+which is what proves the strip is in the pipeline and idempotent. Vocabulary
+shrank 40,149 -> 40,126, the 23 redact-family features.
+
+**Regression tests added**, because the original failure was a contract
+documented in three places with zero callers for most of the project's life,
+and a unit test on the helper did not catch it -- the function worked, it had
+no callers. `test_feature_extraction_actually_strips_the_placeholder`
+asserts the *wiring*: it fails with 4 leaked features against the pre-fix
+vectoriser and passes with 0 against the fixed one.
+
+**A SECOND candidate fix was measured and REJECTED.** Giving `tfidf+lr` the
+same `sample_weight` the MLP and fine-tune receive (defect D9) makes the arm
+**worse** on every axis: UCSF precision -0.1136, AP -0.0431, EDGAR
+false-alarm **+0.0263**, threshold driven down 0.3544 -> 0.2558. It is not
+applied, and it should not be revisited without new evidence.
+
+**Frozen-slice disclosure for this measurement.** The measuring script reads
+`edgar_test.parquet`, which is the frozen `test_real_public` slice, to
+compute the false-alarm rate. It is a scratchpad script and writes no
+manifest, so that read is disclosed here instead. It reads no labels from
+that slice (prevalence is 0 by construction) and never touches
+`test_real_internal`. Same class as R-41; recorded rather than left implicit.
 
 **A finding that stands regardless of the decision.** The token's label-lift
 **reverses by corpus**: 4.58x positive in exhibits (P(1|token) 0.586 against
@@ -363,18 +443,46 @@ internal business prose** — the register the tool is actually pointed at. The
 arm did not learn confidentiality; it learned where SEC prose sits on the
 score axis, and RCPS then dropped the threshold 0.338 → 0.096 to hold recall.
 
-**AT THE THRESHOLDS THESE ARMS WOULD ACTUALLY SHIP WITH, IT IS MUCH WORSE.**
-*Added 2026-12-09. Session 13 extended the UCSF measurement to every arm at
-its own frozen RCPS threshold;
-`results/tables/false_alarm_register_controlled.md`. My 0.259 [0.222, 0.295]
-was independently reproduced as 0.259 [0.223, 0.294].*
+**CORRECTION, 2026-12-09, to text I published earlier the same day
+(commit 9fcfd92).** I described the contrast below as *matched recall versus
+deployed threshold*. **That is wrong, and the real difference is the SLICE.**
 
-The table above matches recall at 0.969, which answers "if both arms were
-tuned to the same sensitivity, what would each cost?" It is the right
-question for a controlled comparison and the **wrong** one for deployment,
-because neither arm ships at matched recall — each ships at its own
-RCPS-calibrated threshold. Measured there, on the 518 UCSF paragraphs two
-independent annotators both called negative:
+Both tables are at the arms' **frozen thresholds** (real-only 0.3378,
+real+edgar 0.0964). The "recall matched at 0.969" in the table above is not a
+matched-recall experiment: it is the post-hoc observation that both arms
+happen to flag 31 of the 32 positives in the calibration set at their own
+frozen thresholds (31/32 = 0.96875, a coincidence of a 32-item set). What
+actually differs between the two tables is which negatives are counted:
+
+| figure | slice | n | threshold policy |
+|---|---|---|---|
+| 0.155 → 0.323 | exhibit **calibration** negatives | 251 | frozen |
+| 0.259 → 0.846 | **UCSF** agreement-negatives | 518 | frozen |
+| 0.282 → 0.458 | **UCSF** agreement-negatives | 518 | **matched recall 0.90** |
+
+Source for the first row: `flaw1_out.txt` ("calib: 32 positive, 251 negative
+internal paragraphs"), the measurement behind R-34's original table. Source
+for the third: `results/tables/false_alarm_matched_recall.{csv,md}`, which
+session 13 added on 2026-12-09 and which is the project's **only** genuine
+matched-recall measurement. **The ratio to quote for the register trade at
+deployed thresholds is 0.259 → 0.846 on UCSF; the genuine matched-recall
+ratio is 0.282 → 0.458, which is 1.6x, not 2.1x and not 3.3x.**
+
+Why this mattered enough to correct rather than quietly restate: an earlier
+version of this entry let a reader pair 0.155 with 0.259 as "the same
+quantity under two threshold policies", when they are two different
+populations of negatives, one of which (the calibration set) the threshold
+was fitted on. A flag rate measured on the set that chose the threshold is
+optimistically biased, which is the likeliest reason 0.155 sits below every
+other estimate here.
+
+**THE DEPLOYED-THRESHOLD PICTURE, ON HELD-OUT NEGATIVES.**
+*Session 13 extended the UCSF measurement to every arm at its own frozen RCPS
+threshold; `results/tables/false_alarm_register_controlled.md`. My 0.259
+[0.222, 0.295] was independently reproduced as 0.259 [0.223, 0.294].*
+
+On the 518 UCSF paragraphs two independent annotators both called negative
+— held out, never fitted on — at each arm's own shipping threshold:
 
 | arm | threshold | EDGAR filings | **innocuous internal prose** |
 |---|---|---|---|
@@ -386,11 +494,14 @@ independent annotators both called negative:
 | embed+mlp [real+edgar] (exploratory) | 0.148 | 0.204 | 0.844 [0.806, 0.878] |
 | keyword-rule | — | 0.010 | 0.002 [0.000, 0.006] |
 
-**The register trade is 3.3×, not 2.1×.** Matched recall put it at
-0.155 → 0.323 (a doubling); at the deployed thresholds it is
-0.259 → 0.846. Both are correct and they answer different questions, but the
-frozen-threshold figure is the deployment-relevant one. The exploratory arm
-flags **85% of internal prose that two annotators agreed discloses nothing.**
+**On held-out internal negatives the trade is 3.3×.** The exploratory arm
+flags **85% of internal prose that two annotators agreed discloses nothing**,
+against 26% for the selected arm. The 2.1× figure (0.155 → 0.323) is the same
+comparison on the 251 calibration negatives — the set the threshold was fitted
+on — and is the least trustworthy of the three for that reason. At genuinely
+matched recall (0.90, 13's table) the same contrast is 0.282 → 0.458, 1.6×.
+**All three agree on direction and the conclusion does not depend on which is
+quoted; only the magnitude moves.**
 
 So the right statement of the trade is sharper than R-34's original wording:
 **the EDGAR flag rate falls tenfold while the flag rate on the actual

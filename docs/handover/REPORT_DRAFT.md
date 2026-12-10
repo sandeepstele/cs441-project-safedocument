@@ -305,11 +305,14 @@ better; it has learned where SEC filing prose sits on the score axis, and the
 RCPS recalibration then dropped the threshold from 0.338 to 0.096 to hold
 recall.
 
-Matched recall is the right control for comparing the two arms and the wrong
-basis for a deployment claim, because neither arm ships at matched recall —
-each ships at its own RCPS-calibrated threshold. Measured *there*, on the 518
-UCSF paragraphs that two independent annotators both labelled negative, the
-trade is substantially worse:
+Two cautions about that table before the next one. Its "recall matched at
+0.969" is **not** a matched-recall experiment: both arms happen to flag 31 of
+the 32 positives in the calibration set at their own frozen thresholds. And
+its negatives are the **251 calibration paragraphs**, the very set the RCPS
+threshold was fitted on, so its flag rates are optimistically biased. The
+table below uses **held-out** negatives instead — the 518 UCSF paragraphs
+that two independent annotators both labelled negative — at the same frozen
+thresholds:
 
 | arm | its threshold | EDGAR filings | **innocuous internal prose** |
 |---|---|---|---|
@@ -321,9 +324,12 @@ trade is substantially worse:
 
 **At the thresholds these arms would actually ship with, the EDGAR-trained
 model flags 85% of internal prose that two annotators agreed discloses
-nothing** — against 26% for the arm we selected. The trade is 3.3×, not the
-2.1× that matched recall suggests. Both numbers are correct; they answer
-different questions, and the deployment-relevant one is worse.
+nothing** — against 26% for the arm we selected, a 3.3× trade on held-out
+negatives. The project measured this contrast three ways and all three agree
+on direction: 2.1× on the calibration negatives (biased, as above), **3.3× on
+held-out UCSF negatives at deployed thresholds**, and 1.6× at genuinely
+matched recall of 0.90. Only the magnitude depends on the choice; the
+conclusion does not.
 
 So the accurate summary of the fix is this: **the EDGAR flag rate falls
 tenfold while the flag rate on the actual deployment surface more than
