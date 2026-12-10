@@ -22,11 +22,56 @@ Called by `scripts/50_train_evaluate.py` (the headline run, which also prints
 # reportable finding, since the literature argues a linear baseline should be
 # run beside every transformer.
 
-Worth running properly rather than as a straw man. On a 26-dataset vendor
-benchmark at 1,000 training examples, TF-IDF with logistic regression reached
-72.9 weighted F1 against 77.1 for a fully fine-tuned MiniLM, and the
-literature argues for reporting such a linear baseline beside every
-transformer.
+Worth running properly rather than as a straw man.
+
+# why: SUPERSEDED (untraceable figure struck, 2026-12-09). This paragraph
+# previously claimed that on "a 26-dataset vendor benchmark at 1,000 training
+# examples, TF-IDF with logistic regression reached 72.9 weighted F1 against
+# 77.1 for a fully fine-tuned MiniLM". Six independently phrased searches
+# across three sessions, including exact-number searches, could not locate any
+# such benchmark; the nearest hits belong to unrelated tables. Under rule 6 an
+# untraceable number cannot stand in the file that produced the headline, and
+# it was doing real work here -- standing in for an experiment nobody had run.
+# It is now struck and the experiment is run instead: see
+# `safedoc.models.finetune`, which fine-tunes this encoder end-to-end as a
+# fifth family.
+
+A published anchor for the comparison, on a task close to this one. On a
+16,000-document diplomatic-cable sensitivity benchmark (Zainab et al.,
+"Benchmarking Classical and Transformer-Based Models for Document Sensitivity
+Classification", arXiv:2608.16928, August 2026), TF-IDF + logistic regression
+reached 86.83 weighted F1 against RoBERTa's 86.51, though BERT (89.33) and
+ELECTRA (88.90) led; the authors conclude that transformers outperform the
+classical family. That justifies running the linear baseline properly. It does
+not predict that the linear baseline wins.
+
+# why: cite that paper's TABLE IV and not its prose. Its abstract calls
+# TF-IDF+LR the strongest classical model while its Section V-E and conclusion
+# both name SVM, and the table agrees with SVM (86.95 against 86.83). TF-IDF+LR
+# places FOURTH of six there, and the only transformer it beats is RoBERTa, by
+# 0.32pp, which the authors attribute to needing hyper-parameter work.
+# why: and the benchmark is NOT our task, which is why it anchors rather than
+# predicts. It is document-level at a 52.4/47.6 class balance under 5-fold
+# stratified CV with no grouping constraint; we are paragraph-level at 34%
+# prevalence with document-level grouping, because our ICC is 0.5007. That
+# difference is the subject of this project.
+
+Two things in that paper are worth citing for OUR findings rather than for the
+comparison, and it is a stronger source for these:
+
+* Leakage, quantified. Their raw corpus scores 99.0 accuracy / 99.0 F1; after
+  stripping inline classification markers, repeated in-body classification
+  phrases and distribution notices, the same model drops to 86.26 / 86.83.
+  That is this project's marker ablation and strip audit, in the same
+  direction, on a sensitivity corpus, with numbers attached. Any arm of ours
+  reading near 99% anywhere should be suspected of exactly this first.
+* Truncation, unnoticed. They fine-tune all three transformers at a 256-token
+  maximum while reporting a Sensitive-class median length of 276 words and
+  documents past 1,400, and the paper never discusses truncation. That is the
+  defect `safedoc.models.finetune` measures and corrects here: on this corpus
+  paragraphs too long for a 256-token window are 0.617 positive against 0.260
+  for the rest, so truncation is confounded with the label and head-truncating
+  a transformer biases it against the positive class.
 """
 
 from __future__ import annotations

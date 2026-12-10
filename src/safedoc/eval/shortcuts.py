@@ -254,8 +254,12 @@ def length_only(df: pd.DataFrame, *, seed: int = SEED) -> dict:
         seed: Fixed for the estimator and the folds.
 
     Returns:
-        ``{"auc": ...}`` -- cross-validated ROC-AUC from two features only,
-        character count and word count.
+        ``{"auc": ..., "auc_rank_wordcount": ...}`` -- the cross-validated
+        ROC-AUC of a logistic model on two features only (log character count
+        and log word count), and beside it the threshold-free AUC of ranking
+        by raw word count, which needs no model at all. The two should agree
+        closely; a large gap means the probe's ESTIMATOR is failing rather
+        than its feature being weak, which is the defect fixed below.
 
     Raises:
         ValueError: from scikit-learn if a fold ends up single-class, which a
@@ -272,16 +276,35 @@ def length_only(df: pd.DataFrame, *, seed: int = SEED) -> dict:
     # stop a convergence warning. A crippled baseline is meant to be weak;
     # tuning it would blur what it measures.
     """
+    # why: LOG1P, not the raw counts this probe used until 2026-12-09. The
+    # bug was a mis-specified link function, not a weak feature: word count
+    # here spans 12 to 59,399 and character count runs into the hundreds of
+    # thousands, while the relationship to the label is monotone in LOG
+    # length. A linear logit on the raw scale cannot express that, and because
+    # LogisticRegression applies L2 at C=1.0 to unscaled features it also
+    # penalises the very small coefficient such a fit would need. The probe
+    # therefore under-measured the shortcut it exists to detect, reporting AUC
+    # 0.610 where ranking the same variable directly gives 0.730.
+    # why: this matters beyond one cell. `length_only` is the shortcut
+    # battery's own CONTROL -- the probe expected to fire -- so a control that
+    # under-reads makes the battery's clean verdict (DECISIONS.md R-13) weaker
+    # than it was stated to be for this probe. Found by session cf; recorded
+    # in R-13 rather than silently corrected.
+    # why: the rank AUC below is reported alongside permanently, as a guard
+    # against this class of bug recurring. It is model-free, so if the fitted
+    # probe ever again falls far below it, the estimator is at fault.
     X = np.column_stack([
-        df["text"].astype(str).str.len(),
-        df["text"].astype(str).str.split().str.len(),
+        np.log1p(df["text"].astype(str).str.len().to_numpy(dtype=float)),
+        np.log1p(df["text"].astype(str).str.split().str.len().to_numpy(dtype=float)),
     ])
     y = df["label"].astype(int).to_numpy()
     folds = list(grouped_folds(df, n_splits=4, seed=seed))
     proba = cross_val_predict(
         LogisticRegression(max_iter=1000, random_state=seed), X, y, cv=folds,
         method="predict_proba")[:, 1]
-    return {"auc": float(roc_auc_score(y, proba))}
+    words = df["text"].astype(str).str.split().str.len().to_numpy(dtype=float)
+    return {"auc": float(roc_auc_score(y, proba)),
+            "auc_rank_wordcount": float(roc_auc_score(y, words))}
 
 
 def keyword_only(df: pd.DataFrame) -> dict:
