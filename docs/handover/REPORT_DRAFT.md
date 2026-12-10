@@ -50,8 +50,8 @@ flagged 4.3%. **A reader with only the internal evaluation picks the system
 that is ten times worse at the task the system exists for.**
 
 So the report is organised around two claims. The first is ordinary: a
-paragraph-level confidentiality detector reaches recall 0.894 [0.846, 0.939]
-at precision 0.475 on real formerly-confidential documents, which is useful
+paragraph-level confidentiality detector reaches recall 0.862 [0.806, 0.917]
+at precision 0.484 on real formerly-confidential documents, which is useful
 as a triage aid and not usable as an automatic filter. The second is the one
 worth keeping: **a within-corpus evaluation is structurally blind to the
 failure mode that decides deployability, and the correction costs one
@@ -111,10 +111,10 @@ fine-tuned MiniLM only 0.8 points ahead of a frozen embedding at 1,000
 examples. **That reasoning is no longer what the choice rests on.** A full
 fine-tune of MiniLM-L6 (22.7M parameters, 5 seeds per arm) was added as its
 own family; see Limitation 20 and R-40. It does rank better within corpus
-— seed-matched AP 0.758 against 0.720 for `tfidf+lr real-only`, roughly four
+— seed-matched AP 0.768 against 0.720 for `tfidf+lr real-only`, roughly five
 times the across-seed standard deviation — **and it misses the precision
-target by more, not less**: best fine-tuned precision 0.429 against the 0.75
-target, where the selected linear arm reaches 0.484. It also flags **0.952 of
+target by more, not less**: best fine-tuned precision 0.422 against the 0.75
+target, where the selected linear arm reaches 0.484. It also flags **0.949 of
 EDGAR filing paragraphs against the linear arm's 0.349.** More capacity
 bought better within-corpus ranking and more than doubled the out-of-register
 false-alarm rate. *(Fine-tune figures are PROVISIONAL pending a re-run with
@@ -412,21 +412,24 @@ obvious remedy trades one false-alarm population for a larger one. A
 deployable fix would need negatives in the *internal* register — which is
 what the UCSF measurement above begins, and what we do not have at scale.
 
-A note on the intervals, since the same audit questioned them. The EDGAR
-slice is **12 companies × 3 sections** of one 10-K each, not 36 independent
-documents, and the published intervals resampled sections. Recomputed
-hierarchically (companies, then sections within company) they *widen* by
-about 20%.
+A note on the intervals, since an audit questioned them. The EDGAR slice is
+**12 companies × 3 sections** of one 10-K each, not 36 independent documents.
+The first intervals this project published resampled sections, which treats
+three sections of one filing as independent draws. **Every EDGAR interval in
+this report now comes from a two-stage draw** — companies with replacement,
+then sections within each drawn company — recorded in the artifact as
+`ci_cluster_unit: company>section (two-stage)`. So the selected arm's
+0.349 **[0.284, 0.405]** and the EDGAR-trained arm's 0.043 **[0.025, 0.066]**
+are already the hierarchical figures, not section-level ones.
 
-**PENDING RE-CITE:** the hierarchical intervals as computed were
-**0.408 [0.345, 0.464]** and **0.042 [0.023, 0.065]**, reproduced
-independently by two sessions to within Monte Carlo noise. Those were
-measured **before** the redaction-placeholder fix, which moved the point
-estimates to 0.349 and 0.043, so the intervals must be recomputed on
-post-fix scores before they ship. The *structural* findings do not depend on
-the scores — the hierarchical interval is wider than the section-only one,
-and company-only resampling is **narrower** (0.80×), which is the
-counter-intuitive result the audit's recommendation would have walked into.
+Two findings from fixing this are worth keeping, because one of them is
+counter-intuitive. The hierarchical interval is **wider** than the
+section-only one, as expected. But resampling **companies alone** is
+**narrower** (0.80×), not wider — so an auditor's instinct to "cluster at the
+higher level to be conservative" would have produced a *tighter* headline
+interval in response to a request for a more conservative one. Two sessions
+implemented the estimator independently and agreed to within Monte Carlo
+noise.
 
 Why company-only is narrower: the variance lives at the section level, and
 section *type* drives it. **Measured 2026-12-09, pre-fix, and kept at that
@@ -624,9 +627,9 @@ validation paragraphs by RCPS. Intervals are document-level bootstraps over
 | length-only (>= 39 words) | 0.753 [0.647, 0.858] | 0.491 [0.390, 0.608] | 0.532 [0.412, 0.694] |
 | tfidf+lr, synthetic-only | 0.981 [0.966, 0.994] | 0.367 [0.295, 0.451] | 0.496 [0.379, 0.626] |
 | embed+mlp, synthetic-only | 0.949 [0.920, 0.973] | 0.358 [0.284, 0.445] | 0.456 [0.345, 0.579] |
-| tfidf+lr, mixed | 0.928 [0.894, 0.957] | 0.417 [0.339, 0.505] | 0.708 [0.614, 0.796] |
+| tfidf+lr, mixed | 0.920 [0.886, 0.950] | 0.422 [0.343, 0.511] | 0.704 [0.606, 0.795] |
 | embed+mlp, mixed | 0.918 [0.886, 0.946] | 0.423 [0.342, 0.516] | 0.656 [0.537, 0.770] |
-| **tfidf+lr, real-only** | 0.894 [0.846, 0.939] | **0.475** [0.388, 0.571] | **0.720** [0.638, 0.801] |
+| **tfidf+lr, real-only** | 0.862 [0.806, 0.917] | **0.484** [0.396, 0.585] | **0.720** [0.636, 0.804] |
 | embed+mlp, real-only | **0.989** [0.976, 1.000] | 0.375 [0.303, 0.458] | 0.696 [0.599, 0.801] |
 
 **Two baseline caveats belong before any model claim.**
@@ -642,7 +645,7 @@ The threshold-free comparison below is the one that does not.
 
 *A word-count threshold matches the best model's precision.* `length-only`
 reaches **precision 0.491 at recall 0.753** against the best trained arm's
-0.475 at 0.894. It is calibrated by RCPS like the trained arms, because word
+0.484 at 0.862. It is calibrated by RCPS like the trained arms, because word
 count has a real score range. This is the most uncomfortable row in the table
 and it stays: a trained model has to beat length, not merely the trivial
 floors. It does, but on ranking rather than on precision — paired AP difference
@@ -662,8 +665,8 @@ p = 0.43. Reporting the higher point estimate is not a claim that it won, and
 the report should not make one.
 
 **Two operating points, because they answer different questions.** For the
-best-ordered review queue: `tfidf+lr real-only`, AP 0.720, precision 0.475 at
-recall 0.894. For the highest recall: `embed+mlp real-only`, recall 0.989,
+best-ordered review queue: `tfidf+lr real-only`, AP 0.720, precision 0.484 at
+recall 0.862. For the highest recall: `embed+mlp real-only`, recall 0.989,
 paying for it in precision (0.375). Presenting one and hiding the other would
 be selection by hindsight.
 
@@ -674,7 +677,7 @@ either.
 
 **Against the original target of recall >= 0.90 at precision >= 0.75: five of
 six trained arms reach the recall. None reaches the precision.** The best is
-0.475. The only configuration near 0.75 is the keyword rule at 0.731 — whose
+0.484. The only configuration near 0.75 is the keyword rule at 0.731 — whose
 operating point is **hand-set, not calibrated**: `55_training_mix.py:142`
 gives every non-trivial baseline a bare literal threshold of `0.0001`, so the
 keyword rule never went through the RCPS calibration that
@@ -701,15 +704,15 @@ the same documents as its positives. That evaluation is internally valid and
 structurally blind to false alarms on text unlike the training corpus. When
 the selected arm — `tfidf+lr [real-only]`, the best on average precision — is
 pointed at 3,576 paragraphs of ordinary 2025-26 SEC filing prose, every one a
-known negative, it flags **1,458 of them: a false-alarm rate of 0.408**
-[0.354, 0.454]. Two paragraphs in five of routine public business writing.
+known negative, it flags **1,247 of them: a false-alarm rate of 0.349**
+[0.284, 0.405]. One paragraph in three of routine public business writing.
 
 The finding is not that number on its own. It is that **the frozen internal
 table ranks the fix below the problem**:
 
 | | AP | Precision | Recall | F2 | Public flag rate |
 |---|---|---|---|---|---|
-| tfidf+lr real-only | **0.720** | **0.475** | 0.894 | 0.759 | 0.408 |
+| tfidf+lr real-only | **0.720** | **0.484** | 0.862 | 0.746 | 0.349 |
 | tfidf+lr real+edgar *(exploratory)* | 0.664 | 0.420 | **0.973** | **0.770** | **0.042** |
 
 Lower average precision, lower precision, higher recall, the best F2 of any
@@ -738,7 +741,7 @@ any of our data was labelled, that recall near 0.90 on real documents would
 come with precision between 0.4 and 0.65. The measurement landed inside that.
 Claimed as corroboration only, not as a successful prediction: a 25-point band
 is wide enough that little would have falsified it. The sharper comparison is
-the one above — our P 0.475 / R 0.894, across three cases at 34% prevalence,
+the one above — our P 0.484 / R 0.862, across three cases at 34% prevalence,
 sits just above the published **cross-custodian transfer** regime of
 P 0.437 / R 0.832, and well below the best same-custodian consensus-labelled
 figure of P 0.802 / R 0.872. That is where this task's ceiling is, and it is
@@ -763,28 +766,31 @@ fell to about 68 and the requirement rose to 0.971. Those are the figures that
 justified the design; they are not measurements of the delivered slice.
 
 **Measured on the frozen slice (376 positives):** the document bootstrap gives
-recall 0.894 [0.846, 0.939], a half-width of 0.0465 against a Wilson 0.0311 —
-an empirical design effect of **2.23**, effective n **168**, and a required
-measured recall of **0.938** to certify 0.90. Quote these, not the planning
+recall 0.862 [0.806, 0.917], a half-width of 0.0555 against a Wilson 0.0306 —
+an empirical design effect of **2.56**, effective n **147**, and a required
+measured recall of **0.941** to certify 0.90. Quote these, not the planning
 numbers. The conclusion is the same and is now measured rather than assumed:
 this slice cannot certify the target.
 
-So, with the measured values: *"recall 0.894, 95% CI [0.846, 0.939] from a
+So, with the measured values: *"recall 0.862, 95% CI [0.806, 0.917] from a
 document-level bootstrap over 242 documents; the slice is too small to
 establish the 0.90 floor at conventional confidence."*
 
 The clustering penalty is measured, and it is **not** mild. 376 positives, a
 Kish cluster mean of 7.53 (arithmetic 2.17; the largest document holds 25
-positives). The reported recall interval [0.846, 0.939] has a half-width of
-0.047 against a Wilson half-width of 0.031 at the same n and p, so the
-interval this report quotes already embodies a **design effect of 2.23** and
-an **effective n of 168 of 376**. Certification would require a measured
-**0.938**; the best arm measures 0.894.
+positives). The reported recall interval [0.806, 0.917] has a half-width of
+0.056 against a Wilson half-width of 0.031 at the same n and p, so the
+interval this report quotes already embodies a **design effect of 2.56** and
+an **effective n of 147 of 376**. Certification would require a measured
+**0.941**; the best arm measures 0.862.
 (`results/tables/detectable_difference.md`.)
 
 Report the empirical design effect, not the analytic one. The ANOVA route — a
-Kish mean of 7.53 with an ICC of 0.026 on positives caught or missed — gives
-1.17, half the bootstrap's figure, and it is the optimistic one. The document
+Kish mean of 7.53 with an ICC that now measures **0.000** on positives caught
+or missed — gives a variance inflation of **1.00**, i.e. no clustering
+penalty at all, against the bootstrap's 2.56. It is the optimistic one by a
+wide margin, and an ICC of exactly zero is a sign the single-parameter model
+does not fit rather than that the clusters are independent. The document
 bootstrap carries dependence that a single ICC cannot express; where they
 disagree, the figure derived from the published interval is the defensible
 one.
@@ -806,7 +812,8 @@ the 1,048 clean paragraphs at unchanged thresholds
 | keyword rule | 0.439 | 0.396 | −0.043 |
 
 Every arm loses 0.03–0.05, the ranking is identical, and the best arm's recall
-moves 0.894 → 0.882 with precision 0.475 → 0.455. A result that depended on a
+moves 0.862 → 0.847 with precision 0.484 → 0.465, and average precision
+0.720 → 0.685. A result that depended on a
 near-deterministic cue would have collapsed unevenly; flat losses are what a
 2.4-point prevalence drop produces.
 
@@ -876,7 +883,7 @@ and is deliberately outside the Holm family.
 | Comparison | F2 difference | p (randomization) | Holm-adjusted | Significant |
 |---|---|---|---|---|
 | tfidf+lr real-only vs keyword rule | +0.491 | 0.0001 | **0.0005** | **Yes** |
-| embed+mlp vs tfidf+lr (real-only) | −0.015 | 0.429 | 1.000 | No |
+| embed+mlp vs tfidf+lr (real-only) | +0.0001 | 0.998 | 1.000 | No |
 | mixed vs synthetic-only | +0.011 | 0.488 | 1.000 | No |
 | fusion vs best single | not run (cut) | 1.0 | 1.000 | No |
 | bge-small vs MiniLM | not run (cut) | 1.0 | 1.000 | No |
@@ -1006,8 +1013,8 @@ would be a red flag** for construct collapse.
 ## 5. Limitations
 
 1. The test slice measures but cannot certify the target. Certification needs
-   a measured recall of 0.938; we measure 0.894. The clustering penalty is
-   not mild: design effect 2.23, effective n 168 of 376.
+   a measured recall of 0.941; we measure 0.862. The clustering penalty is
+   not mild: design effect 2.56, effective n 147 of 376.
 2. Training positives are largely LLM-written; test positives are real.
    Provenance is likely the dominant shift factor, more than OCR — and OCR is
    now measured twice and ruled out both times (R-1, R-12).
@@ -1118,18 +1125,19 @@ would be a red flag** for construct collapse.
    unmitigated. **253 of the 1,100 frozen test rows are truncated, and only
    28.9% of all test tokens ever reach the encoder.**
 
-   **TRACEABLE (rule 6), as of 2026-12-09 21:16.** These figures were
+   **TRACEABLE (rule 6), re-pinned 2026-12-10 to a clean commit.** These figures were
    provisional when first written — computed in an ad-hoc interactive command
    with no script behind them. They have since been **re-derived by
    `scripts/55_training_mix.py`** and land in
    `data/manifests/training_mix.json` under `context_window_exposure`, with
    the 256 limit read off the loaded SentenceTransformer object rather than
    assumed. All fifteen figures in the table below were checked against that
-   manifest and match to the digit shown. *Provenance caveat:* the manifest
-   records `git_commit 61ae420` but also `code_dirty: true` and
-   `tree_dirty: true`, so the commit does not by itself pin the code that
-   produced them — `55_training_mix.py` carried uncommitted changes at run
-   time. Re-pin to a clean commit when that script next lands.
+   manifest and match to the digit shown. The final run records
+   `git_commit 593e31d` with **`code_dirty: false`**, so the named commit
+   contains exactly the code that produced these numbers. (An earlier citation
+   carried a caveat because that run reported `code_dirty: true`; the caveat
+   is discharged, and all fifteen figures were re-verified against the clean
+   manifest rather than carried across.)
 
    Measured per slice (labelled rows, wordpieces including special tokens):
 
@@ -1232,7 +1240,7 @@ Evidence, strongest first:
    (Branting et al., *AI & Law* 2023/2025, balanced accuracy 0.72-0.80) to
    frontier-LLM pipelines (Larooij & Graus 2026, 19 operating points at 29%
    prevalence, best recall **0.808 at precision 0.554**). Balanced F1 goes
-   0.72 to 0.72. Our recall of 0.894 is above every LLM operating point they
+   0.72 to 0.72. Our recall of 0.862 is above every LLM operating point they
    report.
 2. **The prevalence identity.** An all-positive classifier's precision equals
    prevalence exactly. P >= 0.75 at R >= 0.90 therefore demands ~2.2x chance
@@ -1244,7 +1252,7 @@ Evidence, strongest first:
    reaches recall 0.906 at precision 0.441 and Presidio precision 0.761 at
    recall 0.707. Different corpus, different unit, same failure shape.
 
-Honest calibration: our lift over the trivial baseline (0.475/0.342 = **1.39x**)
+Honest calibration: our lift over the trivial baseline (0.484/0.342 = **1.42x**)
 is mid-range, not best — Baron et al.'s BIO reaches 1.93x at recall 0.942. And
 **no published work on this task reports average precision**, so our AP 0.720
 has no comparator and is not presented as best-in-class.
@@ -1292,7 +1300,7 @@ recipe — and that is exactly our position. It is published, quantified support
 for the claim that a large share of irreducible error at paragraph granularity
 comes from the paragraph being the wrong unit to judge in isolation, rather
 than from a weak classifier. It is a better explanation of our precision of
-0.475 than label noise is, and it is independently measured on a different
+0.484 than label noise is, and it is independently measured on a different
 corpus by a different group.
 
 It also bears directly on our own limitation 11: on the frozen **test** slice
@@ -1354,9 +1362,9 @@ or "limitation 14" refer to this block.*
     which would make the analytic penalty *milder*. The two analytic routes
     disagree because an ANOVA summary misses most of the dependence here.
     **Take the design effect from the interval actually published**:
-    document-bootstrap recall 0.894 [0.846, 0.939] has half-width 0.0465
-    against a Wilson half-width of 0.0311 at n = 376, an **empirical design
-    effect of 2.23, effective n 168, and a required measured recall of 0.938**
+    document-bootstrap recall 0.862 [0.806, 0.917] has half-width 0.0555
+    against a Wilson half-width of 0.0306 at n = 376, an **empirical design
+    effect of 2.56, effective n 147, and a required measured recall of 0.941**
     to certify 0.90. The conclusion ("measures but cannot certify") is
     unchanged; the claim that the clustering penalty is mild is withdrawn.
 15. **A quarter of the headline slice was never confidential.** 17 of 242 test
@@ -1416,24 +1424,21 @@ or "limitation 14" refer to this block.*
     provisional.** A full fine-tune of MiniLM-L6 (22.7M parameters, 5 seeds
     per arm, ~814–1016 optimiser steps) was added as a fifth family to test
     whether the precision ceiling is a capacity limit. It is not. Seed-matched
-    AP rises to 0.758 from `tfidf+lr real-only`'s 0.720 — about 4× the
-    across-seed sd of 0.009, so the gap is real — while **precision falls
-    short by more**: best fine-tuned precision 0.429 against the 0.75 target,
-    versus 0.475 for the selected linear arm. The EDGAR false-alarm rate rises
-    from 0.408 to **0.952**. Within-corpus ranking and out-of-register false
+    AP rises to 0.768 from `tfidf+lr real-only`'s 0.720 — about 5× the
+    across-seed sd of 0.010, so the gap is real — while **precision falls
+    short by more**: best fine-tuned precision 0.422 against the 0.75 target,
+    versus 0.484 for the selected linear arm. The EDGAR false-alarm rate rises
+    from 0.349 to **0.949**. Within-corpus ranking and out-of-register false
     alarms move in *opposite* directions as capacity grows, which is why no
     in-corpus model improvement can be read as progress toward deployability.
 
     Four caveats, all of which cut against over-reading this family.
-    (a) **PROVISIONAL, AND CURRENTLY TRACEABLE TO NOTHING.** These runs are
-    to be regenerated. The per-seed table they were read from,
-    `finetune_seed_variance.{csv,md}`, is **no longer on disk**: the
-    post-R-39 `--no-finetune` run deletes it by design, so that a stale
-    fine-tune table cannot sit beside a manifest recording that no fine-tune
-    ran. Its own manifest had already been overwritten. **These figures must
-    not ship in this state** — either the fine-tune run lands and they are
-    re-cited to it, or this limitation is cut and the fifth family is
-    described as attempted but not reported. See R-40.
+    (a) **TRACEABLE.** The figures come from
+    `results/tables/finetune_seed_variance.csv`, written by the final run of
+    2026-12-10 02:05, whose manifest records `git_commit 593e31d` with
+    `code_dirty: false`. An earlier draft of this limitation carried
+    provisional numbers from a crashed run whose table had since been deleted;
+    those have been replaced, not carried over (R-40).
     (b) The headline comparison must be **seed-matched**: the +0.052 figure
     circulating internally compares a 5-seed *ensemble* against a single
     linear fit, which hands one side free variance reduction; the honest

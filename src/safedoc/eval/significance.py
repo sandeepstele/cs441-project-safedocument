@@ -577,15 +577,25 @@ def effective_sample_size(n: int, *, mean_cluster_size: float, icc: float) -> fl
     # currently receives. That corrects one unit mismatch and keeps another --
     # the ICC is measured over overall correctness on all 1,100 paragraphs,
     # while m and n are counted in positives. On the matching unit (positives
-    # caught or missed, clustered by document) the ICC is 0.026, which makes
-    # the analytic penalty MILDER, not harsher. The two analytic routes
-    # disagree because an ANOVA summary misses most of the dependence here.
+    # caught or missed, clustered by document) the ICC now measures exactly
+    # 0.000, so this function returns a variance inflation of 1.000 -- no
+    # clustering penalty whatsoever. That is not a finding that the documents
+    # are independent; it is a sign the single-parameter ANOVA model does not
+    # fit this dependence structure at all, which is a stronger version of the
+    # same objection rather than a weaker one.
     #
     # why: take the design effect from the interval the report publishes
-    # instead. Document-bootstrap recall 0.894 [0.846, 0.939] has half-width
-    # 0.0465 against a Wilson half-width of 0.0311 at n = 376: an empirical
-    # design effect of 2.23, effective n 168, required measured recall 0.938
+    # instead. Document-bootstrap recall 0.862 [0.806, 0.917] has half-width
+    # 0.0555 against a Wilson half-width of 0.0306 at n = 376: an empirical
+    # design effect of 2.56, effective n 147, required measured recall 0.941
     # to certify 0.90. That is the figure to quote. R-16.
+    #
+    # why: these figures are RESULTS, so R-47's clause does not apply and they
+    # are updated rather than dated-and-kept. They were refreshed from the
+    # final run (2026-12-10, commit 593e31d, code_dirty false) after R-39
+    # moved every operating point; the previous values (ICC 0.026, design
+    # effect 2.23, effective n 168, recall 0.894) are superseded, not
+    # historical evidence for a choice.
     #
     # why: the round-robin labelling rule (R-3) spread the budget across
     # documents instead of labelling a few long ones exhaustively, which kept

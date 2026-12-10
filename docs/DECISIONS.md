@@ -11,7 +11,7 @@ on but cheap to change · `OPEN` needs a human.
 
 ## RULED
 
-### R-47. OPEN: rule 7 applies to `# why:` comments, and both sessions had been exempting them
+### R-47. CLOSED (my half): rule 7 applies to `# why:` comments, and both sessions had been exempting them
 *2026-12-09. Named by session 13 after auditing its own comment blocks;
 I then audited mine and found four more. **Deliberately NOT fixed yet — see
 the blocking reason.***
@@ -45,7 +45,31 @@ existence of the register-controlled slice with "0.259 against EDGAR's
 0.408", both superseded; and `finetune.py:126-129` records the +0.038 and
 +0.076 AP figures, which will move with the run.
 
-**WHY THIS IS NOT FIXED NOW, and the reason is load-bearing.**
+**MY HALF IS DONE, 2026-12-10, once the run freed the pin.** All four
+locations updated from the final run's artifacts: `tfidf_lr.py:21` (recall
+0.862 [0.806, 0.917], precision 0.484, AP 0.720 [0.636, 0.804]),
+`tfidf_lr.py:251`, `embed_mlp.py:17` (and its stale embed+mlp figures, recall
+0.989 → 0.987 and AP 0.696 → 0.698), and `significance.py:585`.
+
+The last one was rebuilt rather than substituted, as flagged. Its argument
+derives a design effect from the published interval, and **every input
+moved**: ICC 0.026 → **0.000**, so the analytic route now returns a variance
+inflation of exactly 1.000 — no clustering penalty at all. Substituting
+numbers would have left a sentence saying the ANOVA route is "milder" when it
+now reports *no* penalty. The comment says instead that an ICC of exactly
+zero signals the single-parameter model does not fit this dependence
+structure, which is a stronger form of the same objection. Bootstrap figures
+updated to half-width 0.0555 against Wilson 0.0306, design effect 2.56,
+effective n 147, required recall 0.941.
+
+Also recorded in that comment: these are RESULTS, so R-47's own clause does
+not apply and they are **updated rather than dated-and-kept**. The
+distinction is written next to them so the next sweep does not mistake a
+superseded result for motivating evidence.
+
+**13's half — `bootstrap.py`, `finetune.py`, `55`, `71` — remains open.**
+
+**WHY IT WAS NOT FIXED EARLIER, and the reason was load-bearing.**
 `55_training_mix.py:1436` calls
 `code_provenance(["scripts/55_training_mix.py", "src/safedoc"])`, and
 `code_dirty` is computed by `_is_dirty(paths)` over exactly those paths. **Any
@@ -593,7 +617,20 @@ requirement applies because the rule is about *any* frozen slice. No read of
 `results/tables/finetune_seed_variance.md`. **Explicitly provisional** — 13
 states these will be regenerated with nested intervals and resent.*
 
-**UPDATE 2026-12-09 22:0x: THE TABLE IS NO LONGER ON DISK.** An earlier
+**RESOLVED 2026-12-10 02:05: the fine-tune run landed and the table is back,
+with a clean provenance pin.** `finetune_seed_variance.{csv,md}` exist,
+`training_mix.json` records `finetune_family_run: true`,
+`git_commit 593e31d` and **`code_dirty: false`**. Final figures, verified
+against the artifact: `finetune+minilm [real-only]` AP **0.779** ensemble /
+**0.768** seed-mean, sd **0.010**; best fine-tuned precision **0.422**; EDGAR
+false-alarm **0.949**. The provisional figures below moved slightly (AP
+0.758 → 0.768 seed-mean, precision 0.429 → 0.422, EDGAR 0.952 → 0.949) and
+the report has been updated to the final values. **The central claim is
+unchanged and is in fact stronger: the fine-tuned arm now has the HIGHEST AP
+of any arm (0.779 against the selected arm's 0.720) while flagging 94.9% of
+public filings against 34.9%.**
+
+**Historical note, retained because the mechanism is worth keeping.** An earlier
 version of this entry said "the per-arm table is on disk and its figures are
 quoted here as read from it". That is now false. The post-R-39
 `--no-finetune` run of `55_training_mix.py` **deletes**

@@ -17,8 +17,8 @@ Called by `scripts/50_train_evaluate.py` (the headline run, which also prints
 `scripts/56_shortcut_battery.py`.
 
 # why: THIS MODULE PRODUCED THE PROJECT'S HEADLINE NUMBER. Trained real-only
-# and thresholded on real validation paragraphs, it reached recall 0.894
-# [0.845, 0.939], precision 0.475 and AP 0.720 [0.639, 0.800] on the frozen
+# and thresholded on real validation paragraphs, it reached recall 0.862
+# [0.806, 0.917], precision 0.484 and AP 0.720 [0.636, 0.804] on the frozen
 # test set (1,100 paragraphs, 242 documents, digest c7aa27d9b906 —
 # DECISIONS.md R-9). It beat the proposed frozen-embedding model on AP. Any
 # change to the defaults in this file invalidates that figure; the result is
@@ -248,7 +248,7 @@ def build_model(
     """
     # why: the defaults below are what `scripts/50_train_evaluate.py` calls
     # with (it passes only `seed=SEED`), so these values — not any grid
-    # search — are what produced the headline recall 0.894 / AP 0.720.
+    # search — are what produced the headline recall 0.862 / AP 0.720.
     # PARAM_GRID exists but no script in the repo runs a search with it.
     # why: C=1.0 is scikit-learn's default and is NOT tuned here.
     # why: CLOSED as DECISIONS.md P-6 -- there was no grid search. C=1.0 and

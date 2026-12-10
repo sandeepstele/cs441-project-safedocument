@@ -14,8 +14,8 @@ Called by `scripts/50_train_evaluate.py` (the `embed+mlp` rows),
 `safedoc.app.demo`.
 
 # why: on the frozen test set this arm did NOT win. The headline is
-# tfidf+lr trained real-only at recall 0.894 / AP 0.720; embed+mlp real-only
-# reached recall 0.989 but AP 0.696 (DECISIONS.md R-9, digest c7aa27d9b906).
+# tfidf+lr trained real-only at recall 0.862 / AP 0.720; embed+mlp real-only
+# reached recall 0.987 but AP 0.698 (DECISIONS.md R-9, digest c7aa27d9b906).
 # The two families differ by 0.02-0.04 AP with heavily overlapping intervals,
 # which at this sample size is nothing (U-3). "The proposed model" in the
 # docstring above means the model the proposal committed to, not the model
