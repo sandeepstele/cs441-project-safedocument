@@ -1,0 +1,19 @@
+{
+  "git_commit": "81bbae925dcd54b4a3c229abc13ca553c0fa8006",
+  "git_dirty": true,
+  "written_at": "2026-12-10T01:27:42+00:00",
+  "script": "scripts/70_fix_judge_agrees.py",
+  "defect": "DECISIONS.md R-36: judge_agrees compared judge_label to itself",
+  "affects_published_numbers": false,
+  "why_not": "judge.py computes the aggregate confusion matrix from the generator and judge arrays directly, not from this field",
+  "included_frozen_test": false,
+  "shards": [
+    {
+      "shard": "synthetic_train.parquet",
+      "rows": 4053,
+      "judged": 4053,
+      "corrected": 158,
+      "now_false": 158
+    }
+  ]
+}

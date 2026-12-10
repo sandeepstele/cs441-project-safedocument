@@ -11,6 +11,107 @@ on but cheap to change · `OPEN` needs a human.
 
 ## RULED
 
+### R-36. AUDIT: four defects in code that nothing had ever exercised
+*2026-12-09. External audit, each verified by executing the code rather than
+reading it. Repairs in `scripts/70_fix_judge_agrees.py`,
+`data/manifests/judge_agrees_repair.json`.*
+
+**1. `judge_agrees` compared the judge against itself. REPAIRED.**
+`21_judge_synthetic.py` stamped
+`int(v["judge_label"]) == int(m.get("_gen_label", v["judge_label"]))`, and
+`_gen_label` **is never written anywhere in the repository** — `grep` finds it
+only on those two lines. The default always applied, the expression reduced to
+`judge_label == judge_label`, and **all 4,487 rows shipped as `true`,
+including 186 genuine generator-judge disagreements.**
+
+Repaired: 158 rows in `synthetic_train.parquet` (now 3,895 true / 158 false,
+zero remaining wrong). **28 rows in `synthetic_test.parquet` are left
+untouched** — that slice is in `test_freeze.json`, and although neither freeze
+digest covers `meta` (`digest_slice` hashes para_id+label, `freeze_hash`
+hashes para_id+text), "the digest would not notice" is not permission.
+`--include-frozen-test` will repair it and print both digests before and
+after.
+
+**No published number changes.** `judge.py` computes its confusion matrix from
+the generator and judge arrays directly, so the aggregate report was always
+correct. What was corrupt is the per-row column a downstream filter such as
+"train only on rows the judge confirmed" would have read as "all rows".
+
+**2. RCPS certification was vacuous. FIXED.** The candidate grid included the
+q=0 quantile, i.e. `min(score)`; because `make_recall` uses `score >= tau`,
+recall and its lower bound are identically 1.0 there, so the descending scan
+**always** stopped at the floor, the `chosen is None` fallback was unreachable
+for every target ≤ 1.0, and `certified` was a constant `True`.
+
+The deeper defect is that **certifying recall without its cost is
+uninformative**: on pure random scores the result is `certified=True` at
+tau 0.0485 **while flagging 94.0% of rows at FPR 0.936**. The published
+`embed+mlp [synthetic-only]` arm (tau 0.000103, FPR 0.884) is exactly this
+case under a caption reading only "calibrated by RCPS". Fixed by excluding the
+floor, passing `confidence = 1 - 2·delta` to the final bootstrap as the scan
+already did, and reporting `flagged_share_at_threshold` beside `certified`.
+
+**3. An interval guardrail that had never fired. FIXED.**
+`test_results_integrity.py` joined column names into one string and asked
+`"ci" in cols` — which matches inside **pre*ci*sion** — and `"se" in cols`,
+which matches inside **fal*se*_positive_rate**. Every table carrying a
+precision column passed vacuously.
+
+Repaired to token matching, it immediately failed on five tables. Three were
+false positives (intervals live in a companion `_intervals.csv` or inside the
+cell as `0.894 [0.845, 0.939]`); **two were real** — `leakage_sensitivity` and
+`synthetic_separability_ablation` publish model comparisons as bare point
+estimates. Both are direction-only diagnostics and are **exempted by name with
+reasons**, not by widening the matcher, which would have re-created the
+vacuous check.
+
+**4. A self-contradicting published manifest, and it was mine.** Commit
+`dadd08e` inserted a corrected `ucsf_header` block without deleting the old
+one. Python keeps the **last** assignment, so the block I subsequently
+corrected was the one that loses, and
+`data/manifests/ucsf_paragraph_index.jsonl` shipped `_n_labelled: 575` beside
+`_label_status: "UNLABELLED. No UCSF paragraph was ever annotated"` — inside
+one JSON object, in the file `DATA_STATEMENT.md` cites as proof the labels
+were published. The dead block is **deleted rather than merged**, so the next
+reader cannot repeat the mistake of editing the losing one.
+
+---
+
+### R-37. AUDIT: both documented install routes were broken
+*2026-12-09. Verified in a purpose-built clean environment, not by
+inspection.*
+
+- `requirements-lock.txt:97` contained
+  `-e file:///Users/sandeep/Sandeep/Projects/...`. The README's **only**
+  install command is `uv pip install -r requirements-lock.txt`, and it
+  actively steers readers away from the alternative ("will not reproduce the
+  published tables"). On any other machine that path does not exist and the
+  install **fails outright**. Now `-e .`.
+- `pyproject.toml` declared **zero dependencies**, and `pythonpath = ["src"]`
+  sits under `[tool.pytest.ini_options]` — read by pytest and nothing else.
+  Measured in a clean venv: **20 of 28 scripts die with
+  `ModuleNotFoundError: No module named 'safedoc'`**, including every analysis
+  and evaluation script. Eight survive only because their authors each added
+  a local `sys.path.insert` — the workaround is itself the diagnosis.
+- `requirements.txt` additionally lacked `-e .`, **`tabulate`** (backs every
+  `save_table` through `to_markdown`) and **`joblib`** (imported directly by
+  three scripts). Both arrive transitively today, which is luck rather than a
+  contract.
+
+**Also fixed:** a bare `reports/` in `.gitignore` matched at any depth and
+silently ignored `docs/reports/`, which line 12 of the same file says is
+tracked — **the identical mistake that file already documents** for a bare
+`models/` that excluded the headline arm's package from 56 commits. Anchored.
+
+**Still open and worth a fix pass:** `false_alarm_public` — the table R-19
+cites — has **no provenance entry**; `training_mix.json` lists 9 of the 14
+tables that script writes. Every script numbered ≤ 50 records no commit while
+every script from 55 up does, so the provenance discipline was adopted
+partway through and never backfilled.
+
+---
+
+
 ### R-34. AUDIT `CONCLUSION-LEVEL`: the EDGAR fix is a register trade. R-19's prescription is withdrawn
 *2026-12-09. External audit, verified by refitting both arms from scratch and
 reproducing the published result exactly — n_flagged 1458/149, rates
