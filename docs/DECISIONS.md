@@ -151,19 +151,28 @@ waited for.
 ---
 
 ### R-44. RESOLVED-NEGATIVE: the finding did not survive the correction of the protocol that produced it
-*2026-12-09, post-R-39. Found by session 13 in
-`results/tables/false_alarm_matched_recall.csv` (regenerated 21:56, HEAD
-3556b95); figures verified against that artifact directly. **Needs a paired
-test before it goes in the report.***
+*2026-12-09, post-R-39. Originally found by session 13 in
+`results/tables/false_alarm_matched_recall.csv`; verified, then WITHDRAWN the
+same day when the protocol behind it was corrected.*
 
-At matched recall 0.902 on the frozen slice, `embed+mlp [real-only]` beats
-the selected `tfidf+lr [real-only]` on all three columns:
+> **DO NOT QUOTE THE FIGURES IN THIS ENTRY.** Every number in the table
+> immediately below was produced at thresholds fitted on **frozen test
+> labels**, and the comparison it supports **did not survive** re-fitting
+> those thresholds on calibration data. The corrected figures are further
+> down, under OUTCOME. This table is retained only so the withdrawal can be
+> audited; it is not a result. The report deliberately does not name these
+> arms, because a reader given a specific claim immediately after being told
+> the claim cannot be made is how a withdrawn finding gets re-cited.
 
-| | embed+mlp [real-only] | tfidf+lr [real-only] (selected) | overlap |
+**WITHDRAWN TABLE — oracle thresholds, superseded.** As first measured, at
+test-fitted thresholds (recall 0.902), `embed+mlp [real-only]` appeared to
+beat the selected `tfidf+lr [real-only]` on all three columns:
+
+| ~~measure~~ | ~~embed+mlp [real-only]~~ | ~~tfidf+lr [real-only]~~ | ~~overlap~~ |
 |---|---|---|---|
-| precision (test) | **0.499** [0.410, 0.598] | 0.460 [0.375, 0.556] | yes |
-| flag rate, EDGAR public | **0.352** [0.242, 0.447] | 0.470 [0.409, 0.522] | yes, narrowly |
-| flag rate, **internal negatives** | **0.153** [0.122, 0.185] | 0.241 [0.205, 0.278] | **NO** |
+| ~~precision (test)~~ | ~~0.499 [0.410, 0.598]~~ | ~~0.460 [0.375, 0.556]~~ | ~~yes~~ |
+| ~~flag rate, EDGAR public~~ | ~~0.352 [0.242, 0.447]~~ | ~~0.470 [0.409, 0.522]~~ | ~~yes~~ |
+| ~~flag rate, internal negatives~~ | ~~0.153 [0.122, 0.185]~~ | ~~0.241 [0.205, 0.278]~~ | ~~NO~~ |
 
 **And on the criterion that actually made the selection, the two arms are
 indistinguishable.** Average precision post-fix is 0.720 [0.636, 0.804]
@@ -869,19 +878,28 @@ happen to flag 31 of the 32 positives in the calibration set at their own
 frozen thresholds (31/32 = 0.96875, a coincidence of a 32-item set). What
 actually differs between the two tables is which negatives are counted:
 
-| figure | slice | n | threshold policy |
-|---|---|---|---|
-| 0.155 → 0.323 | exhibit **calibration** negatives | 251 | frozen |
-| 0.259 → 0.846 | **UCSF** agreement-negatives | 518 | frozen |
-| 0.282 → 0.458 | **UCSF** agreement-negatives | 518 | **matched recall 0.90** |
+**All three rows below are PRE-R-39 and none of them is the figure to
+quote.** They are kept because the point of this passage is that they were
+three different things being conflated, not one thing measured three times.
+The current figures are in the next block.
+
+| ~~figure~~ | slice | n | threshold policy | status |
+|---|---|---|---|---|
+| ~~0.155 → 0.323~~ | exhibit **calibration** negatives | 251 | frozen | pre-fix; also measured on the set that chose the threshold |
+| ~~0.259 → 0.846~~ | **UCSF** agreement-negatives | 518 | frozen | pre-fix → now **0.137 → 0.809 (5.9x)** |
+| ~~0.282 → 0.458~~ | **UCSF** agreement-negatives | 518 | matched recall | pre-fix **and oracle-thresholded** (R-44) → now **0.120 → 0.303 (2.5x)** |
 
 Source for the first row: `flaw1_out.txt` ("calib: 32 positive, 251 negative
-internal paragraphs"), the measurement behind R-34's original table. Source
-for the third: `results/tables/false_alarm_matched_recall.{csv,md}`, which
-session 13 added on 2026-12-09 and which is the project's **only** genuine
-matched-recall measurement. **The ratio to quote for the register trade at
-deployed thresholds is 0.259 → 0.846 on UCSF; the genuine matched-recall
-ratio is 0.282 → 0.458, which is 1.6x, not 2.1x and not 3.3x.**
+internal paragraphs"), the measurement behind R-34's original table.
+
+**THE FIGURES TO QUOTE, post-R-39 and post-R-44, both verified against the
+artifacts:** at deployed (frozen) thresholds the register trade is
+**0.137 → 0.809, a 5.9x increase**
+(`false_alarm_register_controlled.csv`); at genuinely matched recall with
+**calibration-fitted** thresholds it is **0.120 → 0.303, 2.5x**
+(`false_alarm_matched_recall.csv`). The old matched-recall row is doubly
+superseded — it predates the placeholder fix *and* it used thresholds taken
+from frozen test labels.
 
 Why this mattered enough to correct rather than quietly restate: an earlier
 version of this entry let a reader pair 0.155 with 0.259 as "the same
