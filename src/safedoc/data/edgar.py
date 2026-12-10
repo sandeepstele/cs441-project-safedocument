@@ -1,11 +1,27 @@
 """SEC EDGAR: the real public negative class.
 
-Two distinct roles, deliberately drawn from different years so they cannot
-overlap.
+Two distinct roles, separated BY COMPANY.
 
-Training negatives come from any period. The real-public TEST slice comes
-from 2025-2026 filings by companies absent from training, which keeps it
-later than EDGAR-CORPUS covers and therefore outside any existing ML dataset.
+# why: SUPERSEDED (2026-12-09). This said the two slices were "deliberately
+# drawn from different years so they cannot overlap". That is false in the
+# data: every edgar_train filing is 2026, and edgar_test spans 2025 AND 2026,
+# so the years overlap almost completely. `year_from=None` does not mean "an
+# earlier period" -- it means no year filter, and EDGAR returns the newest
+# filings, so both pulls landed in the same window. The claim was never
+# implemented; nothing enforced a year split.
+# why: the separation that DOES hold is by ticker, and it is sufficient on its
+# own. Verified disjoint on the shards: train is AAPL, CVX, JNJ, KO, MRK,
+# MSFT, PFE, PG, T, VZ, WMT, XOM; test is ADM, CL, COST, DE, FDX, KMB, LMT,
+# LOW, RTX, SBUX, TGT, UPS. No ticker appears on both sides, so no company is
+# scored by a model trained on its own filings. Checked independently by two
+# sessions.
+# why: the "outside any existing ML dataset" argument survives but rests on
+# the DATES rather than on a split -- these are 2025-2026 filings and
+# EDGAR-CORPUS stops earlier, so the test text postdates that corpus. That is
+# a claim about the public record, not about how the two slices relate.
+
+Training negatives and the real-public TEST slice both come from 2025-2026
+filings; the test slice's companies are absent from training.
 
 A caution that shapes the sampling. Risk-factor prose repeats across issuers
 and years, so a naive pull produces hundreds of near-identical paragraphs

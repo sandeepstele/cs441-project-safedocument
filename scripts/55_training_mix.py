@@ -25,16 +25,15 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
 
-from freeze_lib import code_provenance, git_commit  # noqa: E402
-
 import joblib
 import numpy as np
 import pandas as pd
+from freeze_lib import code_provenance, git_commit  # noqa: E402
 from sklearn.metrics import average_precision_score
 
 from safedoc import schema
@@ -43,20 +42,20 @@ from safedoc.eval import bootstrap as bs
 from safedoc.eval.bootstrap import N_RESAMPLES
 from safedoc.eval.metrics import (
     by_category,
-    fbeta,
     category_intervals,
     evaluate_slice,
+    fbeta,
     rcps_threshold,
     results_table,
 )
 from safedoc.eval.report import save_table
 from safedoc.eval.significance import (
     document_randomization_test,
-    paired_document_bootstrap_difference,
     holm_correction,
     intraclass_correlation,
     mcnemar,
     minimum_detectable_difference,
+    paired_document_bootstrap_difference,
 )
 from safedoc.models.embed_mlp import SeedAveragedMLP, class_weights, encode
 from safedoc.models.finetune import (
@@ -566,30 +565,33 @@ def main() -> int:
                 continue
             flagged = int((sc >= tau).sum())
             frame = pub.assign(score=sc, pred=(sc >= tau).astype(int))
-            # why: resampled on COMPANY, not on doc_id. This is a correction,
-            # found by external audit 2026-12-09 and verified here: the EDGAR
-            # slice has 36 distinct doc_ids and 36 group_ids but only **12
-            # distinct companies**, because it is 12 firms x 3 sections
-            # (Item 1 Business, Item 1A Risk Factors, Item 7 MD&A) OF THE SAME
-            # 10-K. Three sections of one filing are not independent draws --
-            # same firm, same year, same drafting team, same counsel -- so
-            # resampling 36 sections as independent clusters understates the
-            # variance, and every EDGAR interval published before this change
-            # was too narrow.
-            # why: `company_id` already exists on the shard and was simply
-            # unused here. `group_id` is the anti-leakage key for SPLITTING and
-            # is per-section; the cluster unit for an INTERVAL is a different
-            # question, which is exactly the distinction document_bootstrap's
-            # own docstring warns about.
-            # why: the consequence is disclosed rather than hidden -- 12
-            # clusters is very few. A percentile bootstrap over 12 units is
-            # wide and its coverage is approximate, so these intervals state
-            # the slice's real resolution instead of borrowing precision from a
-            # clustering that does not hold. The flag RATES are unaffected;
-            # only their intervals move.
-            ci = bs.document_bootstrap(
+            # why: a TWO-STAGE resample -- companies, then their sections --
+            # because neither single-level choice is correct here and both are
+            # wrong in ways that matter. The slice is 12 companies x 3 sections
+            # (Items 1, 1A and 7) of one 10-K each. Clustering on the SECTION
+            # treats three parts of one filing as independent. Clustering on
+            # the COMPANY is worse than it looks: a company block always
+            # contains all three section types, so every draw reproduces the
+            # full section mix and the interval comes out NARROWER than the
+            # section-level one -- measured at 0.80x its width, which would
+            # have meant publishing a TIGHTER headline interval in response to
+            # an audit asking for a more conservative one.
+            # why: the variance lives at the SECTION level. Section type drives
+            # the flag rate -- the served arm flags 0.512 of Item 7 (MD&A),
+            # 0.391 of Item 1A and 0.214 of Item 1 -- so between-section
+            # variance is 0.097 of the total against 0.021 between companies.
+            # Only the two-stage draw lets a resample be mostly MD&A while
+            # still treating companies as the independent units. Measured at
+            # 1.18x the section-level width, and reproduced independently by
+            # two implementations to within Monte Carlo noise.
+            # why: 12 outer clusters is very few and percentile-bootstrap
+            # coverage is poor at that size WHATEVER the estimator, so this
+            # buys the right comparison and not precision. The caption says so.
+            # The flag RATES are unaffected by any of this; only intervals move.
+            ci = bs.nested_cluster_bootstrap(
                 frame, lambda d: float((d["pred"] == 1).mean()),
-                doc_col="company_id", n_resamples=N_RESAMPLES)
+                outer_col="company_id", inner_col="doc_id",
+                n_resamples=N_RESAMPLES)
 
             # Is the arm classifying PARAGRAPHS, or recognising DOCUMENTS?
             #
@@ -642,7 +644,7 @@ def main() -> int:
                 "n_paragraphs": len(pub),
                 "n_companies": int(pub["company_id"].nunique()),
                 "n_filing_sections": int(pub["doc_id"].nunique()),
-                "ci_cluster_unit": "company",
+                "ci_cluster_unit": "company>section (two-stage)",
                 "n_flagged": flagged,
                 "flag_rate": rate,
                 "flag_rate_ci": f"[{ci['low']:.3f}, {ci['high']:.3f}]",
@@ -668,13 +670,20 @@ def main() -> int:
                            f"and deliberately absent; never pool this slice "
                            f"with a labelled one. Intervals resample "
                            f"COMPANIES, not sections -- three sections of one "
-                           f"10-K are not independent -- so they rest on "
-                           f"{pub['company_id'].nunique()} clusters and are "
-                           f"correspondingly wide.")
+                           f"10-K are not independent -- and then resample "
+                           f"those companies' SECTIONS within them, because "
+                           f"the variance sits at section level (Item 7 flags "
+                           f"far more than Item 1) and a company-only draw "
+                           f"always reproduces the full section mix, giving an "
+                           f"interval 0.80x the section-level width. Resting "
+                           f"on {pub['company_id'].nunique()} outer clusters, "
+                           f"percentile-bootstrap coverage is approximate "
+                           f"whatever the estimator; read these as the right "
+                           f"comparison rather than as precise.")
         print(f"\nFALSE ALARM RATE on public filings ({len(pub):,} paragraphs, "
               f"{pub['company_id'].nunique()} companies, "
               f"{pub['doc_id'].nunique()} sections, prevalence 0; "
-              f"intervals clustered on COMPANY)")
+              f"intervals two-stage: companies then their sections)")
         print(fa[["model", "threshold", "n_flagged", "flag_rate",
                   "flag_rate_ci"]].to_string(index=False))
         print(f"\nDISPERSION of those flags across "
@@ -720,8 +729,17 @@ def main() -> int:
         # control meaningful -- and also what makes this a FLOOR rather than a
         # point estimate, because excluding the 73 disagreements biases the
         # negative set toward easy negatives.
-        neg = ucsf[(ucsf["label"] == 0)
-                   & (ucsf["label_source"] == "annotator_agreement")].copy()
+        # why: `.eq(...).fillna(False).to_numpy(dtype=bool)` rather than the
+        # obvious `(a == 0) & (b == "...")`. `label` is a nullable Int8 with
+        # pd.NA on the 73 unlabelled rows, so `==` yields pd.NA there and `&`
+        # propagates it; using that as a mask raises "boolean value of NA is
+        # ambiguous". This exact trap has now cost this project two separate
+        # crashes (see metrics.by_category), and it fails LATE -- here it
+        # aborted a two-hour run after every expensive table had been written.
+        _neg_mask = (ucsf["label"].eq(0).fillna(False).to_numpy(dtype=bool)
+                     & ucsf["label_source"].eq("annotator_agreement")
+                     .fillna(False).to_numpy(dtype=bool))
+        neg = ucsf[_neg_mask].copy()
         if len(neg):
             reg_rows = []
             for name in sorted(scored_frames):
@@ -1136,7 +1154,7 @@ def main() -> int:
     # data/manifests/ rather than results/logs/, which is gitignored.
     MANIFESTS.mkdir(parents=True, exist_ok=True)
     (MANIFESTS / "training_mix.json").write_text(json.dumps({
-        "run_at": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
+        "run_at": datetime.now(UTC).astimezone().isoformat(timespec="seconds"),
         **code_provenance(["scripts/55_training_mix.py", "src/safedoc"]),
         "script": "scripts/55_training_mix.py",
         "test_slice": {"paragraphs": int(len(test)),

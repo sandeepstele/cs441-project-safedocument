@@ -409,3 +409,99 @@ def rule_of_three_upper_bound(n: int) -> float:
     # is reported as the loosest honest statement available when the count is
     # exactly zero and a bootstrap has no variation to resample.
     return 3.0 / n if n > 0 else float("nan")
+
+
+def nested_cluster_bootstrap(
+    df: pd.DataFrame,
+    statistic: Callable[[pd.DataFrame], float],
+    *,
+    outer_col: str,
+    inner_col: str,
+    n_resamples: int = N_RESAMPLES,
+    confidence: float = 0.95,
+    seed: int = 441,
+) -> dict:
+    """Two-stage percentile bootstrap: resample outer clusters, then inner ones.
+
+    Draws `n_outer` outer clusters with replacement and then, within each one
+    drawn, redraws its own inner clusters with replacement, keeping every row
+    of a drawn inner cluster together.
+
+    Args:
+        df: Rows to resample. Must carry `outer_col` and `inner_col`, plus
+            whatever columns `statistic` reads. Pass ONE slice.
+        statistic: Takes a DataFrame of the same shape, returns a float. May
+            return ``nan`` or None when undefined; such draws are dropped and
+            counted. Must not mutate the frame it is given.
+        outer_col: The upper cluster key (e.g. ``company_id``).
+        inner_col: The lower cluster key nested inside it (e.g. ``doc_id``).
+        n_resamples: Draws.
+        confidence: Two-sided coverage of the percentile interval.
+        seed: Fixed so a re-run reproduces the published interval exactly.
+
+    Returns:
+        ``point``, ``low``, ``high``, ``n_valid``, ``n_outer``, ``n_inner``,
+        and ``se`` when at least one draw was valid.
+
+    Raises:
+        KeyError: if `outer_col` or `inner_col` is missing.
+    """
+    # why: this exists because NEITHER single-level choice is right for the
+    # EDGAR slice, and picking either one is wrong in a direction that
+    # matters. That slice is 12 companies x 3 sections (Items 1, 1A and 7) of
+    # one 10-K each. Clustering on the SECTION treats three parts of one
+    # filing as independent. Clustering on the COMPANY is worse than it looks:
+    # because a company block always contains all three section types, every
+    # draw reproduces the full section mix and the interval gets NARROWER than
+    # the section-level one -- measured at 0.80x its width, which would mean
+    # publishing a tighter headline interval after an audit asked for a more
+    # conservative one.
+    # why: the variance lives at the SECTION level, which is why. Section type
+    # drives the flag rate (the served arm flags 0.512 of Item 7, 0.391 of
+    # Item 1A, 0.214 of Item 1), so between-section variance is 0.097 of the
+    # total against 0.021 between companies. Only a two-stage draw lets a
+    # resample be mostly MD&A while still treating companies as the
+    # independent units. Measured at 1.18x the section-level width.
+    # why: percentile-bootstrap coverage is poor at 12 or 36 clusters whatever
+    # the estimator, so this buys the right point of comparison, not
+    # precision. Quote it with that caveat attached.
+    rng = np.random.default_rng(seed)
+    df = df.reset_index(drop=True)
+
+    # Positions of every row, grouped inner-cluster by inner-cluster, and the
+    # inner clusters grouped under their outer cluster.
+    inner_positions = {k: g.to_numpy()
+                       for k, g in df.groupby(inner_col).groups.items()}
+    outer_to_inner: dict = {}
+    for inner, outer in df.groupby(inner_col)[outer_col].first().items():
+        outer_to_inner.setdefault(outer, []).append(inner_positions[inner])
+    outers = list(outer_to_inner)
+    n_outer = len(outers)
+
+    point = statistic(df)
+    draws: list[float] = []
+    for _ in range(n_resamples):
+        chosen_outer = rng.integers(0, n_outer, size=n_outer)
+        take_blocks = []
+        for oi in chosen_outer:
+            inners = outer_to_inner[outers[oi]]
+            # why: the inner draw size is that outer cluster's OWN inner
+            # count, not a global constant. Companies may contribute
+            # different numbers of sections, and resampling the way the
+            # sample was drawn means preserving each one's size.
+            picks = rng.integers(0, len(inners), size=len(inners))
+            take_blocks.extend(inners[p] for p in picks)
+        value = statistic(df.take(np.concatenate(take_blocks)))
+        if value is not None and np.isfinite(value):
+            draws.append(float(value))
+
+    n_inner = int(df[inner_col].nunique())
+    if not draws:
+        return {"point": point, "low": float("nan"), "high": float("nan"),
+                "n_valid": 0, "n_outer": int(n_outer), "n_inner": n_inner}
+
+    alpha = (1 - confidence) / 2
+    low, high = np.percentile(draws, [100 * alpha, 100 * (1 - alpha)])
+    return {"point": float(point), "low": float(low), "high": float(high),
+            "n_valid": len(draws), "n_outer": int(n_outer),
+            "n_inner": n_inner, "se": float(np.std(draws, ddof=1))}

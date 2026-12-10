@@ -41,6 +41,27 @@ _INTERVAL_EXEMPT = {
     "synthetic_separability_ablation",  # ablation; direction only
 }
 
+#: Tables excused from carrying a trivial baseline, each with its reason.
+#
+# why: same discipline as `_INTERVAL_EXEMPT` above -- named, with a rationale,
+# so the exemption is auditable rather than a quietly widened matcher.
+# why: `finetune_seed_variance` is not a model comparison. It reports the
+# SPREAD ACROSS SEEDS of one model family's arms (ap_seed_sd, f2_seed_min and
+# so on), and a trivial baseline has no seeds and is not trained, so every
+# column in it is undefined for an all-positive row. `_is_model_comparison`
+# classifies it as a comparison only because it names several arms and carries
+# metric-like column names.
+# why: the protection this check exists for is NOT weakened. Every fine-tuned
+# arm is reported beside all-positive, all-negative and the keyword rule in
+# `training_mix_results.csv`, which this check does police. The exemption
+# removes a table where the question is meaningless, not one where the answer
+# is inconvenient.
+# If this table is ever quoted as a comparison BETWEEN families rather than
+# across seeds, delete its line and give it the baseline.
+_TRIVIAL_BASELINE_EXEMPT = {
+    "finetune_seed_variance",  # seed dispersion within one family; no seeds for a baseline
+}
+
 #: "0.894 [0.845, 0.939]" -- an interval carried inside a cell.
 _BRACKETED = re.compile(r"\[\s*-?\d*\.?\d+\s*,\s*-?\d*\.?\d+\s*\]")
 
@@ -124,6 +145,8 @@ def test_a_trivial_baseline_is_reported():
     """An all-positive or keyword row must appear beside the trained models."""
     offenders = []
     for name, df in _comparisons():
+        if name.removesuffix(".csv") in _TRIVIAL_BASELINE_EXEMPT:
+            continue
         col = _name_column(df)
         names = " ".join(str(v).lower() for v in df[col])
         if not any(t in names for t in TRIVIAL):

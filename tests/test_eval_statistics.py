@@ -334,3 +334,137 @@ def test_minimum_detectable_difference_shrinks_as_positives_grow():
     large = significance.minimum_detectable_difference(400)
     key = next(k for k, v in small.items() if isinstance(v, (int, float)) and 0 < v < 1)
     assert large[key] < small[key], (small, large)
+
+
+# --- Nested (two-stage) cluster bootstrap --------------------------------------
+
+
+def _nested_corpus(n_outer=12, inner_per_outer=3, per_inner=100, seed=0):
+    """Rows whose variance lives at the INNER level, like the EDGAR slice.
+
+    Every outer cluster contains one inner cluster of each "type", and the
+    type fixes the outcome rate (0.2 / 0.4 / 0.8). Outer clusters are
+    therefore nearly identical to one another while inner clusters differ a
+    great deal -- which is the structure of 12 companies x Items 1 / 1A / 7 of
+    one 10-K, where section type drives the flag rate and the company barely
+    does.
+    """
+    rates = np.linspace(0.2, 0.8, inner_per_outer)
+    rng = np.random.default_rng(seed)
+    rows = []
+    for o in range(n_outer):
+        for t, rate in enumerate(rates):
+            for _ in range(per_inner):
+                rows.append({"company_id": f"c{o}", "doc_id": f"c{o}-s{t}",
+                             "pred": int(rng.random() < rate)})
+    return pd.DataFrame(rows)
+
+
+def _flag_rate(d):
+    """Share of rows flagged. The statistic the EDGAR table reports."""
+    return float((d["pred"] == 1).mean())
+
+
+def test_nested_bootstrap_is_wider_than_resampling_the_outer_cluster_alone():
+    """The trap that an external audit fell into, pinned as a test.
+
+    Asked to treat 12 companies rather than 36 filing sections as the
+    independent unit, the obvious fix -- resample companies -- makes the
+    interval NARROWER, not wider. Each company block carries one inner cluster
+    of every type, so every draw reproduces the full mix and the between-inner
+    variance never enters the interval.
+
+    A two-stage draw is what actually widens it, because it lets a resample be
+    mostly high-rate inner clusters. If this test ever fails, the EDGAR
+    intervals in the report are being computed by an estimator that cannot see
+    the variance component that dominates that slice.
+    """
+    df = _nested_corpus()
+
+    outer_only = bootstrap.document_bootstrap(
+        df, _flag_rate, doc_col="company_id", n_resamples=600, seed=3)
+    nested = bootstrap.nested_cluster_bootstrap(
+        df, _flag_rate, outer_col="company_id", inner_col="doc_id",
+        n_resamples=600, seed=3)
+
+    outer_width = outer_only["high"] - outer_only["low"]
+    nested_width = nested["high"] - nested["low"]
+    assert nested_width > 1.5 * outer_width, (
+        f"nested interval {nested_width:.4f} is not meaningfully wider than "
+        f"the outer-only interval {outer_width:.4f}; the two-stage draw is not "
+        f"picking up the between-inner-cluster variance")
+
+
+def test_nested_bootstrap_point_estimate_is_the_plain_statistic():
+    """The point estimate comes from the data, never from the mean of draws."""
+    df = _nested_corpus(n_outer=4, inner_per_outer=3, per_inner=20)
+    res = bootstrap.nested_cluster_bootstrap(
+        df, _flag_rate, outer_col="company_id", inner_col="doc_id",
+        n_resamples=100, seed=1)
+    assert res["point"] == pytest.approx(_flag_rate(df))
+
+
+def test_nested_bootstrap_interval_brackets_the_point_estimate():
+    """A percentile interval may sit off-centre but must contain the point."""
+    df = _nested_corpus(n_outer=8, inner_per_outer=3, per_inner=40)
+    res = bootstrap.nested_cluster_bootstrap(
+        df, _flag_rate, outer_col="company_id", inner_col="doc_id",
+        n_resamples=300, seed=2)
+    assert res["low"] <= res["point"] <= res["high"]
+
+
+def test_nested_bootstrap_is_reproducible_under_a_fixed_seed():
+    """Two runs at one seed agree exactly, so a published interval re-derives."""
+    df = _nested_corpus(n_outer=6, inner_per_outer=3, per_inner=30)
+    kw = dict(outer_col="company_id", inner_col="doc_id", n_resamples=200, seed=7)
+    a = bootstrap.nested_cluster_bootstrap(df, _flag_rate, **kw)
+    b = bootstrap.nested_cluster_bootstrap(df, _flag_rate, **kw)
+    assert (a["low"], a["high"]) == (b["low"], b["high"])
+
+
+def test_nested_bootstrap_counts_both_cluster_levels():
+    """Both cluster counts are reported, so a caption cannot name the wrong one.
+
+    The EDGAR caption said "36 companies" for a slice holding 12. Reporting
+    both counts is what makes that mistake visible in the table itself.
+    """
+    df = _nested_corpus(n_outer=12, inner_per_outer=3, per_inner=10)
+    res = bootstrap.nested_cluster_bootstrap(
+        df, _flag_rate, outer_col="company_id", inner_col="doc_id",
+        n_resamples=50, seed=0)
+    assert res["n_outer"] == 12
+    assert res["n_inner"] == 36
+
+
+def test_nested_bootstrap_uses_each_outer_clusters_own_inner_count():
+    """An unbalanced design draws each outer cluster's own number of inners.
+
+    Two outer clusters, one holding 2 inner clusters of 10 rows (20 rows) and
+    one holding 5 (50 rows). Drawing 2 outers with replacement can therefore
+    only ever produce 40, 70 or 100 rows, and 100 is reachable ONLY if the
+    larger cluster contributes all five of its own inners. A global constant
+    inner count would cap every draw at 40.
+
+    Note that the total size VARIES between draws, which is correct for a
+    cluster bootstrap on unbalanced clusters and is true of
+    `document_bootstrap` too -- the resample preserves the number of clusters
+    drawn, not the row count.
+    """
+    df = pd.concat([
+        _nested_corpus(n_outer=1, inner_per_outer=2, per_inner=10),
+        _nested_corpus(n_outer=1, inner_per_outer=5, per_inner=10, seed=1)
+        .assign(company_id="c1", doc_id=lambda d: "c1-" + d["doc_id"].str[-2:]),
+    ], ignore_index=True)
+    assert sorted(df.groupby("company_id").size()) == [20, 50]
+    sizes = []
+    res = bootstrap.nested_cluster_bootstrap(
+        df, lambda d: sizes.append(len(d)) or 0.0,
+        outer_col="company_id", inner_col="doc_id", n_resamples=60, seed=0)
+    assert res["n_outer"] == 2
+    assert res["n_inner"] == 7
+    # why: the first recorded size is the point estimate on the full frame.
+    assert sizes[0] == len(df) == 70
+    # why: every draw must be a sum of two of the clusters' OWN sizes, and 100
+    # must occur -- that is the case a constant inner count could not produce.
+    assert set(sizes[1:]) <= {40, 70, 100}
+    assert 100 in sizes[1:]
