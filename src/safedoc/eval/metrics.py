@@ -798,6 +798,18 @@ def rcps_threshold(
     # resolution choice, and a finer grid costs one full bootstrap per extra
     # candidate.
     candidates = np.unique(np.quantile(work["score"], np.linspace(0, 1, 201)))
+    # why: DROP the q=0 quantile, which is exactly min(score). Because
+    # `make_recall` thresholds with `score >= tau`, a threshold at the minimum
+    # flags every paragraph, so recall and its lower bound are identically 1.0
+    # and the descending scan ALWAYS stops there. That made the `chosen is
+    # None` fallback below unreachable for every target <= 1.0 and
+    # `certified` a constant True -- a pure-noise model on random scores was
+    # certified at 90% recall. Found by an external audit, 2026-12-09; see
+    # DECISIONS.md R-36. Keeping the floor out means failing to certify is
+    # now expressible, which is the only way certification carries
+    # information.
+    if candidates.size > 1:
+        candidates = candidates[candidates > candidates.min()]
     chosen, rows = None, []
     # why: descending, and it BREAKS at the first threshold that clears the
     # bound. Recall is monotone non-increasing in the threshold, so the first
@@ -839,10 +851,26 @@ def rcps_threshold(
     # optimistic as an estimate of the threshold's recall and is reported as
     # provenance for the operating point, not as a performance claim. The
     # performance claim comes from scoring the test slices once.
-    final = document_bootstrap(work, make_recall(chosen), n_resamples=n_resamples, seed=seed)
+    # why: `confidence=1 - 2 * delta` matches the scan loop above. Omitting it
+    # defaulted the final interval to 95% two-sided whatever `delta` was,
+    # while `note` interpolated `{1 - delta:.0%}` -- so at delta=0.10 the text
+    # claimed a 90% bound over a 97.5% one-sided one.
+    final = document_bootstrap(work, make_recall(chosen), n_resamples=n_resamples,
+                               seed=seed, confidence=1 - 2 * delta)
     return {
         "threshold": chosen,
         "certified": chosen is not None and "fell back" not in note,
+        # why: CERTIFICATION WITHOUT ITS COST IS UNINFORMATIVE, and that is the
+        # real defect behind the audit finding, not the dead fallback alone.
+        # RCPS guarantees recall by lowering the threshold, so a model with no
+        # signal at all certifies at 90% recall simply by flagging nearly
+        # everything -- measured on random scores: certified=True at tau 0.0485
+        # while flagging 94.0% of rows at FPR 0.936. `certified` is therefore
+        # reported beside the share of rows it flags, so a reader can see what
+        # the guarantee bought. The published `embed+mlp [synthetic-only]` arm
+        # (tau 0.000103, FPR 0.884) is exactly this case and its caption said
+        # only "calibrated by RCPS". See DECISIONS.md R-36.
+        "flagged_share_at_threshold": float((work["score"] >= chosen).mean()),
         "target_recall": float(target_recall),
         "delta": float(delta),
         "validation_recall": final["point"],

@@ -2,7 +2,7 @@
 
 Paragraph-level detection of confidential business information, trained mostly
 on documents we generated and **evaluated on real, once-confidential documents
-that we hand-labelled ourselves**.
+that we labelled by two LLM annotators with model-adjudicated disagreements (no human has adjudicated or audited any label — see the Labels section)**.
 
 CS 441, Fall 2026 final project.
 
@@ -58,7 +58,7 @@ right.
 | Slice | Source | Documents | Paragraphs | Role |
 |---|---|---:|---:|---|
 | Train | LLM-generated (attribute grid + per-company fact sheets) | ~350 | ~4,000 | Bulk positives and negatives |
-| Train | UCSF Industry Documents (McKinsey, Mallinckrodt) | 247 | 648 | Real internal register, **unlabelled** — used as assumed negatives |
+| Train | UCSF Industry Documents (McKinsey, Mallinckrodt) | 247 | 648 | Real internal register, **labelled 2026-12-09** (575 agreement labels, 57 positive); trains nothing (O-7) |
 | Train | SEC EDGAR filing text | 4,296 | 4,296 | Public negatives — real, all-negative by construction |
 | Train | UK Companies House iXBRL accounts | 18,874 filings | ~247k available | Fetched 2026-12-09, **not yet segmented into the corpus** (R-27) |
 | Validation | Held-out trial exhibits | 81 | 873 | Threshold calibration — real, never synthetic |
@@ -100,10 +100,10 @@ domain and are released in full.
 | 1 | Keyword rule | Baseline and shortcut diagnostic |
 | 2 | TF-IDF + logistic regression | Lexical baseline, with a tokenizer that keeps `$4.5` and `12%` |
 | 3 | Frozen sentence embeddings + MLP | The proposed model |
-| 4 | Late fusion of 2 and 3 | Cheapest real upgrade |
+| 4 | ~~Late fusion of 2 and 3~~ **CUT — never run** (`fusion.py` has no caller; the comparison enters the Holm family at p = 1.0) |
 
 Encoder swap (all-MiniLM-L6-v2 vs bge-small-en-v1.5) is a design ablation
-chosen on validation data, declared before test.
+**NOT RUN** — the bge-small encoder swap was cut; no ablation was performed and `significance_tests.md` reports it at p = 1.0.
 
 ## Read this first
 

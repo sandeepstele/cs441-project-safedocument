@@ -112,14 +112,14 @@ evidence, and is labelled as such.
 **A tokenizer that keeps the money.** scikit-learn's default turns "Revenue
 of $4.5 million, up 12% in Q3" into tokens containing neither `$4.5` nor
 `12%` — verified on 1.9.1. For a task about unreleased figures that discards
-the evidence. Reported as an ablation, not assumed.
+the evidence. **NOT RUN.** `MONEY_AWARE_TOKEN_PATTERN` is hardcoded with no toggle and no ablation appears in any table or manifest. The module docstring states the intent; the experiment was never executed. (It also has a measured defect: `$4.5M` and `$4.5B` both tokenise to `$4.5`, collapsing a 1000x difference.)
 
 **Class weights, not resampling.** Resampling distorts minority-class
 probabilities, and distorted probabilities are fatal here because the
 operating point is chosen by calibration.
 
 **Seed-averaged heads.** Five MLP heads differing only in seed. Costs
-seconds, supplies the seed-variance figure, and gives the demo its "review"
+seconds, was intended to supply a seed-variance figure. **It never did** — `seed_spread` has one caller, the Gradio review band, and no table, figure or manifest carries a seed-variance number, and gives the demo its "review"
 band: a paragraph the heads disagree about is one a human should read.
 
 ### Threshold selection — the highest-value design decision
@@ -149,10 +149,10 @@ sounding more rigorous.
 |---|---|---|---|---|
 | Train | LLM-generated, attribute grid + per-company fact sheets | 410 (40 companies) | 4,053 | labelled by generator |
 | *(not training)* | UCSF Industry Documents (McKinsey, Mallinckrodt) | 247 | 648 | unlabelled; **used for diagnostics only** |
-| Train | SEC EDGAR filing text | — | — | **not collected** |
+| Train | SEC EDGAR filing text | — | — | **3,576 (EDGAR, frozen)** |
 | Validation | Held-out trial exhibits | 81 | 873 | 125 (14.3%) |
 | **Test — real internal** | **Antitrust trial exhibits** | **242** | **1,100** | **376 (34.2%)** |
-| Test — real public | 2025-26 EDGAR filings | — | — | **not collected** |
+| Test — real public | 2025-26 EDGAR filings | — | — | **3,576 (EDGAR, frozen)** |
 | Test — synthetic | Unseen companies, held-out generator | 45 (10 companies) | 434 | 138 (31.8%) |
 | (unsampled remainder) | Extracted but not labelled | — | 1,570 | — |
 

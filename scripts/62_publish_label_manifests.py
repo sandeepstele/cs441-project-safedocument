@@ -334,46 +334,15 @@ def main() -> int:
                         "agreement labels. A mismatch means the write-back was re-run or "
                         "the annotations changed -- reconcile before publishing")
 
-    ucsf_header = {
-        "_header": "Every UCSF training paragraph: position, plus the agreement "
-                   "label where both annotators agreed. No text.",
-        "_why": "DATA_STATEMENT section 6 promises paragraph positions for the UCSF "
-                "documents. data/manifests/ucsf_corpus_documents.jsonl publishes the 247 "
-                "document IDs and their download URLs but only a per-document paragraph "
-                "COUNT, so it does not say which paragraphs of each document entered the "
-                "corpus. This file does, which is what lets a replicator rebuild the exact "
-                "training set from the download script without receiving any text.",
-        "_position_encoding": "Position is para_id (DOC:pNNNN) plus the integer para_idx, "
-                              "the paragraph's ordinal within its document under "
-                              "scripts/30_build_paragraphs.py. NOT character offsets. "
-                              "n_words lets a replicator confirm a reconstructed paragraph.",
-        "_label_status": "LABELLED AS OF 2026-12-09 (R-20 authorised, R-29 "
-                         "recorded). 575 of 648 paragraphs carry a label where both LLM "
-                         "annotators agreed; the 73 disagreements are left null rather "
-                         "than tie-broken. label_source is 'annotator_agreement', NOT "
-                         "'adjudicated' -- nothing was adjudicated on this corpus, and "
-                         "'adjudicated' is reserved for the frozen headline slice whose "
-                         "disagreements were resolved. These are two LLM annotators and "
-                         "are NOT an inter-annotator reliability statistic; only "
-                         "human_a/human_b support that claim. SUPERSEDED: this field read "
-                         "'UNLABELLED. No UCSF paragraph was ever annotated' and described "
-                         "the corpus as assumed negatives. That was true until R-20 and is "
-                         "now false -- and the assumption was wrong on the merits: 57 of "
-                         "the 575 agreed labels are POSITIVE (9.9%), in the categories O-7 "
-                         "predicted (strategy/M&A, unreleased financials, deal terms, "
-                         "personnel).",
-        "_no_text": "No field carries document text. Every value is checked against a "
-                    "bare-identifier allowlist before writing (assert_no_text).",
-        "_n_rows": n_val,
-        "_n_positive": n_pos,
-        "_prevalence": round(n_pos / n_val, 6) if n_val else None,
-        "_n_documents": int(val["doc_id"].nunique()),
-        "_slice": "val_real",
-        "_source_parquet": "data/processed/paragraphs_exhibits.parquet",
-        "_generating_script": SCRIPT,
-        "_generated_at": stamp,
-        "_git_commit": commit,
-    }
+    # why: there was a SECOND `ucsf_header = {...}` here, inserted by
+    # commit dadd08e when the UCSF labels were published. Python keeps the
+    # LAST assignment, so the block below won and the dead one above it was
+    # the one I corrected -- the shipped manifest therefore reported
+    # `_n_labelled: 575` beside "_label_status: UNLABELLED. No UCSF
+    # paragraph was ever annotated". A self-contradicting artifact, in the
+    # file DATA_STATEMENT cites as proof the labels were published. Found by
+    # an external audit, 2026-12-09. The dead block is deleted rather than
+    # merged, so a future reader cannot repeat the mistake of editing it.
 
     ucsf = schema.read(PROCESSED / "paragraphs_ucsf.parquet")
     ucsf = ucsf.sort_values("para_id")
@@ -403,14 +372,18 @@ def main() -> int:
                               "the paragraph's ordinal within its document under "
                               "scripts/30_build_paragraphs.py. NOT character offsets. "
                               "n_words lets a replicator confirm a reconstructed paragraph.",
-        "_label_status": "UNLABELLED. No UCSF paragraph was ever annotated, and nothing "
-                         "here may be cited as a UCSF label. The corpus design treats "
-                         "them as assumed negatives (an assumption, not a measurement), "
-                         "but every training path filters on label.notna(), so as of "
-                         "commit 8fc8494 all 648 are in fact DROPPED before any model is "
-                         "fitted; they currently serve only the source-probe and "
-                         "text-quality diagnostics (56_shortcut_battery.py, "
-                         "59_synthetic_diagnostics.py).",
+        "_label_status": "LABELLED 2026-12-09 (R-20 authorised, R-29 recorded). "
+                         "575 of 648 paragraphs carry a label where both LLM annotators "
+                         "agreed; the 73 disagreements are published as null rather than "
+                         "tie-broken. label_source is 'annotator_agreement', NEVER "
+                         "'adjudicated' -- nothing on this corpus was adjudicated, and "
+                         "that value is reserved for the frozen headline slice. These are "
+                         "two LLM annotators and are NOT an inter-annotator reliability "
+                         "statistic. SUPERSEDED: this field read 'UNLABELLED. No UCSF "
+                         "paragraph was ever annotated' and called the corpus assumed "
+                         "negatives -- true until R-20, and wrong on the merits: 57 of the "
+                         "575 agreed labels are POSITIVE (9.9%), in the categories O-7 "
+                         "predicted.",
         "_no_text": "No field carries document text. Every value is checked against a "
                     "bare-identifier allowlist before writing (assert_no_text).",
         "_n_rows": len(ucsf_rows),

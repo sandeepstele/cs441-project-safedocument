@@ -18,10 +18,31 @@ reported it, the headline is indefensible.
 
 from __future__ import annotations
 
+import re
+
 import pandas as pd
 import pytest
 
 from safedoc import config
+
+#: Tables excused from carrying an interval, each with its reason.
+#
+# why: an EXPLICIT, NAMED list rather than a looser matcher. When this check
+# was repaired on 2026-12-09 it immediately failed on five tables; three were
+# false positives (their intervals live in a companion `_intervals.csv` or
+# inside the cell) and these two are real. Both are DIAGNOSTICS rather than
+# headline comparisons -- a leakage sensitivity sweep and a separability
+# ablation, read for direction and not quoted as performance. Widening the
+# matcher to make them pass would have re-created the vacuous check this fix
+# removed, so they are exempted by name and the exemption is auditable.
+# If either is ever quoted as a result, delete its line and give it intervals.
+_INTERVAL_EXEMPT = {
+    "leakage_sensitivity",              # sensitivity sweep; direction only
+    "synthetic_separability_ablation",  # ablation; direction only
+}
+
+#: "0.894 [0.845, 0.939]" -- an interval carried inside a cell.
+_BRACKETED = re.compile(r"\[\s*-?\d*\.?\d+\s*,\s*-?\d*\.?\d+\s*\]")
 
 TRIVIAL = ("all_positive", "all-positive", "allpositive", "majority",
            "always_flag", "trivial", "constant", "keyword", "random")
@@ -150,8 +171,30 @@ def test_headline_numbers_carry_an_interval():
     """A point estimate on 150 paragraphs without an interval overstates itself."""
     offenders = []
     for name, df in _comparisons():
-        cols = " ".join(df.columns).lower()
-        if not any(k in cols for k in ("low", "high", "ci", "interval", "se", "std")):
+        # why: TOKEN-level matching, not substring. This previously joined the
+        # column names into one string and asked `"ci" in cols`, which matches
+        # inside "preCIsion", and `"se" in cols`, which matches inside
+        # "false_positive_rate". Every table with a precision column therefore
+        # passed vacuously, and this guardrail had never once fired. Found by
+        # an external audit, 2026-12-09; see DECISIONS.md R-36.
+        tokens = {tok for c in df.columns for tok in re.split(r"[^a-z0-9]+", str(c).lower()) if tok}
+        has_interval_column = bool(
+            tokens & {"low", "high", "ci", "interval", "se", "std", "sd", "stderr"})
+        # why: a table may carry its interval INSIDE the cell rather than in a
+        # separate column -- `training_mix_intervals.csv` holds
+        # "1.000 [1.000, 1.000]". Column-name matching alone would fail it,
+        # which is how the first version of this fix behaved.
+        has_interval_value = any(
+            _BRACKETED.search(str(v)) for v in df.head(20).to_numpy().ravel())
+        # why: a point-estimate table is covered when a COMPANION table of the
+        # same stem publishes the intervals -- `training_mix_results.csv` is
+        # paired with `training_mix_intervals.csv`. Pairing is checked on disk
+        # rather than assumed, so deleting the companion re-arms the check.
+        stem = name.rsplit(".", 1)[0]
+        companion = (config.TABLES
+                     / f"{stem.replace('_results', '')}_intervals.csv").exists()
+        if not (has_interval_column or has_interval_value or companion
+                or stem in _INTERVAL_EXEMPT):
             offenders.append(f"  {name}: columns {list(df.columns)}")
     assert not offenders, (
         "a model-comparison table reports point estimates with no interval. At "

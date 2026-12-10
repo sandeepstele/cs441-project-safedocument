@@ -45,7 +45,7 @@ Only two of the three cases are in the corpus
 ---------------------------------------------
 :data:`CASES` still describes all three because the FTC v. Microsoft index is
 what the cut was measured on and re-measuring it should stay one function call
-away. **The paragraph corpus is DOJ Google only.** A census of the downloaded
+away. **SUPERSEDED: this said 'The paragraph corpus is DOJ Google only.' It is not -- 28 ftc_microsoft documents pass the build filter and 256 of the 1,100 frozen test paragraphs are exhibit_ftc_microsoft. Corrected 2026-12-09 after an external audit; the reports were always right, this docstring was not.** A census of the downloaded
 files on 2026-12-09 (``docs/reports/triage_dec09.md``) found a text layer in
 99% of ``doj_google_2023`` pages (168 files, 1,897 pages) and 97% of
 ``doj_google_2020`` (220 files, 1,727 pages), against **27% for a stratified
@@ -82,7 +82,7 @@ were being exposed. Consequences, from ``CLAUDE.md``:
   gitignored and only the manifest is committed;
 * publish exhibit IDs, paragraph offsets, labels, checksums and this download
   script -- **never bulk text**;
-* these paragraphs never go into a third-party or hosted API prompt, and the
+* hosted models may ANNOTATE these paragraphs but never SCORE them, and corpus text never enters an agent prompt (CLAUDE.md, ruled 2026-12-09 in DECISIONS.md R-20; the earlier absolute wording is superseded), and the
   test paragraphs never go to a hosted API for any baseline.
 
 Redaction helps but does not cover this: Google's exhibit redactions replace
@@ -273,7 +273,7 @@ class CaseSpec:
 
 
 CASES: dict[str, CaseSpec] = {
-    # why: ftc_microsoft is DISCOVERABLE BUT CUT FROM THE CORPUS, decided
+    # why: ftc_microsoft is DISCOVERABLE AND IN THE CORPUS (it was cut from an earlier plan and the cut never happened; 256 frozen test paragraphs come from it, and it is the source with the worst precision), decided
     # 2026-12-09 on a census of downloaded files (docs/reports/triage_dec09.md).
     # Text-layer coverage: doj_google_2023 99% of 1,897 pages,
     # doj_google_2020 97% of 1,727 pages, ftc_microsoft 27% of a stratified

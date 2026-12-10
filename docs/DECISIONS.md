@@ -2442,7 +2442,7 @@ cannot certify — is unchanged.*
 
 ### R-2. MEASURED: the synthetic slice is separable by writing style alone
 *2026-12-09.* TF-IDF + logistic regression reaches **average precision 1.000**
-on the held-out synthetic slice — unseen companies, held-out generator family.
+on the held-out synthetic slice — unseen companies, held-out generator family — `gemini-2.5-flash` wrote **100% of `test_synthetic`** (434/434) and **50.6% of `synthetic_train`** (2,050/4,053). Nothing was held out, and full generator overlap is the simplest competing explanation for AP 1.000 on that slice.
 A perfect score is a warning, not a success, so it was investigated rather
 than reported.
 

@@ -4,6 +4,43 @@ version = "0.1.0"
 description = "SafeDocument: paragraph-level detection of confidential business information"
 requires-python = ">=3.12"
 
+# why: these were MISSING ENTIRELY until 2026-12-09. `pythonpath = ["src"]`
+# below applies only to pytest, so `pip install -r requirements.txt` produced
+# an environment where `import safedoc` failed and most scripts died with
+# ModuleNotFoundError. The project ran anyway because every documented command
+# uses `.venv/bin/python` from a venv built by `uv sync`, which hid it. Found
+# by an external audit. Versions are floors taken from the working
+# environment, not pins -- `requirements-lock.txt` is the pinned record.
+dependencies = [
+    "pandas>=2.2",
+    "numpy>=1.26",
+    "scikit-learn>=1.5",
+    "pyarrow>=16",
+    "scipy>=1.13",
+    "joblib>=1.4",
+    "tabulate>=0.9",
+    "sentence-transformers>=3.0",
+    "matplotlib>=3.8",
+    "python-dotenv>=1.0",
+    "jsonschema>=4.23",
+    "tenacity>=9.0",
+    "tqdm>=4.66",
+    # why: torch and transformers arrive transitively with
+    # sentence-transformers, but src/safedoc/models/finetune.py imports both
+    # DIRECTLY, so they are declared. An import that a module names itself
+    # belongs in the manifest, not in a transitive dependency's promise.
+    "torch>=2.2",
+    "transformers>=4.44",
+]
+
+[project.optional-dependencies]
+# why: separated because the corpus is already built. A grader reproducing
+# the ANALYSIS needs none of these; only a re-fetch or a re-generation does.
+fetch = ["edgartools>=3.0", "pypdf>=4.0", "requests>=2.32",
+         "beautifulsoup4>=4.12", "pdfplumber>=0.11"]
+generate = ["anthropic>=0.40", "google-genai>=1.0", "faker>=30.0"]
+demo = ["gradio>=5.0"]
+
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"

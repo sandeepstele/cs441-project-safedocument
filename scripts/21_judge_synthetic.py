@@ -124,7 +124,11 @@ def update_meta(paths: list[Path], verdicts_df: pd.DataFrame) -> None:
             continue
         df = sdschema.read(path)
         new_meta = []
-        for para_id, blob in zip(df["para_id"], df["meta"], strict=True):
+        # why: `label` joins the zip so `judge_agrees` can compare the judge
+        # against the GENERATOR's label. Without it the only label in scope was
+        # the judge's own, which is how the comparison became vacuous.
+        for para_id, blob, row_label in zip(
+                df["para_id"], df["meta"], df["label"], strict=True):
             m = json.loads(blob)
             v = lookup.get(para_id)
             if v is not None:
@@ -133,7 +137,21 @@ def update_meta(paths: list[Path], verdicts_df: pd.DataFrame) -> None:
                 m["judge_uncertain"] = bool(v["judge_uncertain"])
                 m["judge_family"] = v["judge_family"]
                 m["judge_model"] = v["judge_model"]
-                m["judge_agrees"] = bool(int(v["judge_label"]) == int(m.get("_gen_label", v["judge_label"])))
+                # why: COMPARE AGAINST THE GENERATOR'S LABEL, not against the
+                # judge's own. This read `m.get("_gen_label", v["judge_label"])`
+                # and `_gen_label` is never written anywhere in the repo, so the
+                # default always applied and the expression reduced to
+                # `judge_label == judge_label`. Every row in the shipped corpus
+                # was stamped `judge_agrees: true`, including all 186 genuine
+                # generator-judge disagreements. The aggregate report was
+                # unaffected (judge.py computes its confusion matrix from the
+                # gen/jud arrays directly), so this corrupted the per-row corpus
+                # column only. Found by an external audit, 2026-12-09; see
+                # DECISIONS.md R-36.
+                gen_label = m.get("_gen_label", row_label)
+                m["judge_agrees"] = (
+                    bool(int(v["judge_label"]) == int(gen_label))
+                    if gen_label is not None else None)
                 m.pop("_gen_label", None)
             new_meta.append(json.dumps(m, sort_keys=True))
         df["meta"] = new_meta

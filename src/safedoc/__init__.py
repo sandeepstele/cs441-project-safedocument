@@ -40,7 +40,7 @@ written by people who never expected publication. Consequences, from
   ``data/processed/`` are gitignored;
 * what gets published is **document IDs, paragraph offsets, labels, checksums
   and the download scripts** -- never bulk text;
-* real internal paragraphs never go into a third-party or hosted API prompt,
+* hosted models may ANNOTATE these paragraphs but never SCORE them, and corpus text never enters an agent prompt (CLAUDE.md, ruled 2026-12-09 in DECISIONS.md R-20; the earlier absolute wording is superseded),
   and test paragraphs never go to a hosted API for any baseline;
 * the frozen test set and the human-human reliability CSVs are not to be read,
   re-run or regenerated.

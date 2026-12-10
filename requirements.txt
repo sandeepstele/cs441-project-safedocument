@@ -1,3 +1,13 @@
+# why: `-e .` installs the `safedoc` package itself. Without it 20 of 28
+# scripts died with ModuleNotFoundError, because `pythonpath = ["src"]` in
+# pyproject.toml is read by pytest and by nothing else. tabulate and joblib
+# were also absent: tabulate backs every save_table call via to_markdown,
+# joblib is imported directly by three scripts. Both happened to arrive with
+# scikit-learn and pandas, which is luck, not a contract. Found by an
+# external audit, 2026-12-09.
+-e .
+tabulate
+joblib
 # Pinned for reproducibility. Versions current as of 2026-12-04 per docs research.
 # Install:  uv venv --python 3.12 && uv pip install -r requirements.txt
 

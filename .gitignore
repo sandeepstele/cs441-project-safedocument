@@ -69,4 +69,9 @@ venv/
 # findings that matter are written into docs/; the raw notes are working
 # material, not a deliverable.
 research_notes/
-reports/
+# why: ANCHORED. A bare `reports/` matches at any depth, so it silently
+# ignored docs/reports/ -- which line 12 of this file explicitly says is
+# tracked. The identical mistake is already documented above for a bare
+# `models/` that excluded src/safedoc/models/ from 56 commits; it was made
+# again one rule-group later. Found by an external audit, 2026-12-09.
+/reports/

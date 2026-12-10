@@ -60,7 +60,7 @@ personal information. Consequences, from ``CLAUDE.md``:
   gitignored and only the manifest is committed;
 * publish document IDs, paragraph offsets, labels, sha256 checksums and this
   download script -- **never bulk text**;
-* these paragraphs never go into a third-party or hosted API prompt.
+* hosted models may ANNOTATE these paragraphs but never SCORE them, and corpus text never enters an agent prompt (CLAUDE.md, ruled 2026-12-09 in DECISIONS.md R-20; the earlier absolute wording is superseded).
 
 Note that some of this material is pre-redacted by the producing party
 (McKinsey emails carry ``redacted: yes`` with a reason covering personal
