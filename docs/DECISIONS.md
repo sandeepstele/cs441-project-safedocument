@@ -11,6 +11,62 @@ on but cheap to change · `OPEN` needs a human.
 
 ## RULED
 
+### R-44. OPEN: the selected arm may be best only on the criterion it was selected on
+*2026-12-09, post-R-39. Found by session 13 in
+`results/tables/false_alarm_matched_recall.csv` (regenerated 21:56, HEAD
+3556b95); figures verified against that artifact directly. **Needs a paired
+test before it goes in the report.***
+
+At matched recall 0.902 on the frozen slice, `embed+mlp [real-only]` beats
+the selected `tfidf+lr [real-only]` on all three columns:
+
+| | embed+mlp [real-only] | tfidf+lr [real-only] (selected) | overlap |
+|---|---|---|---|
+| precision (test) | **0.499** [0.410, 0.598] | 0.460 [0.375, 0.556] | yes |
+| flag rate, EDGAR public | **0.352** [0.242, 0.447] | 0.470 [0.409, 0.522] | yes, narrowly |
+| flag rate, **internal negatives** | **0.153** [0.122, 0.185] | 0.241 [0.205, 0.278] | **NO** |
+
+**And on the criterion that actually made the selection, the two arms are
+indistinguishable.** Average precision post-fix is 0.720 [0.636, 0.804]
+against 0.698 [0.600, 0.802] — and the paired test was already run and
+already said so: `embed+mlp vs tfidf+lr (real-only)`, ΔAP −0.024,
+[−0.104, 0.052], does not exclude zero.
+
+So the honest statement of the situation is: **the arms tie on the
+threshold-free criterion used to choose between them, and the one not chosen
+is better on the deployment-relevant criterion, cleanly so on the one slice
+that holds register constant.** That is this project's own thesis — that
+within-corpus ranking does not track deployability — applied to its own
+selection decision.
+
+**Why this is OPEN and not a finding yet.** Non-overlapping marginal
+intervals are suggestive but are not the right test: the two arms score the
+**same 518 paragraphs**, so the observations are paired, and the correct
+estimand is a bootstrap on the per-document DIFFERENCE, clustering on
+`doc_id`. Reading marginals as a significance test is exactly the error
+`ap_difference_paired` exists to prevent, and committing it in this
+direction would be no better than committing it in the other. 13 flagged
+this itself rather than claiming the reversal, which is the right call.
+**Requested: paired document bootstrap on the matched-recall difference
+between those two arms, on the internal-negatives slice.** 13 now caches the
+negative-slice scores, so it is arithmetic rather than a refit.
+
+**What will NOT change whatever the paired test says.** The selection stands
+as made. It was pre-declared, made on a threshold-free metric, and made
+before the UCSF slice existed as a measurement; re-choosing the arm now, on a
+slice discovered afterwards, would be selection on the test-adjacent data
+this project spends its whole protocol avoiding. The result of the paired
+test belongs in the limitations as a statement about the CRITERION, not in
+§4 as a new headline.
+
+**Also post-hoc in the strict sense:** this comparison cannot join the Holm
+family. The family was fixed at five pre-declared comparisons before
+unblinding (see `PRE_DECLARED_COMPARISONS`, and R-42 on why a cut entry stays
+in it). Whatever the paired bootstrap returns is reported with an interval
+and an explicit exploratory label, never with an adjusted p-value.
+
+---
+
 ### R-43. FOUND: the lockfile named a scikit-learn the project never ran on
 *2026-12-09, during a dead-code and documentation sweep.*
 
