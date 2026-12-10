@@ -304,6 +304,25 @@ saturating 8.3% of filings outright. So the shortcut we hypothesised exists
 in this project — just not in the arm we selected. Anyone reusing the
 embedding arm should know that.
 
+**The false-alarm rate decomposes, and the larger part is not a genre
+artifact.** EDGAR confounds two properties — its paragraphs are public *and*
+they are formal filing prose — so the 40.8% could have been either. Scoring
+the same arm at the same threshold on 518 UCSF paragraphs that both
+annotators labelled negative holds the register constant: internal
+consulting and pharmaceutical memos, the same genre as the training
+positives. It flags **0.259** [0.222, 0.295]. The intervals do not overlap,
+so roughly 15 of the 40.8 points are register, and treating EDGAR's figure as
+a clean estimate of deployed false alarms overstated it. **The remaining
+quarter is not.** The system flags one in four paragraphs of ordinary
+internal business prose that two independent annotators agreed discloses
+nothing — so the finding is not an artifact of comparing litigation exhibits
+against SEC filings. (Secondary per-document figures are not comparable
+between the two slices: UCSF documents here average 2.4 paragraphs against
+roughly 99 for an EDGAR filing, so silent and saturated fractions are
+dominated by tiny documents. The flag rate and its document bootstrap are the
+robust quantities. Labels are agreement-only, excluding 73 disagreements,
+which biases the set toward easy negatives and makes 0.259 a floor.)
+
 **The fix changes the character of the errors, not merely their count.** The
 `real+edgar` arm disperses at 1.05 and leaves **47.2% of filings entirely
 silent**, against 2.8% for the selected arm. A filter that is quiet on half

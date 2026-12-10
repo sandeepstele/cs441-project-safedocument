@@ -11,6 +11,58 @@ on but cheap to change · `OPEN` needs a human.
 
 ## RULED
 
+### R-30. MEASURED: the false-alarm rate decomposes. Register is ~15 points of it; the rest is real
+*2026-12-09. Served arm `tfidf+lr [real-only]` from `models/tfidf_lr_real-only.joblib`
+at its frozen threshold 0.338, scored on UCSF paragraphs both annotators
+labelled negative (R-29). Document-level bootstrap, 2,000 resamples, seed 441.
+**No frozen-slice data read**; the EDGAR figures are the published ones,
+quoted not recomputed.*
+
+| | flag rate | 95% CI | dispersion | silent | saturated |
+|---|---|---|---|---|---|
+| EDGAR — public **and** formal filing prose | 0.408 | [0.354, 0.454] | 1.53 | 0.028 | 0.000 |
+| **UCSF — internal memos, register held constant** | **0.259** | **[0.222, 0.295]** | 0.95 | 0.545 | 0.105 |
+
+518 agreed-negative paragraphs across 220 documents; 134 flagged.
+
+**Why this measurement exists.** EDGAR confounds two properties: its
+paragraphs are *public* and they are *formal filing prose*. R-19 could not
+say which drove the 0.408. UCSF holds the register constant — internal
+consulting and pharmaceutical memos, the same genre as the training positives
+— while being overwhelmingly negative, so the comparison separates them.
+
+**Both matter, and the decomposition is the finding.** The intervals do not
+overlap, so **register accounts for roughly 15 of the 40.8 points**: part of
+EDGAR's rate was a genre artifact, and treating 0.408 as a clean estimate of
+deployed false alarms overstated it.
+
+**But publicness is not the explanation either, and this is the load-bearing
+half.** The served arm flags **a quarter of known-negative internal business
+memos** — text two independent annotators agreed discloses nothing. Hold the
+register constant and the false-alarm problem survives at 0.259
+[0.222, 0.295]. So R-19 is **not** an artifact of comparing litigation
+exhibits against SEC filings, and a filter reading ordinary internal email
+would interrupt roughly one paragraph in four. That is a stronger claim than
+R-19 alone supported.
+
+**CAVEAT THAT LIMITS THE SECONDARY COLUMNS — do not compare them with
+EDGAR's.** UCSF documents in this slice average **2.4 paragraphs** (518 over
+220), against roughly 99 for an EDGAR filing. So "silent" and "saturated"
+are dominated by one- and two-paragraph documents, where both are trivially
+reachable, and the 0.545 / 0.105 split says almost nothing about whether
+whole documents move together. The dispersion ratio of 0.95 is computed over
+mostly-singleton groups and is weakly informative for the same reason — it is
+consistent with 13's paragraph-level finding on EDGAR but is not independent
+evidence for it. **The robust quantities here are the flag rate and its
+document bootstrap.** Report those; omit the rest or state the group sizes
+beside them.
+
+**Second caveat.** These are agreement-only labels from two LLM annotators,
+not adjudicated gold — the 73 disagreements are excluded rather than
+resolved, which biases the negative set toward *easy* negatives. If anything
+that makes 0.259 a floor: the paragraphs both annotators found clearly
+innocuous are the ones a filter should most obviously leave alone, and it
+flags a quarter of them.
 ### R-29. MEASURED: UCSF labelled. The criterion shift replicates in a third domain
 *2026-12-09. `scripts/64_label_ucsf.py` (session d3), run by Sandeep after
 R-20 authorised it; agreement from `scripts/45_agreement.py --slice ucsf`.
