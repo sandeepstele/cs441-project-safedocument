@@ -154,6 +154,26 @@ expected risk and requires empirical recall of target + 0.9/n — 0.45 points
 of margin at n = 200, less than simply assuming a 3-point margin, despite
 sounding more rigorous.
 
+**One rule governs every threshold in this report, and it was learned the
+hard way.** The operating point is fixed on calibration data and never on the
+test slice. We broke that rule once, in a table built to rank arms at matched
+recall: its thresholds were fitted on the frozen test set's own labels, so
+`recall_test` came out identical to six decimals for all eight learned arms
+— pinned by construction — and was published with a bootstrap interval as
+though it had been estimated. The comparison it supported did not survive
+re-fitting those thresholds on calibration data.
+
+That is the report's own thesis turned on its instruments. The central claim
+is that a within-corpus evaluation cannot see the failure mode that decides
+deployability; the same blindness, pointed at our measurements rather than
+our models, produces a number fixed by construction that invites exactly the
+inference it cannot support. Three concrete changes came out of it: matched
+thresholds moved onto the calibration half, paired differences got their own
+table rather than being read off two marginal intervals, and every run
+manifest now records a parameter beside its realised effect — the split
+fraction next to the row and group counts it produces — so neither can be
+inferred from the other.
+
 ## 3. Data (40 points)
 
 ### Sources and collection
