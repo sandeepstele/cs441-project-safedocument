@@ -287,7 +287,37 @@ before any model was fitted.
 
 ## 4. Experiments and analysis (40 points)
 
-### The result to lead with
+### What is in this section, and what each part concludes
+
+This section is long because the central finding needed three independent
+checks before we were willing to state it. The reading order is deliberate:
+**it opens with the result rather than with the setup**, because the result is
+what changes the recommendation.
+
+| | subsection | what it concludes |
+|---|---|---|
+| **4.1** | The result to lead with | The selected arm flags **34.9%** of known-negative public filings. A within-corpus evaluation cannot see this. |
+| 4.1a | The fix is a register trade | Training on public negatives cuts that to 4.3% and raises false alarms on internal prose **nearly six-fold** (0.137 → 0.809). The obvious fix is a relocation, not an improvement. **R-19's prescription is withdrawn.** |
+| 4.1b | The alternative explanation, tested and rejected | Not document-recognition: dispersion 1.49 against a Bernoulli null, 97% of filing sections mixed. |
+| 4.2 | What the target was worth | The 0.75 precision target was unreachable by any published method on comparable data, before any of our numbers. |
+| 4.3 | Primary metric | F2 at a calibrated threshold, with AP for threshold-free ranking. |
+| **4.4** | Headline result | Recall **0.862** [0.806, 0.917] at precision **0.484**; AP **0.720**. The precision target is missed by every arm. |
+| 4.5 | A measurement, not a certification | The slice can measure recall but cannot establish the 0.90 floor at conventional confidence. |
+| 4.6 | Leakage sensitivity | Removing residual markers costs 0.03–0.05 and changes no ranking. |
+| 4.7 | Statistical protocol | Document-level bootstrap, randomization tests, Holm. Design effect **2.56**, effective n **147 of 376**. |
+| 4.8 | Shortcut diagnostics | Run before the freeze. Length is the one probe that fires. |
+| 4.9 | Per-category recall | Reported per category because pooling hides the weak ones. |
+| 4.10 | Per-source precision | Never pooled across sources; the lift is not uniform. |
+| 4.11 | Inter-annotator agreement | κ 0.508, and what that does and does not license. |
+| 4.11a | A threshold difference, not label noise | 96.3% of disagreements run one direction; κ reaches 93.3% of its attainable maximum. The annotators differ in *where* they draw the line, not in reliability. |
+| 4.12 | The precision ceiling, tightened | Three method generations on one real corpus show no movement; the prevalence identity bounds what precision can mean here. |
+
+**The two results to read if you read nothing else** are 4.1 (the false-alarm
+rate a within-corpus evaluation cannot see) and 4.1a (the obvious fix for it
+makes the deployment-relevant error worse). Everything else either supports
+those or bounds how far they can be pushed.
+
+### 4.1 The result to lead with
 
 **At the operating point this project selected, the system flags 34.9% of
 ordinary public SEC filing paragraphs as confidential** — 95% CI
@@ -313,7 +343,7 @@ eight, to 4.3%** [0.025, 0.066] — and the internal table ranks that arm
 A reader with only the frozen internal table picks the arm that is eight times
 worse at the actual task. That is what this report is about.
 
-#### The fix is a register trade, not better detection — and we nearly recommended it
+#### 4.1a The fix is a register trade, not better detection — and we nearly recommended it
 
 **This correction came from an external audit and it changes the
 recommendation, so it is stated before anything is built on the 4.2%.** The
@@ -448,7 +478,7 @@ not exist when it was made.
 All three estimators rest on 12 or 36 clusters, where percentile-bootstrap
 coverage is poor; that caveat matters more than which interval is quoted.
 
-#### The obvious alternative explanation, tested and rejected
+#### 4.1b The obvious alternative explanation, tested and rejected
 
 A 34.9% flag rate on a new document genre invites a deflationary reading: the
 model never learned paragraphs at all, it learned to recognise *documents*,
@@ -561,7 +591,7 @@ fetching corpora until one flattered the model. And the pre-declared
 comparison stands exactly as reported — it was internally valid and it
 measured the wrong thing for deployment, which is a different criticism.
 
-### What the target was worth, before any of our numbers
+### 4.2 What the target was worth, before any of our numbers
 
 The project's stated goal was recall >= 0.90 at precision >= 0.75, on
 paragraphs. **No published result on real hand-labelled paragraphs reaches
@@ -596,7 +626,7 @@ intervals, a declared threshold rule, and the labelling agreement reported
 beside it. Published work measures this on synthetic data, on a single
 custodian, or not at all.
 
-### Primary metric
+### 4.3 Primary metric
 
 **Declared after the results were seen, and the record says so.** F2 was
 pre-declared: `significance.PRE_DECLARED_COMPARISONS` is in the tree from
@@ -618,7 +648,7 @@ mix separates on average precision and not on F2 at the threshold.
 
 The floor-pair is still reported against every arm, as the original target.
 
-### Headline result
+### 4.4 Headline result
 
 Frozen test slice: **1,100 paragraphs, 242 documents, 376 positive
 (prevalence 34.2%)**, digest `c7aa27d9b906`. Thresholds fixed on real
@@ -766,7 +796,7 @@ Report each slice separately with prevalence beside every rate. Slices are
 never pooled: precision moves mechanically with the class ratio, and
 §"Per-source" below is what happens when that rule is ignored.
 
-### State the headline as a measurement, not a certification
+### 4.5 State the headline as a measurement, not a certification
 
 At the **planning** stage, claiming recall ≥ 0.90 at one-sided 95% on an
 expected 150 positives required a measured 0.947, and at ρ = 0.3 effective n
@@ -803,7 +833,7 @@ bootstrap carries dependence that a single ICC cannot express; where they
 disagree, the figure derived from the published interval is the defensible
 one.
 
-### Leakage sensitivity: does the result rest on residual markers?
+### 4.6 Leakage sensitivity: does the result rest on residual markers?
 
 It does not, and this is measured rather than argued. Production-ID residue
 survives the cleaning in **52 of the 1,100** frozen test paragraphs, where
@@ -831,7 +861,7 @@ past them, and nothing in the pipeline ever checked whether cleaning removed
 too *little* — the over-stripping audit only checks the opposite direction.
 That asymmetry is the real finding here.
 
-### Statistical protocol
+### 4.7 Statistical protocol
 
 Document-level bootstrap for every headline interval: **10,000 resamples** for
 the training-mix and per-category tables this section quotes
@@ -923,7 +953,7 @@ difference. The protocol predicted this from simulation before the data
 existed; this is the same failure on real data, and it belongs in the report
 as a figure.
 
-### Shortcut diagnostics — run before the freeze
+### 4.8 Shortcut diagnostics — run before the freeze
 
 | Probe | Result | Reading |
 |---|---|---|
@@ -959,7 +989,7 @@ leak. **The Bates leak is not closed**: 27 of the 1,100 frozen test
 paragraphs (2.5%) still carry a production ID and are 96.3% confidential
 against 32.6% for the rest. See limitation 21.
 
-### Per-category recall
+### 4.9 Per-category recall
 
 Best arm, frozen slice, document-bootstrap intervals, raw counts beside every
 rate. Descriptive and deliberately **not** Holm-corrected.
@@ -987,7 +1017,7 @@ all seven are caught in every resample. That is a degenerate interval, not a
 perfect classifier. The row stays because dropping a category for being
 inconvenient is worse than showing why it is uninformative.
 
-### Per-source precision, and why slices are never pooled
+### 4.10 Per-source precision, and why slices are never pooled
 
 | Source | Prevalence | Precision | Recall | Precision / own floor |
 |---|---|---|---|---|
@@ -1009,7 +1039,7 @@ The methodological point generalises and is worth stating: a precision
 compared across slices of different prevalence is not a comparison at all
 without the floor printed beside it.
 
-### Inter-annotator agreement
+### 4.11 Inter-annotator agreement
 
 Reported from the **human-human** sample only. Agreement between two LLM
 annotators at temperature 0 is not a reliability coefficient — two
@@ -1018,7 +1048,7 @@ reported separately as a consistency check. Expect human κ of 0.6-0.7;
 trained professionals on a comparable task reached 0.67, and **above 0.75
 would be a red flag** for construct collapse.
 
-### The annotator disagreement is a threshold difference, not label noise
+#### 4.11a The annotator disagreement is a threshold difference, not label noise
 
 This reframes the project's weakest-looking statistic, and it is the single
 most useful thing the audit produced.
@@ -1057,7 +1087,7 @@ and simulated (Boguslav & Cohen 2017; Richie, Grover & Tsui 2022, which shows mo
 can exceed inter-annotator agreement). The ceiling argument rests on the
 prevalence identity and the flat empirical frontier below, not on kappa.
 
-### The precision ceiling claim, tightened
+### 4.12 The precision ceiling claim, tightened
 
 The claim is that **no published result on real documents reaches recall >= 0.90
 with precision >= 0.75 at paragraph or passage level by automatic
