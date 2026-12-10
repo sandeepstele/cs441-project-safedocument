@@ -59,6 +59,15 @@ from safedoc.eval.significance import (
     minimum_detectable_difference,
 )
 from safedoc.models.embed_mlp import SeedAveragedMLP, class_weights, encode
+from safedoc.models.finetune import (
+    BATCH_SIZE,
+    MAX_LENGTH,
+    N_SEEDS,
+    STEP_BUDGET,
+    FineTunedEncoder,
+    TruncationView,
+    epochs_for,
+)
 from safedoc.models.keyword import (
     ANY_MARKER_THRESHOLD,
     FIXED_THRESHOLD,
@@ -104,6 +113,25 @@ def main() -> int:
     parser.add_argument("--real-train-fraction", type=float, default=0.5,
                         help="share of labelled validation documents used for "
                              "training in the real-only and mixed arms")
+    # why: ON by default, because the fine-tune is part of the harness now and
+    # a default run whose tables silently omit a family is the stale-figure
+    # failure this project keeps hitting. The flag exists because the family
+    # costs roughly 40 minutes against 5 for everything else combined, so an
+    # iteration on any OTHER part of this script should not pay for it. Which
+    # way it ran is recorded in the manifest.
+    parser.add_argument("--no-finetune", dest="finetune", action="store_false",
+                        help="skip the fine-tuned encoder family (saves ~40 min)")
+    # why: exposed so a smoke test of this code path costs seconds instead of
+    # 40 minutes. Any value other than the module defaults makes the run a
+    # SMOKE TEST and not a reportable one -- three seeds and three epochs are
+    # what the numbers in the report are produced with, and the manifest
+    # records what was actually used so an under-trained run cannot be mistaken
+    # for the real one.
+    parser.add_argument("--finetune-seeds", type=int, default=N_SEEDS)
+    parser.add_argument("--finetune-steps", type=int, default=STEP_BUDGET,
+                        help="optimiser steps per member; epochs are derived "
+                             "per arm from this so every arm gets a comparable "
+                             "amount of optimisation")
     args = parser.parse_args()
 
     synth = schema.read(PROCESSED / "synthetic_train.parquet")
@@ -163,10 +191,12 @@ def main() -> int:
         arms["real+edgar [exploratory]"] = pd.concat(
             [real_train, edgar_train], ignore_index=True)
         print(f"edgar train        {len(edgar_train):,} public negatives "
-              f"({edgar_train['group_id'].nunique()} companies)")
+              f"({edgar_train['company_id'].nunique()} companies, "
+              f"{edgar_train['doc_id'].nunique()} filing sections)")
 
     metrics, scored_frames, thresholds = [], {}, {}
     fitted_models: dict = {}
+    clip_report: dict = {}
 
     # Baselines, trained on nothing in particular, reported once.
     for name, model in (("all-positive", AllPositive()), ("all-negative", AllNegative()),
@@ -225,13 +255,61 @@ def main() -> int:
         is_real = (train_df["source"] != "synthetic").to_numpy()
         weights = class_weights(y, real_mask=is_real)
 
-        for family, fitted, scorer in (
+        # why: a LIST built conditionally rather than the tuple literal this
+        # used to be, for two reasons that are both about the fine-tune: it is
+        # optional (--no-finetune), and it is fitted ONCE and scored TWICE,
+        # so the fitted object has to be bound before the entries that share
+        # it. The loop body below is unchanged, and the two pre-declared
+        # families are still constructed exactly as they were -- which is what
+        # keeps the frozen three-arm comparison bit-identical.
+        families = [
             ("tfidf+lr", build_model(seed=SEED).fit(X, y), None),
             ("embed+mlp",
              SeedAveragedMLP(seed=SEED).fit(encode(X, encoder=args.encoder), y,
                                             sample_weight=weights),
              args.encoder),
-        ):
+        ]
+        if args.finetune:
+            n_ep = epochs_for(len(X), BATCH_SIZE, args.finetune_steps)
+            steps = (len(X) // BATCH_SIZE + 1) * n_ep
+            print(f"  fine-tuning {args.encoder} on {arm}: {len(X):,} rows, "
+                  f"{int(y.sum())} positive, {args.finetune_seeds} seeds x "
+                  f"{n_ep} epochs = {steps} steps/seed", flush=True)
+            # why: the SAME `weights` the MLP head gets, so class balancing and
+            # the real-paragraph up-weighting are identical across families and
+            # a gap between them is not a weighting artifact.
+            ft = FineTunedEncoder(encoder=args.encoder, seed=SEED,
+                                  n_seeds=args.finetune_seeds,
+                                  step_budget=args.finetune_steps).fit(
+                X, y, sample_weight=weights)
+            clip_report[arm] = {
+                "train_rows": int(len(X)),
+                "train_rows_clipped_fraction": float(ft.train_clipped_fraction_),
+                "epochs": int(ft.epochs_used_),
+                "steps_per_seed": int(ft.steps_per_member_),
+                "final_epoch_loss_per_seed": [round(v, 4) for v in ft.final_loss_],
+            }
+            families.append((f"finetune+{args.encoder}", ft, None))
+            # why: two truncation ABLATIONS, from the same weights and seeds,
+            # so any gap is attributable to the context-window policy alone
+            # with model, data and threshold procedure held fixed. They are
+            # here for every arm rather than only the best one because the
+            # cost is inference-only and the per-arm penalties differ -- the
+            # synthetic arm's rows never clip at all, so it is the control
+            # where all three policies must agree.
+            # why: head+tail is included because it is the policy that WON the
+            # only controlled comparison in the literature (Sun et al. 2019
+            # measured it ahead of max-pooling on IMDb and Sogou), and the
+            # windowing choice here was made against that evidence on the
+            # grounds that our truncation is label-confounded and theirs was
+            # not. Running the rival policy is how that reasoning gets tested
+            # rather than merely asserted.
+            families.append((f"finetune+{args.encoder} head{MAX_LENGTH}",
+                             TruncationView(ft, mode="head"), None))
+            families.append((f"finetune+{args.encoder} headtail{MAX_LENGTH}",
+                             TruncationView(ft, mode="head_tail"), None))
+
+        for family, fitted, scorer in families:
             name = f"{family} [{arm}]"
             fitted_models[name] = fitted
 
@@ -276,13 +354,107 @@ def main() -> int:
     print()
     print(intervals.to_string(index=False))
 
+    # Seed variance of the fine-tuned family, reported rather than averaged away.
+    #
+    # why: this table decides whether the fine-tune result MEANS anything. The
+    # effect under test -- a transformer's edge over a linear baseline at this
+    # data scale -- is a 2-3 point effect, and Zhang et al. (ICLR 2021) measure
+    # a seed-induced std of 1.4-4.2 F1 at 1,000 examples over 20 seeds. If the
+    # spread across our five members is of the same order as the gap to
+    # tfidf+lr, then the gap is not resolvable with this many seeds and the
+    # honest report says so instead of quoting the ensemble point estimate.
+    #
+    # why: computed on the WINDOWED arm only, and at that arm's own frozen
+    # threshold. The ensemble is the arm, so the per-member figures are a
+    # dispersion diagnostic for it and not five competing candidates -- Zhang
+    # et al. show that choosing among seeds on validation makes expected test
+    # performance worse, so no member is ever promoted.
+    if args.finetune:
+        seed_rows = []
+        y_true = test["label"].astype(int).to_numpy()
+        test_texts = test["text"].astype(str).tolist()
+        for name in sorted(fitted_models):
+            fm = fitted_models[name]
+            if not isinstance(fm, FineTunedEncoder):
+                continue
+            tau = thresholds[name]
+            per = fm.member_row_scores(test_texts, mode="windows")
+            aps, f2s = [], []
+            for row in per:
+                aps.append(float(average_precision_score(y_true, row)))
+                pred = (row >= tau).astype(int)
+                tp = int(((pred == 1) & (y_true == 1)).sum())
+                fp = int(((pred == 1) & (y_true == 0)).sum())
+                fn = int(((pred == 0) & (y_true == 1)).sum())
+                prec = tp / (tp + fp) if (tp + fp) else 0.0
+                rec = tp / (tp + fn) if (tp + fn) else 0.0
+                f2s.append(fbeta(prec, rec, beta=2.0))
+            ens = next((m for m in metrics if m.model == name), None)
+            seed_rows.append({
+                "model": name, "n_seeds": len(per),
+                "epochs": int(fm.epochs_used_),
+                "steps_per_seed": int(fm.steps_per_member_),
+                # why: `average_precision` is None on a single-class slice
+                # (SliceMetrics declares it float | None). The frozen test
+                # slice is never single-class, so this guard never fires here
+                # -- it is present because an unguarded float(None) would
+                # crash the seed-variance block at the very end of a
+                # 90-minute run, after every expensive step had succeeded.
+                "ap_ensemble": (float(ens.average_precision)
+                                if ens is not None
+                                and ens.average_precision is not None
+                                else float("nan")),
+                "ap_seed_mean": float(np.mean(aps)),
+                "ap_seed_sd": float(np.std(aps, ddof=1)) if len(aps) > 1 else 0.0,
+                "ap_seed_min": float(np.min(aps)), "ap_seed_max": float(np.max(aps)),
+                "f2_ensemble": (float(ens.f2) if ens else float("nan")),
+                "f2_seed_mean": float(np.mean(f2s)),
+                "f2_seed_sd": float(np.std(f2s, ddof=1)) if len(f2s) > 1 else 0.0,
+                "f2_seed_min": float(np.min(f2s)), "f2_seed_max": float(np.max(f2s)),
+            })
+        if seed_rows:
+            seed_table = pd.DataFrame(seed_rows)
+            save_table(seed_table, "finetune_seed_variance",
+                       caption="Per-seed spread of the fine-tuned arms on the "
+                               "frozen test slice, at each arm's own threshold. "
+                               "The ensemble mean is the arm; these columns say "
+                               "whether a gap of the reported size is resolvable "
+                               "with this many seeds. No seed is ever selected.")
+            print("\nFINE-TUNE SEED VARIANCE (the ensemble is the arm; "
+                  "spread says whether the gap is resolvable)")
+            print(seed_table.round(3).to_string(index=False))
+
     # Per-category recall for the best arm. This is the U-4 replacement
     # experiment: descriptive, deliberately NOT Holm-corrected, with raw
     # counts beside every rate so a reader can see how thin a cell is.
     # why: `personnel` has 7 positives in the whole slice, so its rate moves
     # by 0.14 per paragraph and must not be read as a per-category ranking.
-    trained = [m for m in metrics if "[" in m.model]
+    # why: `best` is chosen among the PRE-DECLARED families and arms only, and
+    # this guard is load-bearing. `best` does not just label a table -- it
+    # selects the frame behind per_category_results, per_category_intervals,
+    # per_source_results and the whole detectable_difference / design-effect
+    # block (R-10), and it decides which model is persisted as the demo's
+    # served arm. Without the filter, an EXPLORATORY family added after the
+    # test set was unblinded could win on AP and silently rewrite those
+    # frozen, already-reported numbers from a post-hoc arm. That would be
+    # undetectable in the diff of any single table.
+    # why: the exploratory set is `real+edgar` (arm, added post-unblinding) and
+    # every `finetune+*` row (family, added post-unblinding). Their results are
+    # reported in full beside the others; they are simply not eligible to
+    # become the arm that defines the headline's derived tables.
+    EXPLORATORY_MARKERS = ("[exploratory]", "finetune+")
+    trained = [m for m in metrics if "[" in m.model
+               and not any(k in m.model for k in EXPLORATORY_MARKERS)]
     best = max(trained or metrics, key=lambda m: m.average_precision).model
+    exploratory_best = max(
+        (m for m in metrics if any(k in m.model for k in EXPLORATORY_MARKERS)),
+        key=lambda m: m.average_precision, default=None)
+    if exploratory_best is not None and exploratory_best.average_precision > \
+            max(m.average_precision for m in trained or metrics):
+        print(f"\nNOTE: exploratory arm {exploratory_best.model} has the "
+              f"highest AP ({exploratory_best.average_precision:.3f}) of any "
+              f"arm, above the best pre-declared arm. It is reported but is "
+              f"NOT eligible to define the derived tables or the demo model.")
     print(f"\nPER-CATEGORY, best arm by average precision: {best}")
     cats = by_category(scored_frames[best], threshold=thresholds[best], model=best)
     save_table(cats, "per_category_results",
@@ -340,7 +512,7 @@ def main() -> int:
     # why: this is the measurement the project has never had. Every negative
     # in the headline comes from the same exhibit documents as the positives,
     # so nothing until now said how often the system fires on text that is
-    # simply public. 3,585 paragraphs of real 2025-26 SEC filings at a TRUE
+    # simply public. 3,576 paragraphs of real 2025-26 SEC filings at a TRUE
     # PREVALENCE OF ZERO answer it with no label decisions and no
     # adjudication: every flag is a false alarm by construction.
     #
@@ -351,48 +523,247 @@ def main() -> int:
     # why: reported as a FLAG RATE, never as precision. At zero prevalence
     # precision is undefined (no true positives are possible) and recall has
     # no denominator. This table is never pooled with a labelled slice.
+    # why: ONE scoring path, used by both all-negative slices below. It was
+    # inline in the EDGAR block and is extracted here because a second slice
+    # now needs it: two copies of this dispatch would be two places for an arm
+    # to be scored differently, and the whole point of the second slice is that
+    # its numbers are comparable with the first's.
+    def _score_on(name, frame):
+        """Positive-class score for one model on an arbitrary frame.
+
+        Args:
+            name: A key of `thresholds` / `scored_frames`.
+            frame: Rows carrying a `text` column.
+
+        Returns:
+            float array of shape (len(frame),), or None when `name` is not a
+            model this function can reconstruct.
+        """
+        texts = frame["text"].astype(str).tolist()
+        if name == "length-only":
+            return _length_score(frame)
+        if name in fitted_models:
+            fm = fitted_models[name]
+            # why: the encoder branch keys on "embed" in the NAME. The
+            # fine-tuned family takes raw text, so it must not match here --
+            # which it does not, because its names begin "finetune+".
+            return (fm.predict_proba(encode(texts, encoder=args.encoder))[:, 1]
+                    if "embed" in name else fm.predict_proba(texts)[:, 1])
+        base = {"all-positive": AllPositive(), "all-negative": AllNegative(),
+                "keyword-rule": KeywordRule()}.get(name)
+        if base is None:
+            return None
+        return base.fit(texts).predict_proba(texts)[:, 1]
+
     edgar_test_path = PROCESSED / "edgar_test.parquet"
     if edgar_test_path.exists():
         pub = schema.read(edgar_test_path)
         fa_rows = []
         for name in sorted(scored_frames):
             tau = thresholds[name]
-            texts = pub["text"].astype(str).tolist()
-            if name == "length-only":
-                sc = _length_score(pub)
-            elif name in fitted_models:
-                fm = fitted_models[name]
-                sc = (fm.predict_proba(encode(texts, encoder=args.encoder))[:, 1]
-                      if "embed" in name else fm.predict_proba(texts)[:, 1])
-            else:
-                base = {"all-positive": AllPositive(), "all-negative": AllNegative(),
-                        "keyword-rule": KeywordRule()}.get(name)
-                if base is None:
-                    continue
-                sc = base.fit(texts).predict_proba(texts)[:, 1]
+            sc = _score_on(name, pub)
+            if sc is None:
+                continue
             flagged = int((sc >= tau).sum())
             frame = pub.assign(score=sc, pred=(sc >= tau).astype(int))
+            # why: resampled on COMPANY, not on doc_id. This is a correction,
+            # found by external audit 2026-12-09 and verified here: the EDGAR
+            # slice has 36 distinct doc_ids and 36 group_ids but only **12
+            # distinct companies**, because it is 12 firms x 3 sections
+            # (Item 1 Business, Item 1A Risk Factors, Item 7 MD&A) OF THE SAME
+            # 10-K. Three sections of one filing are not independent draws --
+            # same firm, same year, same drafting team, same counsel -- so
+            # resampling 36 sections as independent clusters understates the
+            # variance, and every EDGAR interval published before this change
+            # was too narrow.
+            # why: `company_id` already exists on the shard and was simply
+            # unused here. `group_id` is the anti-leakage key for SPLITTING and
+            # is per-section; the cluster unit for an INTERVAL is a different
+            # question, which is exactly the distinction document_bootstrap's
+            # own docstring warns about.
+            # why: the consequence is disclosed rather than hidden -- 12
+            # clusters is very few. A percentile bootstrap over 12 units is
+            # wide and its coverage is approximate, so these intervals state
+            # the slice's real resolution instead of borrowing precision from a
+            # clustering that does not hold. The flag RATES are unaffected;
+            # only their intervals move.
             ci = bs.document_bootstrap(
                 frame, lambda d: float((d["pred"] == 1).mean()),
-                n_resamples=N_RESAMPLES)
+                doc_col="company_id", n_resamples=N_RESAMPLES)
+
+            # Is the arm classifying PARAGRAPHS, or recognising DOCUMENTS?
+            #
+            # why: 205 of the 242 frozen test documents are entirely one class
+            # (43% of paragraphs), and 72 of 81 val_real documents likewise, so
+            # an arm can score well by learning document-level register rather
+            # than paragraph content -- and a 22.7M-parameter fine-tune will
+            # find that route faster than a bag of words did. On a slice of a
+            # WHOLE NEW GENRE at true prevalence zero, that route has a
+            # signature: flags arrive all-or-nothing per document rather than
+            # scattered across paragraphs. This is a candidate mechanism for
+            # R-19, and a better one than the AP delta.
+            #
+            # why: the comparison needs a NULL, because per-document rates vary
+            # even under independence. Under independent Bernoulli(p) within a
+            # document of n_i paragraphs the per-document rate has variance
+            # p(1-p)/n_i, so the expected spread across documents is the root
+            # of its mean. The ratio of observed to expected spread is a
+            # design effect for the flag rate: 1.0 means paragraph-by-paragraph
+            # decisions, and large values mean whole documents move together.
+            #
+            # why: computed for EVERY arm, not just the fine-tuned ones. A
+            # dispersion ratio is only interpretable against what the existing
+            # arms already do, and the trivial baselines pin the scale -- an
+            # all-positive arm is perfectly clustered by construction.
+            # why: measured per FILING SECTION and also per COMPANY, with
+            # column names that say which. The two answer different questions:
+            # a 10-K's Business, Risk Factors and MD&A sections are distinct
+            # genres, so section-level dispersion asks "does this arm fire on
+            # whole genres", while company-level asks "does it fire on whole
+            # firms". An earlier version of this block called sections
+            # "documents" -- the same conflation that made the intervals too
+            # narrow.
+            rate = flagged / len(pub)
+            _disp = {}
+            for _key in ("doc_id", "company_id"):
+                _agg = frame.groupby(_key, observed=True)["pred"].agg(
+                    ["mean", "size"])
+                _obs = float(_agg["mean"].std(ddof=0))
+                _exp = float(np.sqrt(np.mean(
+                    rate * (1.0 - rate) / _agg["size"].to_numpy())))
+                _disp[_key] = (_obs, _exp, _agg["mean"].to_numpy())
+            obs_sd, exp_sd, doc_rate = _disp["doc_id"]
+            co_obs_sd, co_exp_sd, _ = _disp["company_id"]
+            # why: 0.02 and 0.98 rather than exactly 0 and 1, so a single
+            # stray paragraph in a 200-paragraph filing does not move a
+            # section out of the "silent" bucket.
             fa_rows.append({
                 "model": name, "threshold": float(tau),
-                "n_paragraphs": len(pub), "n_documents": pub["doc_id"].nunique(),
+                "n_paragraphs": len(pub),
+                "n_companies": int(pub["company_id"].nunique()),
+                "n_filing_sections": int(pub["doc_id"].nunique()),
+                "ci_cluster_unit": "company",
                 "n_flagged": flagged,
-                "flag_rate": flagged / len(pub),
-                "flag_rate_ci": f"[{ci['low']:.3f}, {ci['high']:.3f}]"})
+                "flag_rate": rate,
+                "flag_rate_ci": f"[{ci['low']:.3f}, {ci['high']:.3f}]",
+                "section_rate_sd": obs_sd,
+                "section_rate_sd_if_independent": exp_sd,
+                "section_dispersion_ratio": (obs_sd / exp_sd if exp_sd > 0
+                                             else float("nan")),
+                "company_dispersion_ratio": (co_obs_sd / co_exp_sd
+                                             if co_exp_sd > 0 else float("nan")),
+                "sections_silent_frac": float((doc_rate <= 0.02).mean()),
+                "sections_saturated_frac": float((doc_rate >= 0.98).mean()),
+                "sections_mixed_frac": float(((doc_rate > 0.02)
+                                              & (doc_rate < 0.98)).mean())})
         fa = pd.DataFrame(fa_rows)
         save_table(fa, "false_alarm_public",
                    caption=f"Flag rate on {len(pub):,} SEC EDGAR filing "
-                           f"paragraphs from {pub['group_id'].nunique()} "
-                           f"companies, TRUE PREVALENCE ZERO, at the same "
-                           f"frozen thresholds as the headline. Every flag is "
-                           f"a false alarm. Precision and recall are undefined "
-                           f"here and deliberately absent; never pool this "
-                           f"slice with a labelled one.")
+                           f"paragraphs from {pub['company_id'].nunique()} "
+                           f"companies ({pub['doc_id'].nunique()} filing "
+                           f"sections: Item 1, Item 1A and Item 7 of each "
+                           f"10-K), TRUE PREVALENCE ZERO, at the same frozen "
+                           f"thresholds as the headline. Every flag is a false "
+                           f"alarm. Precision and recall are undefined here "
+                           f"and deliberately absent; never pool this slice "
+                           f"with a labelled one. Intervals resample "
+                           f"COMPANIES, not sections -- three sections of one "
+                           f"10-K are not independent -- so they rest on "
+                           f"{pub['company_id'].nunique()} clusters and are "
+                           f"correspondingly wide.")
         print(f"\nFALSE ALARM RATE on public filings ({len(pub):,} paragraphs, "
-              f"prevalence 0)")
-        print(fa.to_string(index=False))
+              f"{pub['company_id'].nunique()} companies, "
+              f"{pub['doc_id'].nunique()} sections, prevalence 0; "
+              f"intervals clustered on COMPANY)")
+        print(fa[["model", "threshold", "n_flagged", "flag_rate",
+                  "flag_rate_ci"]].to_string(index=False))
+        print(f"\nDISPERSION of those flags across "
+              f"{pub['doc_id'].nunique()} filing sections and "
+              f"{pub['company_id'].nunique()} companies. A ratio near 1 means "
+              f"paragraph-level decisions; a large ratio with most sections "
+              f"silent or saturated means the arm is recognising whole "
+              f"documents rather than paragraphs.")
+        print(fa[["model", "flag_rate", "section_rate_sd",
+                  "section_rate_sd_if_independent", "section_dispersion_ratio",
+                  "company_dispersion_ratio", "sections_silent_frac",
+                  "sections_mixed_frac",
+                  "sections_saturated_frac"]].round(3).to_string(index=False))
+
+    # The REGISTER-CONTROLLED false-alarm slice.
+    #
+    # why: the EDGAR slice confounds two things -- "public" and "formal SEC
+    # filing prose". Scoring the served arm on UCSF paragraphs that two
+    # independent annotators both marked negative holds the register roughly
+    # constant (internal business memos, the same genre as the positives) while
+    # staying overwhelmingly negative, and it put the served arm at 0.259
+    # [0.222, 0.295] against EDGAR's 0.408 [0.354, 0.454] -- non-overlapping,
+    # so roughly 15 of those 40.8 points are a genre artifact. Measured by
+    # session 05; this block extends the same measurement to EVERY arm,
+    # including the fine-tuned family, because the question it answers for the
+    # fine-tune is the one that matters: is a stronger model's higher false
+    # alarm rate genre-driven, or real?
+    #
+    # why: UCSF is safe to score and this is not a backdoor into training data.
+    # O-7 records that UCSF is collected and never trained on, and no arm here
+    # includes it -- the arms are synthetic, val_real exhibits and EDGAR.
+    #
+    # why: flag rate and its document bootstrap ONLY. No dispersion columns,
+    # deliberately: UCSF documents average about 2.4 paragraphs against roughly
+    # 99 for an EDGAR filing, so silent/saturated fractions and a dispersion
+    # ratio here would be dominated by near-singleton clusters and would NOT be
+    # comparable with the EDGAR figures. Reporting them would invite exactly
+    # that comparison.
+    ucsf_path = PROCESSED / "paragraphs_ucsf.parquet"
+    if ucsf_path.exists():
+        ucsf = schema.read(ucsf_path)
+        # why: agreement-only negatives, which is what makes the register
+        # control meaningful -- and also what makes this a FLOOR rather than a
+        # point estimate, because excluding the 73 disagreements biases the
+        # negative set toward easy negatives.
+        neg = ucsf[(ucsf["label"] == 0)
+                   & (ucsf["label_source"] == "annotator_agreement")].copy()
+        if len(neg):
+            reg_rows = []
+            for name in sorted(scored_frames):
+                tau = thresholds[name]
+                sc = _score_on(name, neg)
+                if sc is None:
+                    continue
+                flagged = int((sc >= tau).sum())
+                rframe = neg.assign(score=sc, pred=(sc >= tau).astype(int))
+                ci = bs.document_bootstrap(
+                    rframe, lambda d: float((d["pred"] == 1).mean()),
+                    n_resamples=N_RESAMPLES)
+                reg_rows.append({
+                    "model": name, "threshold": float(tau),
+                    "n_paragraphs": int(len(neg)),
+                    "n_documents": int(neg["doc_id"].nunique()),
+                    "n_flagged": flagged,
+                    "flag_rate": flagged / len(neg),
+                    "flag_rate_ci": f"[{ci['low']:.3f}, {ci['high']:.3f}]"})
+            reg = pd.DataFrame(reg_rows)
+            save_table(reg, "false_alarm_register_controlled",
+                       caption=f"Flag rate on {len(neg):,} UCSF paragraphs that "
+                               f"TWO independent annotators both labelled "
+                               f"negative, from {neg['doc_id'].nunique()} "
+                               f"documents, at the same frozen thresholds as "
+                               f"the headline. These are internal business "
+                               f"memos, so this holds REGISTER constant where "
+                               f"the EDGAR slice does not -- the difference "
+                               f"between the two tables separates 'flags "
+                               f"public prose' from 'flags formal filing "
+                               f"prose'. A FLOOR, not a point estimate: "
+                               f"agreement-only labels exclude the 73 "
+                               f"disagreements and so bias the negative set "
+                               f"toward easy negatives. Dispersion columns are "
+                               f"deliberately absent (about 2.4 paragraphs per "
+                               f"document here against ~99 per EDGAR filing, so "
+                               f"they would not be comparable).")
+            print(f"\nREGISTER-CONTROLLED FALSE ALARM RATE "
+                  f"({len(neg):,} agreement-negative UCSF paragraphs, "
+                  f"{neg['doc_id'].nunique()} documents; a FLOOR)")
+            print(reg[["model", "threshold", "n_flagged", "flag_rate",
+                       "flag_rate_ci"]].to_string(index=False))
 
     # Leakage sensitivity: does residual production-ID text carry the result?
     #
@@ -689,6 +1060,75 @@ def main() -> int:
                        "(fixed by definition) and the keyword rule (hand-set "
                        "at 'any marker present'; see ANY_MARKER_THRESHOLD).")
 
+    # Context-window exposure per slice: the figures behind E-6.
+    #
+    # why: computed HERE, by the script that writes a manifest, rather than in
+    # the ad-hoc command that first found it. E-6's numbers (253 of 1,100 test
+    # rows clipped; 0.617 positive among them against 0.260) were originally
+    # produced interactively, which under rule 6 makes them untraceable -- a
+    # figure in the report with no script and no commit behind it. This block
+    # is the fix, and it costs one tokenizer pass and no model forward.
+    #
+    # why: the limit comes from SentenceTransformer's own `max_seq_length`, read
+    # off the loaded object rather than assumed. all-MiniLM-L6-v2 reports
+    # max_position_embeddings 512 and model_max_length 512, so nothing in the
+    # model's metadata reveals the 256 cap that `embed_mlp.encode` has in fact
+    # been applying to every published embed+mlp number.
+    #
+    # why: reported per slice and NOT as one headline percentage, because the
+    # point of E-6 is the CONTRAST between the half that fixes the threshold
+    # and the slice it is applied to -- 11.0% of calibration rows clipped
+    # against 23.0% of test rows, and a clipped/unclipped prevalence ratio of
+    # about 20 on calibration against 2.4 on test. A single pooled figure would
+    # destroy the finding.
+    clip_stats = {}
+    try:
+        from sentence_transformers import SentenceTransformer
+        from transformers import AutoTokenizer
+
+        from safedoc.models.embed_mlp import ENCODERS
+        _name = ENCODERS[args.encoder]
+        _limit = int(SentenceTransformer(_name).max_seq_length)
+        _tok = AutoTokenizer.from_pretrained(_name)
+        for _sl, _frame in (("calibration", calib), ("real_train", real_train),
+                            ("test_real_internal", test)):
+            _n = np.array([len(_tok(t, add_special_tokens=True)["input_ids"])
+                           for t in _frame["text"].astype(str)])
+            _y = _frame["label"].astype(int).to_numpy()
+            _clip = _n > _limit
+            clip_stats[_sl] = {
+                "rows": int(len(_frame)),
+                "clipped": int(_clip.sum()),
+                "clipped_fraction": float(_clip.mean()),
+                # why: "tokens reaching the encoder", never a per-paragraph
+                # average. It is tail-driven -- the calibration half's figure
+                # is dominated by a few enormous paragraphs, including the
+                # 59,399-word row in val_real -- so the phrasing is part of
+                # the measurement.
+                "tokens_reaching_encoder_fraction": float(
+                    np.minimum(_n, _limit).sum() / _n.sum()) if _n.sum() else float("nan"),
+                "prevalence_clipped": (float(_y[_clip].mean()) if _clip.any()
+                                       else float("nan")),
+                "prevalence_unclipped": (float(_y[~_clip].mean())
+                                         if (~_clip).any() else float("nan")),
+            }
+        clip_stats["encoder_max_seq_length"] = _limit
+        print(f"\nCONTEXT-WINDOW EXPOSURE at max_seq_length {_limit} "
+              f"(E-6; applies to the PUBLISHED embed+mlp arm, not just the "
+              f"fine-tune)")
+        for _sl, _v in clip_stats.items():
+            if isinstance(_v, dict):
+                print(f"  {_sl:20s} {_v['clipped']:4d}/{_v['rows']:<5d} clipped "
+                      f"({_v['clipped_fraction']:.3f})  prevalence "
+                      f"{_v['prevalence_clipped']:.3f} clipped vs "
+                      f"{_v['prevalence_unclipped']:.3f} rest")
+    except Exception as exc:  # noqa: BLE001
+        # why: diagnostic only, and it runs after every reported table is
+        # already written. A tokenizer failure must not cost a 90-minute run
+        # its results, so it is recorded as unavailable rather than raised.
+        clip_stats = {"error": repr(exc)}
+        print(f"\ncontext-window exposure unavailable: {exc!r}")
+
     # why: rule 5 -- a number without provenance cannot go in the report, and
     # this script produces the headline. It wrote no manifest until
     # 2026-12-09, which made its own tables unquotable by the project's
@@ -703,6 +1143,19 @@ def main() -> int:
                        "documents": int(test["doc_id"].nunique()),
                        "positive": int((test["label"] == 1).sum()),
                        "freeze_hash": freeze_hash(test)},
+        # why: CLAUDE.md requires any script that touches the frozen rows to
+        # record the fact in its manifest, with no size threshold -- counting
+        # and aggregating both count as reading. This script's whole purpose is
+        # to score that slice, so the flag is declared rather than argued: the
+        # clause's remedy for a legitimate touch is disclosure, not abstention.
+        "read_frozen_test_slice": True,
+        "read_frozen_test_slice_reason": (
+            "this script IS the reportable scoring pass over "
+            "test_real_internal: every headline metric, interval and "
+            "significance test is computed from those rows. The context-window "
+            "exposure figures below (E-6) are derived from the same frames in "
+            "one tokenizer pass and add no separate read."),
+        "context_window_exposure": clip_stats,
         "train_sizes": {k: int(len(v)) for k, v in arms.items()},
         "calibration_paragraphs": int(len(calib)),
         "seed": SEED,
@@ -714,10 +1167,31 @@ def main() -> int:
             sig_rows[0].get("n_permutations", 0) if sig_rows else 0),
         "thresholds": {k: float(v) for k, v in thresholds.items()},
         "best_arm_by_average_precision": best,
+        "best_arm_selected_among": "pre-declared families and arms only; "
+                                   "exploratory arms are excluded from this "
+                                   "choice because it drives the per-category, "
+                                   "per-source and design-effect tables",
+        "finetune_family_run": bool(args.finetune),
+        "finetune": ({"encoder": args.encoder, "max_length": MAX_LENGTH,
+                      "step_budget": int(args.finetune_steps),
+                      "n_seeds": int(args.finetune_seeds),
+                      "is_smoke_test": bool(args.finetune_steps != STEP_BUDGET
+                                            or args.finetune_seeds != N_SEEDS),
+                      "batch_size": BATCH_SIZE,
+                      "inference": "whole paragraph in non-overlapping windows, "
+                                   "max-pooled; truncN rows are the same "
+                                   "weights scored head-truncated",
+                      "status": "EXPLORATORY: added after the test set was "
+                                "unblinded, so outside the Holm family",
+                      "per_arm": clip_report}
+                     if args.finetune else None),
         "tables_written": [
             "training_mix_results", "training_mix_intervals",
             "per_category_results", "per_category_intervals",
             "per_source_results", "significance_tests", "holm_correction",
+            "false_alarm_public", "false_alarm_register_controlled",
+            "leakage_sensitivity",
+            "finetune_seed_variance",
             "ap_difference_paired", "detectable_difference",
         ],
     }, indent=2, default=str) + "\n")
