@@ -11,6 +11,72 @@ on but cheap to change · `OPEN` needs a human.
 
 ## RULED
 
+### R-29. MEASURED: UCSF labelled. The criterion shift replicates in a third domain
+*2026-12-09. `scripts/64_label_ucsf.py` (session d3), run by Sandeep after
+R-20 authorised it; agreement from `scripts/45_agreement.py --slice ucsf`.
+648 paragraphs, 247 documents, both annotators, 0 errors, `--redact` on,
+184 spans redacted.*
+
+**O-7 is answered: the "assumed negative" treatment was wrong, but not
+wildly.**
+
+| | |
+|---|---|
+| `llm_a` (claude-haiku-5-5) positive rate | **0.096** (62 / 648) |
+| `llm_b` (gemini-2.5-flash) positive rate | **0.193** (125 / 648) |
+| raw agreement | 0.887 |
+| **Cohen's κ** | **0.5524** [0.402, 0.669] |
+| disagreements | 73 |
+
+Positive categories from `llm_a`: strategy/M&A 21, unreleased financials 12,
+deal terms 12, personnel 11, legal 4, product/IP 2 — **exactly the categories
+O-7 predicted** when it argued that calling internal McKinsey and
+Mallinckrodt paragraphs negative by assumption was unsafe. Between 6% and 19%
+of them disclose something. O-7's objection was correct on the merits, not
+merely procedurally.
+
+**THE MORE IMPORTANT RESULT: the annotator criterion shift replicates in a
+third, independent domain.**
+
+| slice | prevalence A | prevalence B | B / A | κ |
+|---|---|---|---|---|
+| `val_real` | — | — | — | 0.353 |
+| `test_real_internal` | 0.264 | 0.489 | **1.85x** | 0.508 |
+| **`ucsf`** | **0.096** | **0.193** | **2.01x** | **0.552** |
+
+R-7 and R-15 established that the two annotators differ in *threshold* rather
+than in reliability — B applies a looser criterion at a stable ratio. That was
+measured on exhibit paragraphs. **It now reproduces on a different corpus, a
+different register, and a prevalence an order of magnitude lower, at almost
+the same ratio.** A criterion shift that survives that change of domain is a
+property of the annotator pair, not an artifact of the corpus it was found
+in — which is a materially stronger version of the claim the report currently
+makes.
+
+κ 0.552 is also the **highest of the three slices**, so the pair agrees
+*better* here than on the headline test set.
+
+**What this buys the report, and it is the reason the run was worth 3.1M
+tokens.** EDGAR confounds two things: its paragraphs are public *and* they
+are formal filing prose. UCSF holds the register constant — internal
+consulting and pharmaceutical memos — while being overwhelmingly negative. So
+it is a second false-alarm slice that **separates "public" from "formal"**. If
+the served arm flags 40.8% of EDGAR, the open question has been whether that
+is about publicness or about register; this slice can answer it.
+
+**Caveats.** These are two LLM annotators, not a reliability coefficient —
+`45_agreement.py` says so in its own output and the report must keep that
+separation (R-20, and the standing rule that only human-human agreement
+supports the reliability claim). 73 disagreements are queued for adjudication
+and the figures above are pre-adjudication. A 60-paragraph blind reliability
+sample was generated as a by-product; it is unread and must stay that way
+until two humans label it.
+
+**Not yet wired in.** `46_apply_labels.py` iterates over `SLICES` and "ucsf"
+is a *source*, not a slice — every UCSF paragraph carries `slice == "train"`,
+so the JSONLs are inert until that script takes a `--corpus` argument (found
+by d3, which printed the gap rather than printing a next step that silently
+does nothing). The labels exist; nothing consumes them yet.
 ### R-27. Companies House secured before expiry; it fixes the median and not the tail
 *2026-12-09. `scripts/68_fetch_companies_house.py`,
 `data/manifests/companies_house_fetch.json`. Three daily files,

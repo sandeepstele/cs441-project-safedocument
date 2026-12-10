@@ -1,0 +1,30 @@
+{
+  "annotators": {
+    "llm_b": {
+      "model": "gemini-2.5-flash",
+      "n_errors": 0,
+      "n_labelled": 648,
+      "output": "data/interim/labels_ucsf_llm_b.jsonl",
+      "positive_rate": 0.193
+    }
+  },
+  "corpus": "ucsf",
+  "estimate": {
+    "annotators": 1,
+    "basis": "4.0 chars/token, not a tokeniser",
+    "documents": 247,
+    "est_input_tokens": 1557183,
+    "est_output_tokens": 38880,
+    "guideline_share_of_input": 0.978,
+    "guideline_tokens_per_call": 2231,
+    "paragraphs": 648
+  },
+  "git_commit": "0d77b01d34975bc0c73b392bf7a420179432e807-dirty",
+  "input": "data/processed/paragraphs_ucsf.parquet",
+  "n_redacted_spans": 184,
+  "redacted": true,
+  "ruling": "R-20",
+  "run_at": "2026-12-09T18:11:21-06:00",
+  "script": "scripts/64_label_ucsf.py",
+  "seed": 441
+}
