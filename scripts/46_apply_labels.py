@@ -17,6 +17,29 @@ Precedence, highest first:
     the paragraphs the human queue exists for.
 
 Nothing here invents a label, and nothing overwrites a human.
+
+Two corpora, selected with `--corpus`:
+
+*   `exhibits` (default) — `paragraphs_exhibits.parquet`, slices `val_real`
+    and `test_real_internal`. Agreement is written as `adjudicated`.
+*   `ucsf` — `paragraphs_ucsf.parquet`, keyed on the corpus name rather than a
+    slice because every UCSF paragraph carries `slice == "train"`. Agreement
+    is written as `annotator_agreement`.
+
+# why: the agreement label_source DIFFERS BY CORPUS and that is deliberate,
+# not an inconsistency. For the exhibits, `tests/test_data_contract.py`
+# requires every `test_real_internal` label_source to be `adjudicated`, and
+# the slice is frozen -- changing it would invalidate the digest and the
+# headline. For UCSF nothing was adjudicated: 575 of 648 agreed and the 73
+# disagreements are left NA, so `annotator_agreement` is the honest value and
+# keeps train-slice labels out of the vocabulary slot that polices the frozen
+# slice. See schema.LABEL_SOURCES.
+
+# why: writing to `paragraphs_ucsf.parquet` cannot change any reported number.
+# `scripts/55_training_mix.py` reads only synthetic_train, paragraphs_exhibits
+# and the two EDGAR shards -- verified by grep before this argument was added.
+# UCSF has never been in a training path (O-7), so labelling it does not
+# silently enlarge any arm's training set.
 """
 
 from __future__ import annotations
@@ -29,7 +52,16 @@ import pandas as pd
 from safedoc import schema
 from safedoc.config import INTERIM, PROCESSED
 
-SLICES = ("val_real", "test_real_internal")
+#: `--corpus` choices: shard filename, the annotation keys to look for, and
+#: the `label_source` an AGREEMENT between the two annotators is recorded as.
+CORPORA: dict[str, tuple[str, tuple[str, ...], str]] = {
+    "exhibits": ("paragraphs_exhibits.parquet",
+                 ("val_real", "test_real_internal"), "adjudicated"),
+    "ucsf": ("paragraphs_ucsf.parquet", ("ucsf",), "annotator_agreement"),
+}
+
+#: Kept for callers that imported it before `--corpus` existed.
+SLICES = CORPORA["exhibits"][1]
 
 
 def _read_annotations(slice_name: str) -> pd.DataFrame | None:
@@ -70,16 +102,20 @@ def _read_adjudications(slice_name: str) -> pd.DataFrame:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--corpus", default="exhibits", choices=sorted(CORPORA),
+                        help="which shard to write into; see CORPORA")
     args = parser.parse_args()
 
-    shard = PROCESSED / "paragraphs_exhibits.parquet"
+    shard_name, keys, agree_source = CORPORA[args.corpus]
+    shard = PROCESSED / shard_name
     if not shard.exists():
-        print("no exhibit shard; run scripts/30_build_paragraphs.py", file=sys.stderr)
+        print(f"no {args.corpus} shard at {shard_name}; "
+              f"run scripts/30_build_paragraphs.py", file=sys.stderr)
         return 1
     df = schema.read(shard)
 
     applied_total = 0
-    for slice_name in SLICES:
+    for slice_name in keys:
         merged = _read_annotations(slice_name)
         if merged is None:
             continue
@@ -91,7 +127,7 @@ def main() -> int:
 
         df.loc[mask, "label"] = df.loc[mask, "para_id"].map(label_map).astype("Int8")
         df.loc[mask, "label_category"] = df.loc[mask, "para_id"].map(cat_map)
-        df.loc[mask, "label_source"] = "adjudicated"
+        df.loc[mask, "label_source"] = agree_source
 
         # A positive with no category violates the schema, so fall back to the
         # other annotator's category before giving up on the row.

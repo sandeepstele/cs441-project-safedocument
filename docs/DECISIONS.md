@@ -124,11 +124,32 @@ and the figures above are pre-adjudication. A 60-paragraph blind reliability
 sample was generated as a by-product; it is unread and must stay that way
 until two humans label it.
 
-**Not yet wired in.** `46_apply_labels.py` iterates over `SLICES` and "ucsf"
-is a *source*, not a slice — every UCSF paragraph carries `slice == "train"`,
-so the JSONLs are inert until that script takes a `--corpus` argument (found
-by d3, which printed the gap rather than printing a next step that silently
-does nothing). The labels exist; nothing consumes them yet.
+**NOW WIRED IN** (was: inert until `46_apply_labels.py` took a `--corpus`
+argument — the gap d3 found and printed rather than printing a next step that
+silently did nothing). `46_apply_labels.py --corpus ucsf` writes **575 of 648
+labels, 57 positive (9.9%), 233 documents**, with the 73 disagreements left
+`NA`.
+
+Three decisions in that wiring, recorded because each could have gone wrong:
+
+1. **A new `label_source`, `"annotator_agreement"`**, not `"adjudicated"`.
+   The latter asserts disagreements were RESOLVED, which is what makes it the
+   gold column, and here they were not. It would also have put a train-slice
+   source into the vocabulary slot `tests/test_data_contract.py` uses to
+   police the frozen headline slice. Same reasoning as the existing
+   `"rule"` / `"public_by_construction"` split: one string must not carry two
+   meanings.
+2. **The agreement source differs by corpus and that is deliberate.**
+   Exhibits still write `"adjudicated"` — the contract test requires it and
+   the slice is frozen, so changing it would invalidate the digest and the
+   headline.
+3. **Verified before writing that this cannot move a reported number.**
+   `55_training_mix.py` reads only `synthetic_train`, `paragraphs_exhibits`
+   and the two EDGAR shards; UCSF is in no training path (O-7). The frozen
+   exhibit digest is identical before and after: `da1b7052da5d`.
+
+Test suite: 222 passed, 2 skipped, with all 42 data-contract, freeze and
+schema tests green.
 ### R-27. Companies House secured before expiry; it fixes the median and not the tail
 *2026-12-09. `scripts/68_fetch_companies_house.py`,
 `data/manifests/companies_house_fetch.json`. Three daily files,

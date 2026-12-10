@@ -129,6 +129,16 @@ LABEL_SOURCES = (
     # could tell the two meanings apart from one string. Loosening the test
     # would have removed a real protection to fix a naming collision.
     "public_by_construction",
+    # why: SEPARATE from "adjudicated", for the same reason "rule" and
+    # "public_by_construction" are separate above -- one string must not carry
+    # two meanings. "adjudicated" asserts that disagreements were RESOLVED,
+    # which is what makes it the gold column. On the UCSF corpus they were
+    # not: both annotators agreed on 575 of 648 paragraphs and the remaining
+    # 73 are left NA rather than tie-broken (R-29, R-30). Calling those 575
+    # "adjudicated" would claim a resolution process that never ran, and would
+    # also put a train-slice source into the same vocabulary slot that
+    # `tests/test_data_contract.py` uses to police the frozen headline slice.
+    "annotator_agreement",
 )
 
 

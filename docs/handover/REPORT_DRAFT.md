@@ -323,6 +323,20 @@ dominated by tiny documents. The flag rate and its document bootstrap are the
 robust quantities. Labels are agreement-only, excluding 73 disagreements,
 which biases the set toward easy negatives and makes 0.259 a floor.)
 
+The UCSF labels are now written into `paragraphs_ucsf.parquet` — 575 of 648
+paragraphs, 57 positive (9.9%), across 233 documents — carrying
+`label_source = "annotator_agreement"` rather than `"adjudicated"`. The
+distinction is load-bearing: `"adjudicated"` asserts that disagreements were
+*resolved*, which is what makes it the gold column for the headline slice,
+and on this corpus they were not. The 73 disagreements are left unlabelled
+rather than tie-broken, because resolving them by preferring one annotator
+would bury exactly the paragraphs where the two criteria diverge — and R-29
+shows those criteria differ systematically rather than randomly. **This
+changes no reported number:** UCSF has never been in a training path (O-7),
+`55_training_mix.py` reads only the synthetic, exhibit and EDGAR shards, and
+the frozen exhibit digest is bit-identical before and after
+(`da1b7052da5d`).
+
 **The fix changes the character of the errors, not merely their count.** The
 `real+edgar` arm disperses at 1.05 and leaves **47.2% of filings entirely
 silent**, against 2.8% for the selected arm. A filter that is quiet on half
