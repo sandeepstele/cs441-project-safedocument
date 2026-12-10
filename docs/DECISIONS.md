@@ -23,17 +23,17 @@ calibration. On test:
 | arm | recall on calibration | recall on test | transfer gap |
 |---|---|---|---|
 | tfidf+lr [mixed] | 0.906 | 0.904 | −0.002 |
-| tfidf+lr [synthetic-only] | 0.906 | 0.902 | −0.004 |
-| embed+mlp [real-only] | 0.906 | 0.894 | −0.012 |
+| tfidf+lr [synthetic-only] | 0.906 | 0.902 | −0.005 |
+| embed+mlp [real-only] | 0.906 | 0.894 | −0.013 |
 | tfidf+lr [real+edgar] | 0.906 | 0.883 | −0.023 |
 | embed+mlp [real+edgar] | 0.906 | 0.859 | −0.047 |
-| embed+mlp [synthetic-only] | 0.906 | 0.854 | −0.052 |
+| embed+mlp [synthetic-only] | 0.906 | 0.854 | −0.053 |
 | tfidf+lr [real-only] (selected) | 0.906 | 0.848 | −0.058 |
 | embed+mlp [mixed] | 0.906 | 0.848 | −0.058 |
 | **length-only** | 0.906 | **0.588** | **−0.318** |
 
 **Every learned arm lands between 0.848 and 0.904. `length-only` lands at
-0.588** — a 32-point collapse, five times the worst learned arm's.
+0.588** — a 32-point collapse, **5.51x** the worst learned arm's.
 
 **This retires the length-baseline problem that has run through this project
 all evening, and it does so in the model's favour.** `length-only`'s
@@ -56,9 +56,18 @@ step was a correction to the comparison, not to the model.
 arm. It is a direct measurement of how much each arm's calibrated operating
 point degrades out of sample, on a project whose central intervention is
 threshold calibration. We had no such measurement before today, and the
-spread across arms — 0.002 to 0.058 among learned arms — is itself a result:
-the calibration transfers well, and the selected arm is at the worse end of
-that range.
+spread among learned arms — 0.002 to 0.058 — is itself a result: the
+calibration transfers well.
+
+**AND IT COSTS US SOMETHING, WHICH IS WHY IT GOES IN RATHER THAN STAYING A
+FOOTNOTE.** `tfidf+lr [real-only]`, the arm this project selected and reports,
+is at **−0.058 — tied with `embed+mlp [mixed]` for the WORST transfer of any
+learned arm.** Threshold calibration is the intervention this project
+claims; measured on the project's own terms, the headline arm's operating
+point is the one that transfers least well. That is a genuine limitation of
+the headline, it costs nothing to state, and a reader who finds it
+unaided will trust everything around it less. Volunteered rather than
+waited for.
 
 ---
 
@@ -176,14 +185,31 @@ message:
 | embed+mlp [real-only] | 0.906 | 0.894 | 0.504 [0.413, 0.603] | **0.147** [0.117, 0.179] |
 
 **The non-overlap that made this entry look clean is gone** — [0.094, 0.147]
-and [0.117, 0.179] overlap across [0.117, 0.147] — and **the direction
-reverses**: at deployable thresholds the SELECTED arm has the lower
-false-alarm rate on internal negatives, not the higher one. Every column now
-overlaps.
+and [0.117, 0.179] overlap across [0.117, 0.147]. Every column now overlaps.
 
 **The apparent advantage was the oracle doing the work.** R-44's premise was
 "the unselected arm is better on deployment-relevant criteria". That was true
 only at thresholds chosen by frozen test labels.
+
+**AND THE REVERSAL MUST NOT BE PUBLISHED EITHER.** An earlier version of this
+entry said "the direction reverses: at deployable thresholds the SELECTED arm
+has the lower false-alarm rate." The point estimates do reverse, 0.120
+against 0.147. **That claim is still wrong, and it is wrong in our own
+favour, which makes it worse than the one it replaced.** The two arms sit at
+different recall — 0.848 against 0.894 — and an arm catching 4.6 points fewer
+positives is *expected* to flag fewer negatives. The reversal is what the
+recall gap predicts; it is not independent evidence about either arm.
+Publishing it would be the mirror image of the claim just retracted, in an
+entry whose entire point is that we stopped believing an unearned result.
+Caught by session 13, which declined to claim it when it had every incentive
+to.
+
+**The symmetric statement is the only safe one.** At deployable thresholds
+**neither arm dominates**, the differences sit inside overlapping intervals,
+and an apparent advantage in *either* direction is confounded with a recall
+difference that neither threshold protocol controls. This entry closes on
+**"the comparison cannot be made this way"**, not on "the comparison came out
+our way after all".
 
 **A second problem the fix exposed rather than created, and it is the more
 durable lesson.** Calibration matching removes the oracle but reintroduces a
@@ -376,7 +402,7 @@ that.
 **Treat every number in this entry as unverifiable until the fine-tune run
 lands.** They are retained rather than struck because they were read directly
 from the artifact at the time and the run that replaces them is in flight;
-but they may not be quoted in the report in this state, and limitation 19
+but they may not be quoted in the report in this state, and limitation 20
 carries the same warning.
 
 **The central claim survives the strongest model we can train.** Best

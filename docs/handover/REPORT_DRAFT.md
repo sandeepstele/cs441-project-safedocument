@@ -110,7 +110,7 @@ free to memorise generator artifacts, and a published benchmark puts a fully
 fine-tuned MiniLM only 0.8 points ahead of a frozen embedding at 1,000
 examples. **That reasoning is no longer what the choice rests on.** A full
 fine-tune of MiniLM-L6 (22.7M parameters, 5 seeds per arm) was added as its
-own family; see Limitation 19 and R-40. It does rank better within corpus
+own family; see Limitation 20 and R-40. It does rank better within corpus
 — seed-matched AP 0.758 against 0.720 for `tfidf+lr real-only`, roughly four
 times the across-seed standard deviation — **and it misses the precision
 target by more, not less**: best fine-tuned precision 0.429 against the 0.75
@@ -1353,7 +1353,22 @@ or "limitation 14" refer to this block.*
     de-duplication rather than from grouping, and three docstrings claim
     otherwise.
 
-19. **The fine-tuned family confirms the central finding and is itself
+19. **The selected arm's operating point transfers worst of any learned
+    arm** (R-45). Threshold calibration is this report's central
+    intervention, so it is worth stating that it works least well on the arm
+    we report. Every arm is tuned to 0.906 recall on the calibration half;
+    on the frozen slice the learned arms land between 0.848 and 0.904, and
+    `tfidf+lr real-only` lands at **0.848 — a −0.058 gap, tied with
+    `embed+mlp mixed` for the worst of any learned arm.** The spread is small
+    in absolute terms and the calibration does transfer; but the headline
+    arm is at the wrong end of it, and a reader is entitled to that without
+    having to derive it.
+
+    (`length-only` is excluded from that range deliberately: it transfers at
+    **−0.318**, 5.51x the worst learned arm, which is the subject of
+    limitation 13.)
+
+20. **The fine-tuned family confirms the central finding and is itself
     provisional.** A full fine-tune of MiniLM-L6 (22.7M parameters, 5 seeds
     per arm, ~814–1016 optimiser steps) was added as a fifth family to test
     whether the precision ceiling is a capacity limit. It is not. Seed-matched
