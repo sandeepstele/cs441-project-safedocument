@@ -887,6 +887,15 @@ would be a red flag** for construct collapse.
    unmitigated. **253 of the 1,100 frozen test rows are truncated, and only
    28.9% of all test tokens ever reach the encoder.**
 
+   **PROVISIONAL — not yet traceable (rule 6).** The figures below were
+   computed in an ad-hoc interactive command, so at the time of writing they
+   have no script and no commit behind them and are carried on one session's
+   word. The computation now lives in `55_training_mix.py` and will land in
+   its manifest as `context_window_exposure`, with the 256 limit read off the
+   loaded SentenceTransformer object rather than assumed. **Re-cite these
+   numbers to that manifest before the report ships; if the run does not
+   land, strike them rather than quoting them.**
+
    Measured per slice (labelled rows, wordpieces including special tokens):
 
    | slice | rows | clipped | tokens reaching encoder | prevalence, clipped | prevalence, rest | ratio |
