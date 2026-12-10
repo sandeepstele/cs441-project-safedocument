@@ -1,10 +1,16 @@
 """TF-IDF + logistic regression: the lexical baseline, and the best arm.
 
 Produces the vectorise-then-classify pipeline (`build_model`), its feature
-union (`build_vectorizer`), the grid it is searched over (`PARAM_GRID`) and
-the coefficient inspection the cleaning step is audited with
-(`top_features`). Reads nothing but the paragraph strings handed to it;
-writes no artifact.
+union (`build_vectorizer`), the preprocessing contract every arm shares
+(`model_preprocessor`) and the coefficient inspection the cleaning step is
+audited with (`top_features`). Reads nothing but the paragraph strings
+handed to it; writes no artifact.
+
+`PARAM_GRID` is also defined here and **nothing searches it**. It records
+what a search WOULD cover; DECISIONS.md P-6 closed the question by deciding
+not to run one, so the reported model is untuned defaults. It is kept as the
+record of that decision, not as a live code path -- an earlier version of
+this docstring called it "the grid it is searched over", which was false.
 
 Called by `scripts/50_train_evaluate.py` (the headline run, which also prints
 `top_features`), `scripts/55_training_mix.py` and

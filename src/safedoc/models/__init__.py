@@ -3,7 +3,7 @@
 Holds the four arms that appear in the results table — the keyword rule and
 the two trivial corners (`keyword`), TF-IDF + logistic regression
 (`tfidf_lr`), frozen sentence embeddings + a seed-averaged MLP head
-(`embed_mlp`) — plus their late-fusion combiner (`fusion`) and the
+(`embed_mlp`), the fully fine-tuned encoder (`finetune`) — plus the
 group-aware splitting and leakage checks every arm is scored under
 (`splits`).
 
@@ -17,8 +17,14 @@ Callers: `scripts/50_train_evaluate.py` (the headline run),
 `scripts/56_shortcut_battery.py`, `scripts/60_demo.py`,
 `safedoc.eval.shortcuts` and `safedoc.app.demo`.
 
-# why: `fusion` has no importer anywhere in src/, scripts/ or tests/. It is
-# built but unwired, because DECISIONS.md U-3 expects late fusion to move the
-# metric by less than the test set's noise floor. Do not assume a number in
-# the report came from it.
+# why: there is no late-fusion module here any more. `fusion.py` was built,
+# never wired to a caller, and REMOVED on 2026-12-09 as dead code (R-42) --
+# U-3 expected late fusion to move the metric by less than the test set's
+# noise floor, and it was never run to find out. The comparison
+# `fusion_vs_best_single` REMAINS in
+# `safedoc.eval.significance.PRE_DECLARED_COMPARISONS`, because that tuple
+# records what was declared before unblinding and editing it afterwards
+# would rewrite the pre-registration rather than tidy the code. A reader
+# should find a declared comparison that was never carried out, not a
+# shortened list that hides one.
 """

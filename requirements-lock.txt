@@ -21,7 +21,7 @@ docstring-parser==0.18.0
 edgartools==6.5.0
 faker==40.69.0
 fastapi==0.166.0
-filelock==4.4.1
+filelock==4.4.2
 fonttools==4.69.1
 formulaic==1.2.2
 fsspec==2026.9.0
@@ -97,7 +97,7 @@ ruff==0.17.6
 -e .
 safehttpx==0.1.7
 safetensors==0.8.0
-scikit-learn==1.9.1
+scikit-learn==1.10.0
 scipy==1.18.1
 semantic-version==2.10.0
 sentence-transformers==6.3.0

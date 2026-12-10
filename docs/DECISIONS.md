@@ -11,6 +11,94 @@ on but cheap to change · `OPEN` needs a human.
 
 ## RULED
 
+### R-43. FOUND: the lockfile named a scikit-learn the project never ran on
+*2026-12-09, during a dead-code and documentation sweep.*
+
+`README.md` describes `requirements-lock.txt` as "the pinned environment that
+produced every number in the report". **It pinned `scikit-learn==1.9.1`. The
+venv that produced every number runs `1.10.0`.** Anyone following the README
+would have installed a different scikit-learn from the one behind the tables.
+
+Found by comparing three sources that should agree and did not:
+`requirements-lock.txt` (1.9.1), `uv.lock` (1.10.0) and the live interpreter
+(1.10.0). The tell was a `FutureWarning` about `C` being deprecated "in
+version 1.10" surfacing during an unrelated run -- a warning that cannot fire
+on 1.9.1.
+
+**Why this one package matters more than a routine version drift.** This
+repo's own docstrings record that scikit-learn's behaviour moved underneath
+it in exactly this range: `tfidf_lr` notes `penalty=` was deprecated in 1.8
+and **removed in 1.10**, and `embed_mlp` notes that from 1.9 lbfgs logistic
+regression trains at float32 precision on float32 input, with the dtype cast
+pinned specifically "to make the numbers reproducible across versions". A
+reader who installed 1.9.1 would be running the configuration those comments
+were written to survive, not the one measured.
+
+**Fixed:** `requirements-lock.txt` now pins `scikit-learn==1.10.0` and
+`filelock==4.4.2`, the only two of 128 pins that disagreed with the live
+environment. Verified by freezing the interpreter and diffing: 117 packages
+appear in both the lockfile and `uv.lock`, and after this change the only
+remaining disagreements between lockfile and interpreter are none. The README
+claim is corrected in the same commit rather than left to be discovered again.
+
+**Not changed, and flagged instead:** `build_model` passes `C=` to
+`LogisticRegression`, which 1.10 deprecates and 1.14 removes. The warning
+states `alpha=1/C` is numerically identical, so the migration is free -- but
+it touches the headline model's constructor and session 13 is about to launch
+the run that regenerates every table. **Do it immediately after that run, not
+during it.** Left as the single known forward-compatibility debt.
+
+**`uv.lock` is untracked.** 3,720 lines, not ignored, simply never added. It
+is the native lockfile for the uv workflow the project actually uses, so
+`uv sync` is not reproducible from a fresh clone. Not added here, because
+choosing between two lockfiles as the authority is a project decision rather
+than a cleanup, and `requirements-lock.txt` is the one the README documents.
+**Open for Sandeep:** track `uv.lock` as well, or delete it and stay on
+`requirements-lock.txt` alone. Leaving it untracked is the only option with
+no argument for it.
+
+---
+
+### R-42. REMOVED: the late-fusion module, which was built and never wired
+*2026-12-09. Dead-code sweep requested by Sandeep.*
+
+`src/safedoc/models/fusion.py` (275 lines) had **zero importers** in `src/`,
+`scripts/` or `tests/`. It was the only module in the package in that state;
+every other module, including ones that looked marginal (`strip_audit`,
+`entities`, `attributes`, `factsheets`, `annotate_llm`), has at least one
+real import. Removed.
+
+Updated in the same commit, so nothing refers to code that no longer exists:
+`models/__init__.py`, `safedoc/__init__.py`, `eval/significance.py`'s
+explanatory comment, `README.md` (twice -- the approach table and the layout
+tree) and the report's approach table.
+
+**What was deliberately NOT removed, and this is the part worth reading.**
+`fusion_vs_best_single` stays in
+`safedoc.eval.significance.PRE_DECLARED_COMPARISONS`, and the results rows
+reading "fusion vs best single | not run (cut) | p = 1.0" stay in both the
+report and this log. That tuple is a **pre-registration**: it records the
+five comparisons declared before the test set was unblinded. Deleting an
+entry after unblinding would convert "we declared five and ran three" into
+"we declared three", which is precisely what pre-declaration exists to
+prevent. The code is dead; the record of having declared it is not. Both
+files now say so explicitly, because the next person to run a dead-code sweep
+will find that entry and reach for it.
+
+Note that removing it would not have changed any statistic even if it were
+tempting: `holm_correction` corrects across whatever dict of p-values it is
+handed and never reads this tuple, so the family size is `len(p_values)`
+regardless. The reason to keep it is integrity, not arithmetic.
+
+**Also corrected while in the file:** `tfidf_lr`'s module docstring called
+`PARAM_GRID` "the grid it is searched over". Nothing searches it; P-6 closed
+that question by deciding not to run a search, and the report says "untuned
+defaults". The grid is kept as the record of what a search would have
+covered, with a docstring that now says so instead of claiming a search that
+never happened.
+
+---
+
 ### R-41. CLOSED: the last two undisclosed frozen-slice reads
 *2026-12-09. Completes the sweep R-26 and R-31 began; the two scripts named as
 still open in R-33's fix-pass list.*

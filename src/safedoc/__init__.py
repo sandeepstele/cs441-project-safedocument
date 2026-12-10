@@ -15,7 +15,7 @@ Subpackages
 ``data``        acquisition: UCSF IDL, antitrust trial exhibits, SEC EDGAR, synthetic.
 ``text``        cleaning, paragraph segmentation, entity masking.
 ``labeling``    LLM-assisted annotation and human agreement.
-``models``      keyword rule, TF-IDF + logistic regression, frozen-encoder MLP, fusion.
+``models``      keyword rule, TF-IDF + logistic regression, frozen-encoder MLP, fine-tuned encoder.
 ``eval``        metrics, bootstrap, significance, shortcut probes, reporting.
 ``app``         the Gradio demo.
 

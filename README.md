@@ -100,7 +100,7 @@ domain and are released in full.
 | 1 | Keyword rule | Baseline and shortcut diagnostic |
 | 2 | TF-IDF + logistic regression | Lexical baseline, with a tokenizer that keeps `$4.5` and `12%` |
 | 3 | Frozen sentence embeddings + MLP | The proposed model |
-| 4 | ~~Late fusion of 2 and 3~~ **CUT — never run** (`fusion.py` has no caller; the comparison enters the Holm family at p = 1.0) |
+| 4 | ~~Late fusion of 2 and 3~~ **CUT — never run, code removed** (`fusion.py` was built, never wired to a caller, and deleted 2026-12-09 as dead code — R-42. The comparison stays pre-declared and enters the Holm family at p = 1.0) |
 
 Encoder swap (all-MiniLM-L6-v2 vs bge-small-en-v1.5) is a design ablation
 **NOT RUN** — the bge-small encoder swap was cut; no ablation was performed and `significance_tests.md` reports it at p = 1.0.
@@ -168,11 +168,12 @@ slice is too small to establish the 0.90 floor at conventional confidence.
 src/safedoc/
   config.py        paths, seed, label taxonomy, credentials
   schema.py        the one paragraph record every source is normalised into
-  text/            cleaning (stamp stripping) and segmentation
+  text/            cleaning (stamp stripping), segmentation, entity masking
   data/            ucsf, exhibits, edgar, synthetic/
   labeling/        LLM annotators, agreement statistics
-  models/          keyword, tfidf_lr, embed_mlp, fusion
-  eval/            metrics, document bootstrap, significance, shortcut probes
+  models/          keyword, tfidf_lr, embed_mlp, finetune, splits
+  eval/            metrics, document bootstrap, significance, shortcut probes,
+                   report rendering, strip audit
   app/             Gradio demo
 scripts/           thin CLI entry points, run in numbered order
 data/manifests/    IDs + labels + offsets (tracked)
@@ -185,7 +186,11 @@ docs/              labelling guideline and methodology notes
 ```bash
 uv venv --python 3.12 .venv
 uv pip install -r requirements-lock.txt   # the pinned environment that produced
-                                          # every number in the report (128 pins)
+                                          # every number in the report (128 pins).
+                                          # Corrected 2026-12-09: it had pinned
+                                          # scikit-learn 1.9.1 while every number
+                                          # was in fact produced on 1.10.0. See
+                                          # DECISIONS.md R-43.
 # requirements.txt floats its bounds (numpy>=2.0, torch>=2.2, gradio>=5.0 and
 # ~20 others). Install it only if you deliberately want newer versions; it will
 # not reproduce the published tables.

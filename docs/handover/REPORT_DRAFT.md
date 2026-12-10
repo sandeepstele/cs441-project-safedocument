@@ -98,7 +98,7 @@ paragraph was labelled.
 | 1 | Keyword rule | Cheap baseline and shortcut diagnostic |
 | 2 | TF-IDF + logistic regression | Lexical baseline |
 | 3 | Frozen sentence embeddings + seed-averaged MLP | **Proposed model** |
-| 4 | ~~Late fusion of 2 and 3~~ **CUT — never run** (`fusion.py` has no caller; enters the Holm family at p = 1.0) |
+| 4 | ~~Late fusion of 2 and 3~~ **CUT — never run, code removed** (built, never wired to a caller, deleted as dead code; the comparison remains pre-declared and enters the Holm family at p = 1.0) |
 
 ### Design choices, and why
 

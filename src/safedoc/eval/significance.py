@@ -110,11 +110,17 @@ no significance claim. Holm's correction is applied across exactly these.
 # significance. Pass all five, or state the departure.
 #
 # why: the five are not all runnable as written. `fusion_vs_best_single`
-# names the late-fusion model, which `safedoc.models.__init__` records as
-# built but unwired with no importer anywhere, and `bge_small_vs_minilm` is
-# the encoder swap that E-2 records as unmeasured. Declaring a comparison
-# before unblinding is correct practice; a reader should know that two of the
-# five were never carried out rather than inferring they failed.
+# names a late-fusion model that was built, never wired to a caller, and
+# REMOVED as dead code on 2026-12-09 (R-42); `bge_small_vs_minilm` is the
+# encoder swap that E-2 records as unmeasured. Declaring a comparison before
+# unblinding is correct practice; a reader should know that two of the five
+# were never carried out rather than inferring they failed.
+#
+# why: this tuple KEEPS both entries even though neither ran and one no
+# longer has code behind it. It is a pre-registration, not an index of the
+# codebase: shortening it after unblinding would turn "we declared five and
+# ran three" into "we declared three", which is the precise thing
+# pre-declaration exists to prevent.
 """
 
 
