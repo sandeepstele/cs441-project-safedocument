@@ -98,9 +98,10 @@ def sec_identity() -> str:
             with instructions for setting it in `.env`.
 
     Note:
-        DECISIONS.md O-2 tracks SEC_IDENTITY as an open item. The 10
-        requests/second rate limit is the SEC's, and this function does not
-        enforce it — the caller must.
+        DECISIONS.md O-2 tracked SEC_IDENTITY as an open item and is now
+        CLOSED — the identity was set on 2026-12-09 and the pull produced
+        R-19, the report's headline. The 10 requests/second rate limit is the
+        SEC's, and this function does not enforce it — the caller must.
     """
     value = (os.getenv("SEC_IDENTITY") or "").strip()
     # why: "@" is the only format check, and it is deliberately weak — the

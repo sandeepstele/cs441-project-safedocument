@@ -1551,11 +1551,13 @@ now in the data statement and the report: **UCSF is collected, published as
 IDs and positions, used for the source probe and the text-quality proxy, and
 not used to train anything.**
 
-The gap worth naming: the project never built the public-negative training
-corpus it planned. EDGAR would have supplied genuine negatives (O-2, still
-blocked on `SEC_IDENTITY`), and UCSF was the stand-in. Neither materialised,
-so every negative the models trained on is either generator-written or a real
-exhibit paragraph a model adjudicated as negative.
+The gap worth naming — **SUPERSEDED the same day, see R-19 and O-2.** This
+read "the project never built the public-negative training corpus it planned
+... EDGAR (O-2, still blocked on `SEC_IDENTITY`)". EDGAR was unblocked hours
+later and supplied 4,296 training negatives and the frozen false-alarm slice
+the report now leads with. **What survives** is the UCSF half of the
+sentence: it was the stand-in, it was never wired into training, and that is
+what O-7 is about.
 
 ### O-5. ANSWERED: why FTC Microsoft and DOJ 2020 are in the frozen slices
 *2026-12-09.* Asked because the extractor verdict was summarised as "GO on DOJ

@@ -59,10 +59,11 @@ right.
 |---|---|---:|---:|---|
 | Train | LLM-generated (attribute grid + per-company fact sheets) | ~350 | ~4,000 | Bulk positives and negatives |
 | Train | UCSF Industry Documents (McKinsey, Mallinckrodt) | 247 | 648 | Real internal register, **unlabelled** — used as assumed negatives |
-| Train | SEC EDGAR filing text | — | — | **NOT COLLECTED** — blocked on `SEC_IDENTITY` |
+| Train | SEC EDGAR filing text | 4,296 | 4,296 | Public negatives — real, all-negative by construction |
+| Train | UK Companies House iXBRL accounts | 18,874 filings | ~247k available | Fetched 2026-12-09, **not yet segmented into the corpus** (R-27) |
 | Validation | Held-out trial exhibits | 81 | 873 | Threshold calibration — real, never synthetic |
 | **Test — real internal** | **U.S. v. Google and FTC v. Microsoft exhibits** | **242** | **1,100** | **Headline result** |
-| Test — real public | 2025–26 EDGAR filings | — | — | **NOT COLLECTED** — the false-alarm slice does not exist |
+| **Test — real public** | **2025–26 EDGAR filings** | **—** | **3,576** | **False-alarm slice — produced R-19, the headline finding** |
 | Test — synthetic | Unseen companies | 45 | 434 | Stress test, never the headline |
 
 Counts are the frozen slices in `results/tables/final_slices.md`; the

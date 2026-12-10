@@ -24,8 +24,11 @@ Names actually written, verified against ``results/tables/``:
 # written: `git log --all` finds no commit adding any of them. The first four
 # are outputs of scripts/50_train_evaluate.py, which has never run to
 # completion -- every reported number comes from scripts/55_training_mix.py
-# instead. ``edgar_corpus`` belongs to scripts/12_fetch_edgar.py, which has
-# never run because SEC_IDENTITY is unset. Two of the dead names are read at
+# instead. ``edgar_corpus`` belongs to scripts/12_fetch_edgar.py, which
+# HAS now run (2026-12-09): SEC_IDENTITY was set, the script produced
+# edgar_train.parquet and edgar_test.parquet, and edgar_corpus.csv exists.
+# This clause is corrected rather than deleted because the surrounding note
+# is a dead-name audit and the name is no longer dead. Two of the dead names are read at
 # RUNTIME and degrade silently: scripts/60_demo.py reads
 # ``threshold_calibration.csv`` for the frozen threshold and falls back to an
 # uncalibrated 0.5 when it is absent, which is always.

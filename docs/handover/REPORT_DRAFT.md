@@ -181,12 +181,14 @@ financials. A marker-hit-rate check finds no evidence against the assumption
 (UCSF 0.006 against 0.025 for labelled negatives) but the proxy reaches only
 22.6% of known positives, so it cannot license it either.
 
-The consequence belongs in the limitations: **the project never built the
-public-negative training corpus it planned.** EDGAR would have supplied
-genuine negatives and is blocked on a contact address; UCSF was the stand-in
-and was never wired up. So every negative the models trained on is either
-generator-written or a real exhibit paragraph that a model adjudicated as
-negative.
+The consequence belonged in the limitations and no longer does.
+**SUPERSEDED 2026-12-09 (`bcb15c1`):** this paragraph read "the project never
+built the public-negative training corpus it planned ... EDGAR is blocked on
+a contact address". EDGAR was unblocked the same afternoon and supplied 4,296
+public negatives for training plus the 3,576-paragraph false-alarm slice that
+produced this report's headline. **What remains true** is only the UCSF half:
+it was collected, used for the source probe and the text-quality proxy, and
+never trained on (O-7), with labelling authorised only on 2026-12-09 (R-20).
 
 The UCSF opioid archive would in any case have been **training only**, because it entered an ML
 benchmark (OIDA-QA) in November 2025.

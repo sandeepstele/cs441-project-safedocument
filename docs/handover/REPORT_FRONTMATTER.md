@@ -188,9 +188,14 @@ positives).
 > 2. **Judge the paragraph in document context,** the intervention the
 >    literature points at. The cost is honest: re-segmenting invalidates every
 >    label and the frozen digest, so this is a new corpus, not an ablation.
-> 3. **Collect the missing all-negative public slice** (SEC EDGAR), blocked only
->    on setting a contact address, and the only way to measure false alarms on
->    documents that contain nothing confidential.
+> 3. ~~**Collect the missing all-negative public slice** (SEC EDGAR), blocked
+>    only on setting a contact address.~~ **DONE 2026-12-09 — and it became the
+>    headline rather than future work.** The slice exists (3,576 paragraphs,
+>    frozen) and showed the selected arm flagging 40.8% of known-negative
+>    public filings against 4.2% for an arm the internal table ranks lower
+>    (R-19). The remaining future work is narrower: a false-alarm slice in the
+>    **internal** register, since EDGAR confounds "public" with "formal filing
+>    prose".
 > 4. **Make the text cleaner OCR-tolerant and add an under-cleaning check.**
 >    Nothing in the pipeline ever asked whether cleaning removed too *little*.
 > 5. **Report average precision.** No published work on this task does, so our
