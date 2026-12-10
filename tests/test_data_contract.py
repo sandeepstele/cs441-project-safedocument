@@ -12,9 +12,9 @@ invalid and no amount of later analysis repairs it.
 
 from __future__ import annotations
 
-import pandas as pd
 import re
 
+import pandas as pd
 import pytest
 
 from safedoc import config

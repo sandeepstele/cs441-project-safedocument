@@ -464,8 +464,7 @@ def main() -> int:
     else:
         n_subs = 0
 
-    from safedoc.labeling.annotate_llm import (
-        AnthropicAnnotator, GeminiAnnotator, annotate_frame)
+    from safedoc.labeling.annotate_llm import AnthropicAnnotator, GeminiAnnotator, annotate_frame
 
     annotators = []
     if args.annotator in ("both", "llm_a"):

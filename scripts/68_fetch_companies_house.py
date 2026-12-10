@@ -40,7 +40,7 @@ import json
 import subprocess
 import sys
 import urllib.request
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -73,7 +73,7 @@ def recent_dates(n: int) -> list[str]:
         publishes on working days only, so a Saturday URL 404s.
     """
     out: list[str] = []
-    day = datetime.now(timezone.utc).date()
+    day = datetime.now(UTC).date()
     while len(out) < n:
         if day.weekday() < 5:
             out.append(day.isoformat())
@@ -169,7 +169,7 @@ def main() -> int:
 
     manifest = {
         **git_provenance(),
-        "written_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "written_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "source": "UK Companies House bulk accounts (inline XBRL)",
         "licence_note": ("Not OGL. Companies House states: 'We impose no rules "
                          "or requirements on how the information on the public "

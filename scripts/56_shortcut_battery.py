@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pandas as pd
 
@@ -217,7 +217,7 @@ def main() -> int:
 
     MANIFESTS.mkdir(parents=True, exist_ok=True)
     (MANIFESTS / "shortcut_battery.json").write_text(json.dumps({
-        "run_at": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
+        "run_at": datetime.now(UTC).astimezone().isoformat(timespec="seconds"),
         "git_commit": git_commit(),
         "script": "scripts/56_shortcut_battery.py",
         "inputs": {k: str(v) for k, v in INPUTS.items()},

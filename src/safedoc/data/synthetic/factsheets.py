@@ -61,9 +61,9 @@ from __future__ import annotations
 
 import json
 import random
-from datetime import datetime, timezone
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -800,7 +800,7 @@ def _provenance() -> dict[str, Any]:
     return {
         "git_commit": rev,
         "git_dirty": dirty,
-        "written_at": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
+        "written_at": datetime.now(UTC).astimezone().isoformat(timespec="seconds"),
     }
 
 

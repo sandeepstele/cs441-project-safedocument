@@ -41,7 +41,7 @@ import argparse
 import json
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -135,9 +135,9 @@ def main() -> int:
     else:
         df = schema.read(PROCESSED / FROZEN_SHARD)
         stale = sum(
-            1 for b, l in zip(df["meta"], df["label"], strict=True)
-            if (m := json.loads(b)).get("judge_label") is not None
-            and m.get("judge_agrees") is not (int(m["judge_label"]) == int(l)))
+            1 for blob, lab in zip(df["meta"], df["label"], strict=True)
+            if (m := json.loads(blob)).get("judge_label") is not None
+            and m.get("judge_agrees") is not (int(m["judge_label"]) == int(lab)))
         print(f"{FROZEN_SHARD}: {stale} rows still wrong -- FROZEN, left untouched "
               f"(pass --include-frozen-test to repair)")
 
@@ -161,7 +161,7 @@ def main() -> int:
     out = MANIFESTS / "judge_agrees_repair.json"
     out.write_text(json.dumps({
         "git_commit": rev, "git_dirty": dirty,
-        "written_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "written_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "script": "scripts/70_fix_judge_agrees.py",
         "defect": "DECISIONS.md R-36: judge_agrees compared judge_label to itself",
         "affects_published_numbers": False,

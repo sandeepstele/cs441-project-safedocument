@@ -53,9 +53,8 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pandas as pd
@@ -213,7 +212,7 @@ def main() -> int:
     out = MANIFESTS / "annotator_structure.json"
     out.write_text(json.dumps({
         "script": "scripts/58_annotator_structure.py",
-        "run_at": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
+        "run_at": datetime.now(UTC).astimezone().isoformat(timespec="seconds"),
         "git_commit": git_commit(),
         "is_reliability_coefficient": False,
         "caveat": ("Machine-machine agreement between two LLM annotators. Not an "

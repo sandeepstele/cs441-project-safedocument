@@ -36,10 +36,9 @@ from __future__ import annotations
 import json
 import re
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
@@ -175,7 +174,7 @@ def main() -> int:
 
     MANIFESTS.mkdir(parents=True, exist_ok=True)
     (MANIFESTS / "synthetic_diagnostics.json").write_text(json.dumps({
-        "run_at": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
+        "run_at": datetime.now(UTC).astimezone().isoformat(timespec="seconds"),
         "git_commit": git_commit(),
         "script": "scripts/59_synthetic_diagnostics.py",
         "seed": SEED,

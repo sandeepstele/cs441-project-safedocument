@@ -99,8 +99,14 @@ def main() -> int:
                     _normalise(t) for t in
                     other.loc[other["slice"] == "train", "text"].dropna().astype(str)
                 }
+            # why: `train_text=train_text` binds the loop variable at definition
+            # time. `.map` is eager, so the late-binding this guards against
+            # never materialised -- but B023 is in this repo's own ruff select
+            # list and the warning shipped anyway. Binding is clearer than a
+            # suppression comment, and it survives someone later making
+            # the call lazy.
             collides = df["text"].astype(str).map(
-                lambda t: _normalise(t) in train_text)
+                lambda t, train_text=train_text: _normalise(t) in train_text)
             if collides.any():
                 print(f"  dropping {int(collides.sum())} paragraph(s) that also "
                       f"appear in a training slice")

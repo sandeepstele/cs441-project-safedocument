@@ -38,7 +38,7 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
@@ -141,7 +141,7 @@ def main() -> int:
 
     MANIFESTS.mkdir(parents=True, exist_ok=True)
     (MANIFESTS / "strip_audit.json").write_text(json.dumps({
-        "run_at": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
+        "run_at": datetime.now(UTC).astimezone().isoformat(timespec="seconds"),
         "git_commit": git_commit(),
         "script": "scripts/57_strip_audit.py",
         "inputs": {"exhibit_manifest": str(EXHIBIT_MANIFEST),

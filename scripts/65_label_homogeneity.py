@@ -44,7 +44,7 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import numpy as np
 import pandas as pd
@@ -87,7 +87,7 @@ def _provenance() -> dict:
     except Exception:
         rev, dirty = "unknown", None
     return {"git_commit": rev, "git_dirty": dirty,
-            "written_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+            "written_at": datetime.now(UTC).isoformat(timespec="seconds")}
 
 #: Default slice. Validation only, because it is not frozen.
 DEFAULT_SLICES = ("val_real",)
