@@ -44,6 +44,7 @@
   "redacted": false,
   "ruling": null,
   "run_at": "2026-12-09T17:35:26-06:00",
-  "script": "scripts/64_label_ucsf.py",
-  "seed": 441
+  "script": "scripts/64_label_ucsf.py --corpus synthetic (dry run)",
+  "seed": 441,
+  "script_note": "recorded as 64_label_ucsf.py because that script's --corpus synthetic dry run produced this file; it is not the synthetic generation pipeline"
 }

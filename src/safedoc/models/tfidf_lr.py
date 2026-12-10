@@ -53,7 +53,7 @@ not predict that the linear baseline wins.
 # why: and the benchmark is NOT our task, which is why it anchors rather than
 # predicts. It is document-level at a 52.4/47.6 class balance under 5-fold
 # stratified CV with no grouping constraint; we are paragraph-level at 34%
-# prevalence with document-level grouping, because our ICC is 0.5007. That
+# prevalence with document-level grouping, because paragraphs cluster in documents (the ICC quoted here as 0.5007 is superseded -- MORNING_BRIEF records 0.631 and 0.501 as both wrong; the reportable figure is an empirical design effect of 2.23). That
 # difference is the subject of this project.
 
 Two things in that paper are worth citing for OUR findings rather than for the

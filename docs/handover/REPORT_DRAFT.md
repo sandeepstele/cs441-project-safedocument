@@ -50,7 +50,7 @@ flagged 4.2%. **A reader with only the internal evaluation picks the system
 that is ten times worse at the task the system exists for.**
 
 So the report is organised around two claims. The first is ordinary: a
-paragraph-level confidentiality detector reaches recall 0.894 [0.845, 0.939]
+paragraph-level confidentiality detector reaches recall 0.894 [0.846, 0.939]
 at precision 0.475 on real formerly-confidential documents, which is useful
 as a triage aid and not usable as an automatic filter. The second is the one
 worth keeping: **a within-corpus evaluation is structurally blind to the
@@ -98,7 +98,7 @@ paragraph was labelled.
 | 1 | Keyword rule | Cheap baseline and shortcut diagnostic |
 | 2 | TF-IDF + logistic regression | Lexical baseline |
 | 3 | Frozen sentence embeddings + seed-averaged MLP | **Proposed model** |
-| 4 | Late fusion of 2 and 3 | Cheapest upgrade |
+| 4 | ~~Late fusion of 2 and 3~~ **CUT — never run** (`fusion.py` has no caller; enters the Holm family at p = 1.0) |
 
 ### Design choices, and why
 
@@ -119,8 +119,10 @@ probabilities, and distorted probabilities are fatal here because the
 operating point is chosen by calibration.
 
 **Seed-averaged heads.** Five MLP heads differing only in seed. Costs
-seconds, was intended to supply a seed-variance figure. **It never did** — `seed_spread` has one caller, the Gradio review band, and no table, figure or manifest carries a seed-variance number, and gives the demo its "review"
-band: a paragraph the heads disagree about is one a human should read.
+seconds, and was intended to supply a seed-variance figure. **It never did:**
+`seed_spread` has exactly one caller, and no table, figure or manifest
+carries a seed-variance number. Its only live use is the demo's "review"
+band — a paragraph the heads disagree about is one a human should read.
 
 ### Threshold selection — the highest-value design decision
 
@@ -153,16 +155,18 @@ sounding more rigorous.
 | Validation | Held-out trial exhibits | 81 | 873 | 125 (14.3%) |
 | **Test — real internal** | **Antitrust trial exhibits** | **242** | **1,100** | **376 (34.2%)** |
 | Test — real public | 2025-26 EDGAR filings | — | — | **3,576 (EDGAR, frozen)** |
-| Test — synthetic | Unseen companies, held-out generator | 45 (10 companies) | 434 | 138 (31.8%) |
+| Test — synthetic | Unseen companies; ~~held-out generator~~ **FALSE** — `gemini-2.5-flash` wrote 100% of this slice and 50.6% of training (R-2 caveat) | 45 (10 companies) | 434 | 138 (31.8%) |
 | (unsampled remainder) | Extracted but not labelled | — | 1,570 | — |
 
-Two planned slices were **not collected**, and the report should say so rather
-than omit the rows. Both needed SEC EDGAR, which requires a real contact
-address on every request; the address is a third-party disclosure and was left
-for the project owner to set. The cost is that the **false-alarm slice is
-missing** — there is no all-negative public corpus in the results, so the
-false-positive rate is measured only within the exhibit slices. That is a real
-gap in the evidence, not a formality.
+**SUPERSEDED 2026-12-09 (`bcb15c1`).** This paragraph said two planned slices
+were "not collected", that "the false-alarm slice is **missing**", and that
+"the false-positive rate is measured only within the exhibit slices". All
+three were true when written and false within hours. SEC EDGAR was fetched the
+same afternoon: **4,296 public negatives for training and a frozen
+3,576-paragraph false-alarm slice**, and that slice produced the finding §4
+now leads with. It is struck rather than deleted because the sequence is the
+report's own argument — the gap was named as "a real gap in the evidence, not
+a formality", and closing it changed the conclusion rather than confirming it.
 
 The headline slice is drawn from three cases (U.S. v. Google 2020 and 2023,
 FTC v. Microsoft), not one. Per-source behaviour is reported in §4 because
@@ -171,9 +175,14 @@ their prevalence differs by a factor of seven.
 All downloaded by script from public endpoints; no login, polite rate limits.
 **The UCSF corpus trains nothing, and the report must not imply otherwise.**
 The plan called it "assumed negatives" and that assumption was never
-implemented: all 648 paragraphs carry a null label, every fitting path filters
-`label.notna()`, and `scripts/55_training_mix.py` does not reference UCSF at
-all. It reaches the results only through the source probe and the OCR-noise
+implemented — and on 2026-12-09 it was **tested and found wrong**. The
+corpus is now labelled (R-20 authorised, R-29 measured): **575 of 648
+paragraphs carry an agreement label and 57 of them are positive (9.9%)**, in
+the categories O-7 predicted. Calling them negative by default would have
+asserted something false about roughly one paragraph in ten. What remains
+true is that UCSF **trains nothing**: every fitting path filters
+`label.notna()` on frames that never include it, and `scripts/55_training_mix.py`
+does not reference UCSF at all. It reaches the results only through the source probe and the OCR-noise
 proxy. Leaving it that way is deliberate (O-7): calling 648 paragraphs of
 internal consulting and pharma documents "not confidential" asserts something
 about material that plausibly contains strategy, deal terms and unreleased

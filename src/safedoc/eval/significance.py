@@ -492,7 +492,7 @@ def intraclass_correlation(df: pd.DataFrame, *, doc_col: str = "doc_id",
     #
     # why: SUPERSEDED -- 0.631 came from a selector bug that always returned
     # the all-positive baseline, so it described a constant predictor's
-    # correctness pattern. The current measurement is ICC 0.278. Documents do
+    # correctness pattern. SUPERSEDED AGAIN: 0.278 was itself struck as the wrong unit (DECISIONS.md R-10). The current figures are ICC 0.026 on the matching unit and an EMPIRICAL design effect of 2.23 (effective n 168, required recall 0.938), which is what the report quotes. Documents do
     # succeed and fail together, but less strongly than that figure implied.
     #
     # why: R-16 flags a second problem this function cannot fix from inside.

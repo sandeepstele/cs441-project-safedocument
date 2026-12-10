@@ -64,7 +64,14 @@ def load_model(encoder: str):
 
     print("WARNING: no trained model found; falling back to the keyword rule.")
     print("         Train one first, or expect baseline-quality output.")
-    return KeywordRule().fit([]), encoder
+    # why: THREE values, like every other return path. This returned two after
+    # the threshold fix of 2026-12-09 changed the other two paths, so `main`'s
+    # 3-tuple unpack raised ValueError on exactly the branch a fresh clone
+    # takes -- `models/` is gitignored and README documents the fallback as the
+    # out-of-the-box behaviour. The fix for one branch broke the other, which
+    # is the same half-applied-edit failure as the duplicated manifest block.
+    # None means "no calibrated threshold", and `main` falls back accordingly.
+    return KeywordRule().fit([]), encoder, None
 
 
 def frozen_threshold(model_name: str) -> float:

@@ -1,6 +1,6 @@
 {
-  "run_at": "2026-12-09T18:41:46-06:00",
-  "git_commit": "f38e7e47ec62bb663db4d79de4980340273e825b-dirty",
+  "run_at": "2026-12-09T20:07:27-06:00",
+  "git_commit": "22f6374693e01fbbcc2688ca0ff7e63a8f2cd698-dirty",
   "script": "scripts/56_shortcut_battery.py",
   "inputs": {
     "exhibits": "/Users/sandeep/Sandeep/Projects/cs441-proj/cs441-project-safedocument/data/processed/paragraphs_exhibits.parquet",
@@ -15,6 +15,7 @@
   "rcps": {
     "threshold": 0.23926508630118076,
     "certified": true,
+    "flagged_share_at_threshold": 0.8946162657502864,
     "target_recall": 0.9,
     "delta": 0.025,
     "validation_recall": 0.96,
@@ -42,6 +43,7 @@
       "top_ucsf_features": "org company, you, tomorrow, opioid, pharma, will, team, meeting"
     }
   ],
+  "read_frozen_test_slice": false,
   "n_probe_paragraphs": 3091,
   "probes": [
     {

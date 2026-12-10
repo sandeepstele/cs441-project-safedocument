@@ -228,6 +228,11 @@ def main() -> int:
         "seed": SEED,
         "rcps": rcps,
         "source_probe": probe_rows,
+        # why: the help text and the stderr warning both promise the
+        # manifest records this, and CLAUDE.md requires it. The promise
+        # shipped without the code until 2026-12-09, so passing the flag
+        # was an undisclosable act -- the half of the fix that mattered.
+        "read_frozen_test_slice": bool(args.include_frozen_test),
         "n_probe_paragraphs": int(len(probe_frame)),
         "probes": rows,
         "marker_ablation": ablation.to_dict(orient="records")[0],

@@ -1,6 +1,6 @@
 {
-  "run_at": "2026-12-09T15:48:58-06:00",
-  "git_commit": "5387b5a549de1908b11d334e91703b3aae3fedcb-dirty",
+  "run_at": "2026-12-09T15:58:05-06:00",
+  "git_commit": "45c141e00bd35bfdcbbe64305771db7e34efe277-dirty",
   "script": "scripts/63_figures.py",
   "inputs": {
     "frozen_parquet": "/Users/sandeep/Sandeep/Projects/cs441-proj/cs441-project-safedocument/data/processed/paragraphs_exhibits.parquet",

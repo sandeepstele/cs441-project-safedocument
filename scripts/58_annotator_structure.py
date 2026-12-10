@@ -89,18 +89,44 @@ def structure(a: pd.Series, b: pd.Series) -> dict:
     a_pos, b_pos = both_pos + a_only, both_pos + b_only
     po = (both_pos + both_neg) / n
     pe = (a_pos / n) * (b_pos / n) + ((n - a_pos) / n) * ((n - b_pos) / n)
-    kappa = (po - pe) / (1 - pe)
+    # why: GUARD the divisor. `pe == 1.0` whenever both annotators label every
+    # paragraph the same way, and this raised ZeroDivisionError and aborted the
+    # script. `safedoc/data/synthetic/judge.py` guards the identical expression;
+    # this one did not. Found by an external audit, 2026-12-09.
+    kappa = float("nan") if pe >= 1.0 else (po - pe) / (1 - pe)
 
     # why: kappa_max holds the marginals fixed and makes the agreeing cells as
     # large as they can be, which is min() of each matching pair of totals.
     max_agree = (min(a_pos, b_pos) + min(n - a_pos, n - b_pos)) / n
-    kappa_max = (max_agree - pe) / (1 - pe)
+    kappa_max = float("nan") if pe >= 1.0 else (max_agree - pe) / (1 - pe)
 
     discordant = a_only + b_only
     # why: no continuity correction. With 268 discordant pairs the exact and
     # asymptotic tests agree to many decimal places, and the uncorrected
     # statistic is what the bias-index literature reports alongside.
     mcnemar_chi2 = (b_only - a_only) ** 2 / discordant if discordant else 0.0
+
+    # why: THIS STATISTIC ASSUMES INDEPENDENT PARAGRAPHS AND THEY ARE NOT.
+    # Discordant pairs cluster hard inside documents -- on val_real, 209 of
+    # them sit in 19 of 81 documents and TWO documents carry 174 of 205 net
+    # discordant pairs. The unclustered chi2 of 201.08 gives p = 1.2e-45; the
+    # project's own primary method, a document-level sign-flip randomization
+    # over 99,999 draws, gives p = 0.0003, and a document-level sign test
+    # gives p = 0.0007. The conclusion -- that the two annotators differ in
+    # criterion rather than reliability -- SURVIVES, because it rests on
+    # nesting (97.8%), one-directional share (99.0%) and kappa/kappa_max
+    # (96.6%), none of which assume independence. But the p-value is inflated
+    # by more than 40 orders of magnitude, and `safedoc.eval.significance`
+    # ships a MANDATORY `note` field for exactly this reason -- its docstring
+    # calls the note "part of the contract, not a comment". This hand-rolled
+    # one-line reimplementation dropped that contract. Found by an external
+    # audit, 2026-12-09; see DECISIONS.md R-38.
+    mcnemar_note = (
+        "assumes independent paragraphs; they cluster in documents. On val_real "
+        "209 discordant pairs sit in 19 of 81 documents and two documents carry "
+        "174 of 205 net pairs, so this chi2 is anti-conservative by many orders "
+        "of magnitude. A document-level randomization test gives p = 0.0003. The "
+        "criterion-shift conclusion does not rest on this statistic.")
 
     stricter, looser = ("A", "B") if a_pos <= b_pos else ("B", "A")
     s_pos = min(a_pos, b_pos)
@@ -120,6 +146,7 @@ def structure(a: pd.Series, b: pd.Series) -> dict:
         "discordant_one_directional_share": round(max(a_only, b_only) / discordant, 4)
         if discordant else None,
         "mcnemar_chi2_marginal_homogeneity": round(mcnemar_chi2, 2),
+        "mcnemar_note": mcnemar_note,
         "bias_index": round(abs(b_only - a_only) / n, 4),
         "pabak": round(2 * po - 1, 4),
         "stricter_annotator": stricter,

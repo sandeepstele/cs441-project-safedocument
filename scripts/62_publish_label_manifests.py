@@ -319,30 +319,16 @@ def main() -> int:
         "_git_commit": commit,
     }
 
-    ucsf = schema.read(PROCESSED / "paragraphs_ucsf.parquet")
-    ucsf = ucsf.sort_values("para_id")
-    ucsf_rows = records(ucsf, UCSF_FIELDS, allow_strings=UCSF_ALLOWED_STRINGS)
-    n_ucsf_labelled = int(ucsf["label"].notna().sum())
-    n_ucsf_pos = int((ucsf["label"] == 1).sum())
-    # why: this guard used to FAIL whenever any UCSF label appeared, because the
-    # header promised an unlabelled file. R-20 authorised the annotation and
-    # R-29 recorded it, so labels are now expected and the guard is INVERTED:
-    # it fires when the count differs from the 575 R-29 recorded, which is what
-    # a lost or re-run write-back looks like.
-    if n_ucsf_labelled != 575:
-        problems.append(f"UCSF carries {n_ucsf_labelled} labels; R-29 recorded 575 "
-                        "agreement labels. A mismatch means the write-back was re-run or "
-                        "the annotations changed -- reconcile before publishing")
-
-    # why: there was a SECOND `ucsf_header = {...}` here, inserted by
-    # commit dadd08e when the UCSF labels were published. Python keeps the
-    # LAST assignment, so the block below won and the dead one above it was
-    # the one I corrected -- the shipped manifest therefore reported
-    # `_n_labelled: 575` beside "_label_status: UNLABELLED. No UCSF
-    # paragraph was ever annotated". A self-contradicting artifact, in the
-    # file DATA_STATEMENT cites as proof the labels were published. Found by
-    # an external audit, 2026-12-09. The dead block is deleted rather than
-    # merged, so a future reader cannot repeat the mistake of editing it.
+    # why: there were TWO identical UCSF read/records/guard blocks here, and
+    # a ucsf_header dict duplicated with them, inserted by commit dadd08e.
+    # Python keeps the LAST assignment, so the earlier copy was dead -- and
+    # when the stale header was corrected on 2026-12-09 the edit landed on
+    # the dead copy, shipping a manifest that read "_n_labelled: 575" beside
+    # "_label_status: UNLABELLED". The first fix deleted the dead dict and
+    # left the dead read block above it, with the comment saying it was gone
+    # sitting BETWEEN the two -- so a reader following that comment would
+    # have edited the dead copy again. Both dead copies are now deleted, and
+    # `records()` (which runs assert_no_text over 648 rows) runs once.
 
     ucsf = schema.read(PROCESSED / "paragraphs_ucsf.parquet")
     ucsf = ucsf.sort_values("para_id")

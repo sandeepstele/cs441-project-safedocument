@@ -1,6 +1,6 @@
 {
-  "run_at": "2026-12-09T15:49:27-06:00",
-  "git_commit": "5387b5a549de1908b11d334e91703b3aae3fedcb-dirty",
+  "run_at": "2026-12-09T15:57:47-06:00",
+  "git_commit": "45c141e00bd35bfdcbbe64305771db7e34efe277-dirty",
   "script": "scripts/61_twin_diagnostic.py",
   "question": "does the model score the unreleased member of a release-status minimal pair above its released twin?",
   "scope_caveat": "synthetic slice only; R-2 measured these paragraphs as separable by generator style alone (AP 1.000), so this is evidence about the learned decision rule, not about real-document performance. test_real_internal is not read by this script.",
