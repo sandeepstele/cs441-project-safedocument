@@ -110,7 +110,14 @@ free to memorise generator artifacts, and a published benchmark puts a fully
 fine-tuned MiniLM only 0.8 points ahead of a frozen embedding at 1,000
 examples. **That reasoning is no longer what the choice rests on.** A full
 fine-tune of MiniLM-L6 (22.7M parameters, 5 seeds per arm) was added as its
-own family; see Limitation 20 and R-40. It does rank better within corpus
+own family; see Limitation 20 and R-40. **It has the highest average precision
+of any arm in this report** — 0.779, against the selected arm's 0.720 — and is
+excluded from the "best arm" choice because that choice was pre-declared
+before the test set was unblinded and it drives the per-category, per-source
+and design-effect tables; re-selecting on a post-hoc test-set comparison is
+the selection-on-test this protocol exists to avoid. Script 55 prints a
+notice whenever an exploratory arm tops the table, so this is recorded in the
+run rather than only in prose. It does rank better within corpus
 — seed-matched AP 0.768 against 0.720 for `tfidf+lr real-only`, roughly five
 times the across-seed standard deviation — **and it misses the precision
 target by more, not less**: best fine-tuned precision 0.422 against the 0.75
@@ -702,7 +709,8 @@ costs one external all-negative slice.*
 Everything above this line was measured on a slice whose negatives come from
 the same documents as its positives. That evaluation is internally valid and
 structurally blind to false alarms on text unlike the training corpus. When
-the selected arm — `tfidf+lr [real-only]`, the best on average precision — is
+the selected arm — `tfidf+lr [real-only]`, the best on average precision among
+the pre-declared arms — is
 pointed at 3,576 paragraphs of ordinary 2025-26 SEC filing prose, every one a
 known negative, it flags **1,247 of them: a false-alarm rate of 0.349**
 [0.284, 0.405]. One paragraph in three of routine public business writing.
