@@ -11,6 +11,116 @@ on but cheap to change · `OPEN` needs a human.
 
 ## RULED
 
+### R-34. AUDIT `CONCLUSION-LEVEL`: the EDGAR fix is a register trade. R-19's prescription is withdrawn
+*2026-12-09. External audit, verified by refitting both arms from scratch and
+reproducing the published result exactly — n_flagged 1458/149, rates
+0.4077/0.0417, published intervals to three decimals.*
+
+R-19 reported that training on real public negatives "cuts the false-alarm
+rate by a factor of ten" and the report adopted that as consequence #3. **The
+measurement that was never run says the opposite about what it costs.**
+
+With recall matched at 0.969 on both arms:
+
+| | real-only | real+edgar |
+|---|---|---|
+| flag rate on EDGAR filings | 0.408 | **0.042** |
+| flag rate on **innocuous internal prose** | **0.155** | **0.323** |
+| AUC separating internal-negatives from EDGAR-negatives (both gold-negative) | 0.231 | **0.891** |
+
+**Tenfold better on public filings; more than twice as bad on ordinary
+internal business prose** — the register the tool is actually pointed at. The
+arm did not learn confidentiality; it learned where SEC prose sits on the
+score axis, and RCPS then dropped the threshold 0.338 → 0.096 to hold recall.
+
+**The weights are unambiguous.** real+edgar's 25 most negative coefficients
+are pure 10-K register: `2025` (−1.012), `of`, `company`, `the company`,
+`2024`, `products`, `million`, `in 2025`, plus nominalisation n-grams `tio`,
+`tion`, `ation`. real-only's negative tail has **no filing vocabulary at
+all** — `simcoe`, `mark`, `you`, `we ve`, `kind of`, `azure`. The register
+axis appears only when EDGAR enters training.
+
+This is the shortcut U-1 and R-1 named. We ran the source probe on
+exhibits-versus-UCSF and never on exhibits-versus-EDGAR, which is where it
+would have fired loudest.
+
+**What survives:** the headline. A within-corpus evaluation cannot see the
+false-alarm rate; the selected arm flags 40.8% of public filings; the internal
+table ranks the alternative below it. **What is withdrawn:** the
+prescription. We cannot report "train on public negatives" as the fix. An
+external all-negative slice *diagnoses* the problem cheaply; the obvious
+remedy trades one false-alarm population for a larger one. A deployable fix
+needs negatives in the **internal** register (R-30 begins this; we lack
+scale).
+
+**Not demonstrated, and not asserted:** that an unreleased draft 10-K would be
+suppressed. It follows from the weights — `2025`, `the company`, `million`,
+`-tion` are features of a draft as much as a filed document, and the model has
+no feature that could see publication status — but the repo has no
+confidential-filing-register slice, so it cannot be measured.
+
+---
+
+### R-35. AUDIT: the interval claim was backwards; the headline survives either way
+*2026-12-09.* The audit asserted that section-level resampling **understates**
+the EDGAR intervals and called it "the single most important number". It
+asserted a direction without computing it, **and the direction is wrong.**
+
+| resampling unit | real-only | width | real+edgar | width |
+|---|---|---|---|---|
+| 36 sections (published) | 0.408 [0.354, 0.454] | 0.1002 | 0.042 [0.026, 0.059] | 0.0337 |
+| 12 companies | 0.408 [0.366, 0.445] | 0.0799 (**0.80×**) | 0.042 [0.027, 0.058] | 0.0306 |
+| **12 companies × 3 nested sections** | **0.408 [0.345, 0.464]** | 0.1184 (**1.18×**) | **0.042 [0.023, 0.065]** | 0.0412 |
+
+Cross-checked against an analytic cluster-robust SE, which agrees and rules
+out an implementation artifact.
+
+**Why company-only is narrower:** the variance lives at the SECTION level.
+Between-section variance of the flag indicator is 0.0970 of total; between-
+company only 0.0210. Section *type* drives it — 0.512 of Item 7 (MD&A) flagged
+against 0.214 of Item 1 — so resampling whole companies reproduces the full
+section mix in every draw and tightens the interval.
+
+**Correct fix: hierarchical** (companies, then sections within company). The
+published figures are ~18-22% too narrow, which changes nothing: no overlap,
+~10× separation. **I relayed the audit's unverified direction to session 13,
+which killed a live 90-minute run and relaunched on it. That cost 20 minutes
+and the error was mine — relaying an asserted direction as if measured.**
+
+**The caveat that beats arguing about which interval is right:** all three
+estimators rest on 12 or 36 clusters, where percentile-bootstrap coverage is
+poor.
+
+**Also confirmed:** `results/tables/false_alarm_public.md` — the table R-19
+cites — captions the slice "from 36 companies". It is 12. Source already
+fixed in `55_training_mix.py` (`company_id`); the artifact regenerates on the
+next run. `edgar_corpus.csv` and DECISIONS already said 12, so there is no
+downstream propagation.
+
+**Audit overstatements, recorded:** Verizon is named in **0** of the 633
+exhibit index titles while being the largest EDGAR training contributor (449
+rows), so "primary search-distribution counterparty" was picked by
+plausibility, not checked; the real counterparties with exhibit presence
+(Samsung 22, Mozilla 6) are not in TRAIN_TICKERS at all. And the B023 loop
+variable is *bound* — it is a late-binding warning with no live bug.
+
+**A real finding the audit did reach:** MSFT, AAPL, T and VZ supply 1,271 of
+4,296 EDGAR training rows (29.6%), and Microsoft is a defendant in 256
+paragraphs of the frozen slice. `assert_disjoint` never receives
+`edgar_train` and could not catch this anyway — it compares `group_id` sets
+across disjoint namespaces. The project's documented EDGAR leakage control is
+disjoint tickers *within* EDGAR; there is **no control, and no claim of one,
+for EDGAR-versus-exhibit entity overlap.**
+
+**New, not in the audit:** `edgar.py`'s module docstring says the slices are
+"deliberately drawn from different years so they cannot overlap". Both are
+overwhelmingly 2026 and the years overlap completely — `year_from=None` means
+"newest", not "any period". The ticker separation is real; the documented year
+separation does not exist in the data.
+
+---
+
+
 ### R-31. AUDIT: the shortcut battery was fitting on frozen test text. R-1 survives the fix
 *2026-12-09. External audit, verified independently.* `56_shortcut_battery.py`
 pooled the WHOLE exhibit parquet into the source probe with no slice filter:

@@ -264,6 +264,62 @@ ten, to 4.2%** [0.026, 0.059] — and the internal table ranks that arm *lower*:
 A reader with only the frozen internal table picks the arm that is ten times
 worse at the actual task. That is what this report is about.
 
+#### The fix is a register trade, not better detection — and we nearly recommended it
+
+**This correction came from an external audit and it changes the
+recommendation, so it is stated before anything is built on the 4.2%.** The
+EDGAR-trained arm does not make fewer mistakes. It makes *different* ones.
+
+Holding recall matched at 0.969 on both arms:
+
+| | real-only | real+edgar |
+|---|---|---|
+| flag rate on **EDGAR filings** | 0.408 | **0.042** |
+| flag rate on **innocuous internal prose** | **0.155** | **0.323** |
+| AUC separating internal-negatives from EDGAR-negatives (*both gold-negative*) | 0.231 | **0.891** |
+
+**Training on public negatives cuts the public-filing flag rate tenfold and
+more than doubles the false-alarm rate on ordinary internal business prose** —
+the text the tool is actually pointed at. It has not learned confidentiality
+better; it has learned where SEC filing prose sits on the score axis, and the
+RCPS recalibration then dropped the threshold from 0.338 to 0.096 to hold
+recall.
+
+The learned weights say the same thing without ambiguity. The 25 most
+*negative* features of `real+edgar` are pure 10-K register — `2025` (−1.012),
+`of`, `company`, `the company`, `2024`, `products`, `million`, `in 2025`,
+plus the nominalisation character n-grams `tio`, `tion`, `ation`. The
+`real-only` arm's negative tail contains no filing vocabulary at all: it is
+custodian names and conversational register (`simcoe`, `mark`, `you`,
+`we ve`, `kind of`, `azure`). **The register axis appears only when EDGAR
+enters training.**
+
+This is precisely the domain shortcut limitation 1 of our own source-probe
+work warned about — and the irony is instructive: we ran that probe on
+exhibits-versus-UCSF and never on exhibits-versus-EDGAR, which is where it
+would have fired loudest.
+
+**What survives, and what does not.** The headline finding survives intact: a
+within-corpus evaluation cannot see the false-alarm rate, the selected arm
+flags 40.8% of public filings, and the internal table ranks the alternative
+below it. **What does not survive is the prescription.** We cannot report
+"train on public negatives" as the fix. The honest statement is that an
+external all-negative slice *diagnoses* the problem cheaply, and that the
+obvious remedy trades one false-alarm population for a larger one. A
+deployable fix would need negatives in the *internal* register — which is
+what the UCSF measurement above begins, and what we do not have at scale.
+
+A note on the intervals, since the same audit questioned them. The EDGAR
+slice is **12 companies × 3 sections** of one 10-K each, not 36 independent
+documents, and the published intervals resampled sections. Recomputed
+hierarchically (companies, then sections within company) they *widen* by
+about 20%: **0.408 [0.345, 0.464]** and **0.042 [0.023, 0.065]**. No overlap,
+no change in conclusion. Resampling companies alone would make them *narrower*
+(0.80×) because the variance lives at the section level — section type drives
+it, with 0.512 of Item 7 (MD&A) flagged against 0.214 of Item 1. All three
+estimators rest on 12 or 36 clusters, where percentile-bootstrap coverage is
+poor; that caveat matters more than which interval is quoted.
+
 #### The obvious alternative explanation, tested and rejected
 
 A 40.8% flag rate on a new document genre invites a deflationary reading: the
