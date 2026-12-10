@@ -11,6 +11,75 @@ on but cheap to change · `OPEN` needs a human.
 
 ## RULED
 
+### R-47. OPEN: rule 7 applies to `# why:` comments, and both sessions had been exempting them
+*2026-12-09. Named by session 13 after auditing its own comment blocks;
+I then audited mine and found four more. **Deliberately NOT fixed yet — see
+the blocking reason.***
+
+Rule 7 says superseded figures are struck, not left standing. Both sessions
+had been applying it to tables and docs and **not** to code comments. A
+`# why:` block reads as the authoritative justification for a design
+decision, so a stale figure there is arguably worse than one in the log:
+someone revisiting the decision weighs it against numbers that no longer
+hold, and nothing signals that.
+
+**In my lane, four citations of the pre-R-39 headline.** The selected arm's
+recall moved 0.894 → **0.862** and its precision 0.475 → **0.484** when the
+redaction placeholder was stripped; AP's point estimate held at 0.720 but its
+interval moved to [0.636, 0.804]. Current values confirmed from
+`training_mix_intervals.csv`. Still standing:
+
+| location | stale text | replacement |
+|---|---|---|
+| `models/tfidf_lr.py:21` | recall [0.845, 0.939], precision 0.475, AP 0.720 [0.639, 0.800] | recall 0.862 [0.806, 0.917], precision 0.484 [0.396, 0.585], AP 0.720 [0.636, 0.804] |
+| `models/tfidf_lr.py:251` | "headline recall 0.894 / AP 0.720" | recall 0.862 / AP 0.720 |
+| `models/embed_mlp.py:17` | "tfidf+lr real-only at recall 0.894 / AP 0.720" | recall 0.862 / AP 0.720 |
+| `eval/significance.py:585` | "recall 0.894 [0.846, 0.939] has half-width" | 0.862 [0.806, 0.917]; the half-width argument needs re-deriving, not just substituting |
+
+**In 13's lane, at least twelve**, including two that matter more than mine
+because they justify an estimator rather than describe a result:
+`bootstrap.py:460-461` and `55_training_mix.py:674-675` defend the nested
+bootstrap with the per-section flag rates "0.512 of Item 7, 0.391 of Item 1A,
+0.214 of Item 1", all pre-fix; `55_training_mix.py:802` justifies the
+existence of the register-controlled slice with "0.259 against EDGAR's
+0.408", both superseded; and `finetune.py:126-129` records the +0.038 and
++0.076 AP figures, which will move with the run.
+
+**WHY THIS IS NOT FIXED NOW, and the reason is load-bearing.**
+`55_training_mix.py:1436` calls
+`code_provenance(["scripts/55_training_mix.py", "src/safedoc"])`, and
+`code_dirty` is computed by `_is_dirty(paths)` over exactly those paths. **Any
+edit to `src/safedoc/` while the run is live sets `code_dirty: true` on the
+authoritative run's manifest** — destroying the clean pin 13 relaunched
+specifically to obtain, which is the pin limitation 17 is waiting to cite. I
+had the four replacements ready and stopped on checking the scope. Fix
+immediately after the run lands, before anything else.
+
+**Three classes of figure in comments are NOT stale and should be left**, so
+the line is clear for whoever does the sweep:
+
+1. **Measurements taken with the fix in hand** — e.g. the 0.7935/0.7930
+   length-strip pair in `shortcuts.py`, measured post-fix by construction.
+2. **Deliberate records of the pre-fix state** — the `[REDACTED]` prevalence
+   figures (3.3% of val_real at 4.58x lift, 7.9% of test at 1.91x, zero in
+   synthetic and EDGAR) document the leak that R-39 removed. They describe
+   data, not model output, and striking them would erase the evidence for the
+   fix.
+3. **Figures the manifest recomputes every run** — the truncation
+   percentages in limitation 17. Re-read from the artifact rather than
+   re-derived by hand.
+
+**And one observation worth a sentence in the report**, which 13 made and I
+had not aggregated: **every protocol correction today moved a number against
+us.** The placeholder fix raised the register share from a minority to 61%;
+the calibration-fitted thresholds raised the matched-recall register trade
+1.6x → 2.5x; correcting the oracle protocol dissolved an advantage we had
+found for an unselected arm and left the selected arm tied-worst on transfer.
+None of the corrections flattered the intervention. That is weak evidence
+that the corrections were real rather than motivated.
+
+---
+
 ### R-46. PATTERN: four times in one day we read a realised effect as the parameter behind it
 *2026-12-09. Named by session 13 after the third instance; recorded because
 the fourth was already in the published tables and none of us saw it as the
