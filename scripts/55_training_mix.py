@@ -37,7 +37,7 @@ from freeze_lib import code_provenance, git_commit  # noqa: E402
 from sklearn.metrics import average_precision_score
 
 from safedoc import schema
-from safedoc.config import MANIFESTS, PROCESSED, SEED
+from safedoc.config import MANIFESTS, PROCESSED, SEED, TABLES
 from safedoc.eval import bootstrap as bs
 from safedoc.eval.bootstrap import N_RESAMPLES
 from safedoc.eval.metrics import (
@@ -103,6 +103,45 @@ def labelled_slice(df: pd.DataFrame, slice_name: str) -> pd.DataFrame:
 # small against the reported recall interval of +/-0.05 but is not nothing,
 # and it is why the threshold is described as approximate.
 RCPS_RESAMPLES = 600
+
+
+def matched_recall_threshold(scores, labels, target: float) -> float | None:
+    """The highest threshold that still reaches `target` recall.
+
+    Args:
+        scores: Model scores for a labelled slice.
+        labels: Binary labels, same order.
+        target: Recall to hit, e.g. 0.90.
+
+    Returns:
+        The threshold, or None when the slice has no positives. Taking the
+        k-th highest POSITIVE score, with k = ceil(target * n_positive),
+        guarantees at least k positives score at or above it, so recall is at
+        least `target` by construction.
+
+    # why: this exists because a flag rate on negatives is meaningless unless
+    # recall is held equal. The false-alarm tables fix each arm's RCPS
+    # THRESHOLD, which is the right thing for "what would the deployed
+    # operating point do" but the wrong thing for ranking arms: an arm can post
+    # a low flag rate purely by flagging less of everything. In this project
+    # that is not hypothetical -- `length-only` flags 0.141 of the
+    # register-controlled slice against the selected arm's 0.259, from which a
+    # reader could lift "the trivial length baseline produces fewer false
+    # alarms than the proposed model". At matched recall the comparison is
+    # apples to apples.
+    # why: an arm that CANNOT reach the target at any threshold still gets a
+    # number here rather than a blank -- its scores bottom out, the threshold
+    # falls to the floor, and it flags nearly everything. That is the honest
+    # answer to "what would it cost to run this at 90% recall", and it is the
+    # most informative cell in the table for the keyword rule.
+    """
+    import numpy as _np
+
+    pos = _np.sort(_np.asarray(scores)[_np.asarray(labels) == 1])[::-1]
+    if pos.size == 0:
+        return None
+    k = int(_np.ceil(target * pos.size))
+    return float(pos[min(k, pos.size) - 1])
 
 
 def main() -> int:
@@ -196,6 +235,30 @@ def main() -> int:
     metrics, scored_frames, thresholds = [], {}, {}
     fitted_models: dict = {}
     clip_report: dict = {}
+
+    # why: `tables_written` in the manifest used to be a STATIC LIST of the
+    # tables this script can write, hand-maintained beside the code. That is a
+    # provenance break waiting to happen and it happened: a --no-finetune run
+    # rewrote training_mix.json with `finetune_family_run: false` while the
+    # static list still named `finetune_seed_variance`, so the manifest
+    # simultaneously claimed to have written a table and recorded that the
+    # family producing it had not run -- and the manifest describing the
+    # parameters behind the on-disk table was gone. A reader could not tell
+    # which run any table came from.
+    # why: recorded at the moment of writing instead. `_save` is the only way
+    # a table leaves this script, so the list cannot drift from reality.
+    written_tables: list[str] = []
+
+    def _save(table, name, *, caption):
+        """Write a results table and record that this run wrote it.
+
+        Args:
+            table: The frame to write.
+            name: Stem for results/tables/<name>.{csv,md}.
+            caption: Caption stored with the table.
+        """
+        save_table(table, name, caption=caption)
+        written_tables.append(name)
 
     # Baselines, trained on nothing in particular, reported once.
     for name, model in (("all-positive", AllPositive()), ("all-negative", AllNegative()),
@@ -329,7 +392,7 @@ def main() -> int:
             scored_frames[name] = test.assign(score=s, pred=(s >= tau).astype(int))
 
     table = results_table(metrics)
-    save_table(table, "training_mix_results",
+    _save(table, "training_mix_results",
                caption="Three training arms on the real internal test slice, "
                        "at thresholds fixed on real validation paragraphs")
     print()
@@ -348,7 +411,7 @@ def main() -> int:
                      "precision": f"{p['point']:.3f} [{p['low']:.3f}, {p['high']:.3f}]",
                      "average_precision": f"{ap['point']:.3f} [{ap['low']:.3f}, {ap['high']:.3f}]"})
     intervals = pd.DataFrame(rows)
-    save_table(intervals, "training_mix_intervals",
+    _save(intervals, "training_mix_intervals",
                caption="Document-level bootstrap intervals, real internal test slice")
     print()
     print(intervals.to_string(index=False))
@@ -413,7 +476,7 @@ def main() -> int:
             })
         if seed_rows:
             seed_table = pd.DataFrame(seed_rows)
-            save_table(seed_table, "finetune_seed_variance",
+            _save(seed_table, "finetune_seed_variance",
                        caption="Per-seed spread of the fine-tuned arms on the "
                                "frozen test slice, at each arm's own threshold. "
                                "The ensemble mean is the arm; these columns say "
@@ -456,14 +519,14 @@ def main() -> int:
               f"NOT eligible to define the derived tables or the demo model.")
     print(f"\nPER-CATEGORY, best arm by average precision: {best}")
     cats = by_category(scored_frames[best], threshold=thresholds[best], model=best)
-    save_table(cats, "per_category_results",
+    _save(cats, "per_category_results",
                caption=f"Per-category counts and rates on the frozen test slice, "
                        f"{best}. Descriptive; not Holm-corrected.")
     print(cats.to_string(index=False))
 
     cat_ci = category_intervals(scored_frames[best], threshold=thresholds[best],
                                 model=best, n_resamples=N_RESAMPLES)
-    save_table(cat_ci, "per_category_intervals",
+    _save(cat_ci, "per_category_intervals",
                caption=f"Per-category recall with document-level bootstrap "
                        f"intervals, {best}")
     print()
@@ -499,7 +562,7 @@ def main() -> int:
     # mostly a base-rate effect.
     by_source["precision_lift_over_floor"] = (
         by_source["precision"] / by_source["prevalence"])
-    save_table(by_source, "per_source_results",
+    _save(by_source, "per_source_results",
                caption=f"Precision and recall by source case, {best}. Prevalence "
                        f"sits beside precision because the two move together.")
     print(f"\nPER-SOURCE, {best}")
@@ -554,6 +617,15 @@ def main() -> int:
             return None
         return base.fit(texts).predict_proba(texts)[:, 1]
 
+    # why: the scores on both all-negative slices are KEPT, so the
+    # matched-recall table below is pure arithmetic over them rather than a
+    # second inference pass. Re-scoring would have roughly doubled the cost of
+    # the most expensive block in the script to answer a question that needs
+    # only a different threshold on the same numbers.
+    pub = neg = None
+    edgar_scores: dict = {}
+    ucsf_scores: dict = {}
+
     edgar_test_path = PROCESSED / "edgar_test.parquet"
     if edgar_test_path.exists():
         pub = schema.read(edgar_test_path)
@@ -563,6 +635,7 @@ def main() -> int:
             sc = _score_on(name, pub)
             if sc is None:
                 continue
+            edgar_scores[name] = sc
             flagged = int((sc >= tau).sum())
             frame = pub.assign(score=sc, pred=(sc >= tau).astype(int))
             # why: a TWO-STAGE resample -- companies, then their sections --
@@ -659,7 +732,7 @@ def main() -> int:
                 "sections_mixed_frac": float(((doc_rate > 0.02)
                                               & (doc_rate < 0.98)).mean())})
         fa = pd.DataFrame(fa_rows)
-        save_table(fa, "false_alarm_public",
+        _save(fa, "false_alarm_public",
                    caption=f"Flag rate on {len(pub):,} SEC EDGAR filing "
                            f"paragraphs from {pub['company_id'].nunique()} "
                            f"companies ({pub['doc_id'].nunique()} filing "
@@ -747,6 +820,7 @@ def main() -> int:
                 sc = _score_on(name, neg)
                 if sc is None:
                     continue
+                ucsf_scores[name] = sc
                 flagged = int((sc >= tau).sum())
                 rframe = neg.assign(score=sc, pred=(sc >= tau).astype(int))
                 ci = bs.document_bootstrap(
@@ -760,7 +834,7 @@ def main() -> int:
                     "flag_rate": flagged / len(neg),
                     "flag_rate_ci": f"[{ci['low']:.3f}, {ci['high']:.3f}]"})
             reg = pd.DataFrame(reg_rows)
-            save_table(reg, "false_alarm_register_controlled",
+            _save(reg, "false_alarm_register_controlled",
                        caption=f"Flag rate on {len(neg):,} UCSF paragraphs that "
                                f"TWO independent annotators both labelled "
                                f"negative, from {neg['doc_id'].nunique()} "
@@ -782,6 +856,90 @@ def main() -> int:
                   f"{neg['doc_id'].nunique()} documents; a FLOOR)")
             print(reg[["model", "threshold", "n_flagged", "flag_rate",
                        "flag_rate_ci"]].to_string(index=False))
+
+    # The same false alarms, at MATCHED RECALL rather than matched threshold.
+    #
+    # why: the two tables above hold each arm's own operating point fixed,
+    # which answers "what would this arm do if deployed" and cannot rank arms
+    # -- a low flag rate may just mean a timid threshold. This table re-reads
+    # the SAME scores at the threshold each arm needs to reach the project's
+    # target recall, so the flag rates are comparable. Both tables are needed
+    # and neither replaces the other.
+    #
+    # why: no extra inference. The scores were cached above; only the
+    # threshold changes.
+    if edgar_scores or ucsf_scores:
+        y_t = test["label"].astype(int).to_numpy()
+        mr_rows = []
+        for name in sorted(scored_frames):
+            sc_t = scored_frames[name]["score"].to_numpy()
+            tau_m = matched_recall_threshold(sc_t, y_t, args.target_recall)
+            if tau_m is None:
+                continue
+            pred_t = (sc_t >= tau_m).astype(int)
+            tp = int(((pred_t == 1) & (y_t == 1)).sum())
+            fp = int(((pred_t == 1) & (y_t == 0)).sum())
+            fn = int(((pred_t == 0) & (y_t == 1)).sum())
+            row = {
+                "model": name,
+                "target_recall": float(args.target_recall),
+                "threshold_matched": tau_m,
+                "threshold_frozen": float(thresholds[name]),
+                "recall_test": tp / (tp + fn) if (tp + fn) else float("nan"),
+                "precision_test": tp / (tp + fp) if (tp + fp) else float("nan"),
+            }
+            if name in edgar_scores:
+                row["flag_rate_edgar_public"] = float(
+                    (edgar_scores[name] >= tau_m).mean())
+            if name in ucsf_scores:
+                row["flag_rate_internal_negatives"] = float(
+                    (ucsf_scores[name] >= tau_m).mean())
+            mr_rows.append(row)
+        if mr_rows:
+            mr = pd.DataFrame(mr_rows)
+            _save(mr, "false_alarm_matched_recall",
+                  caption=f"False-alarm rates on both all-negative slices with "
+                          f"RECALL HELD AT {args.target_recall:.2f} on the "
+                          f"frozen test slice, instead of at each arm's own "
+                          f"RCPS threshold. This is the table that RANKS arms: "
+                          f"a low flag rate at a fixed threshold can simply "
+                          f"mean a timid operating point. An arm unable to "
+                          f"reach the target at any threshold appears with its "
+                          f"floor threshold, flagging nearly everything, which "
+                          f"is the honest cost of running it at this recall. "
+                          f"The frozen-threshold tables answer a different and "
+                          f"equally necessary question and are not superseded.")
+            print(f"\nFALSE ALARMS AT MATCHED RECALL "
+                  f"{args.target_recall:.2f} (this is the table that ranks arms)")
+            cols = [c for c in ("model", "threshold_matched", "recall_test",
+                                "precision_test", "flag_rate_edgar_public",
+                                "flag_rate_internal_negatives") if c in mr]
+            print(mr[cols].round(3).to_string(index=False))
+
+    # why: the per-model scores on both all-negative slices are persisted to a
+    # gitignored interim file. Two separate interval-methodology corrections in
+    # one day each needed a full refit to recompute numbers from scores that
+    # had already been produced and thrown away; this makes the next such
+    # question arithmetic. Scores only -- no text, so it carries no corpus
+    # content (CLAUDE.md).
+    try:
+        from safedoc.config import INTERIM
+        INTERIM.mkdir(parents=True, exist_ok=True)
+        _long = []
+        for _slice_name, _store, _frame in (("edgar_test", edgar_scores, pub),
+                                            ("ucsf_negatives", ucsf_scores, neg)):
+            if _frame is None:
+                continue
+            for _m, _sc in _store.items():
+                _long.append(pd.DataFrame({
+                    "slice": _slice_name, "model": _m,
+                    "para_id": _frame["para_id"].to_numpy(), "score": _sc}))
+        if _long:
+            _path = INTERIM / "negative_slice_scores.parquet"
+            pd.concat(_long, ignore_index=True).to_parquet(_path, index=False)
+            print(f"\nnegative-slice scores -> {_path}")
+    except Exception as exc:  # noqa: BLE001
+        print(f"\ncould not persist negative-slice scores: {exc!r}")
 
     # Leakage sensitivity: does residual production-ID text carry the result?
     #
@@ -818,7 +976,7 @@ def main() -> int:
                            "precision": prec, "recall": rec,
                            "average_precision": ap})
     clean_table = pd.DataFrame(clean_rows).sort_values("model")
-    save_table(clean_table, "leakage_sensitivity",
+    _save(clean_table, "leakage_sensitivity",
                caption=f"Every arm re-scored on the {int((~has_id).sum())} frozen "
                        f"test paragraphs with NO production-ID residue, at "
                        f"unchanged thresholds. {int(has_id.sum())} paragraphs "
@@ -941,19 +1099,19 @@ def main() -> int:
                         "n_valid_resamples": res["n_resamples"],
                         "in_holm_family": label in comparisons})
     ap_table = pd.DataFrame(ap_rows)
-    save_table(ap_table, "ap_difference_paired",
+    _save(ap_table, "ap_difference_paired",
                caption="Paired document-bootstrap intervals on the AVERAGE "
                        "PRECISION difference. Threshold-free, so unaffected by "
                        "the keyword rule's hand-set operating point.")
     print("\nPAIRED AP DIFFERENCES (threshold-free)")
     print(ap_table.to_string(index=False))
 
-    save_table(pd.DataFrame(sig_rows), "significance_tests",
+    _save(pd.DataFrame(sig_rows), "significance_tests",
                caption="Pre-declared comparisons on F2 at the frozen threshold, "
                        "real internal slice. Primary test: document-level "
                        "approximate randomization. McNemar mid-p secondary.")
     holm = holm_correction(p_values)
-    save_table(holm, "holm_correction",
+    _save(holm, "holm_correction",
                caption="Holm step-down over the five pre-declared comparisons. "
                        "Two were cut before unblinding and enter at p = 1.0, "
                        "which keeps the family size as declared.")
@@ -1028,7 +1186,7 @@ def main() -> int:
     power["which_to_report"] = (
         "the bootstrap figures: they come from the interval the report quotes, "
         "and the analytic design effect is the optimistic one")
-    save_table(pd.DataFrame([power]), "detectable_difference",
+    _save(pd.DataFrame([power]), "detectable_difference",
                caption="What the real internal slice can and cannot show. "
                        "ICC, cluster size and n are all on positive "
                        "paragraphs, and the cluster mean is Kish.")
@@ -1070,7 +1228,7 @@ def main() -> int:
     # written even though training_mix_results.csv already carries a
     # `threshold` column -- 60_demo.py looks for this filename, and pointing
     # it at a one-row-per-model table keeps the lookup trivial.
-    save_table(pd.DataFrame([{"model": k, "threshold": float(v)}
+    _save(pd.DataFrame([{"model": k, "threshold": float(v)}
                              for k, v in sorted(thresholds.items())]),
                "threshold_calibration",
                caption="Operating point per model. Calibrated by RCPS on real "
@@ -1152,6 +1310,17 @@ def main() -> int:
     # 2026-12-09, which made its own tables unquotable by the project's
     # standard while scripts 56 and 57 recorded theirs. Written to
     # data/manifests/ rather than results/logs/, which is gitignored.
+    # why: a run that does NOT train the fine-tuned family must not leave the
+    # previous run's seed-variance table sitting in results/tables, where the
+    # next reader would pair it with this run's manifest. Rule 7: a superseded
+    # figure that reads as current is the most expensive artifact in this repo.
+    if not args.finetune:
+        for _ext in ("csv", "md"):
+            _stale = TABLES / f"finetune_seed_variance.{_ext}"
+            if _stale.exists():
+                _stale.unlink()
+                print(f"removed stale {_stale.name} (no fine-tune in this run)")
+
     MANIFESTS.mkdir(parents=True, exist_ok=True)
     (MANIFESTS / "training_mix.json").write_text(json.dumps({
         "run_at": datetime.now(UTC).astimezone().isoformat(timespec="seconds"),
@@ -1203,15 +1372,7 @@ def main() -> int:
                                 "unblinded, so outside the Holm family",
                       "per_arm": clip_report}
                      if args.finetune else None),
-        "tables_written": [
-            "training_mix_results", "training_mix_intervals",
-            "per_category_results", "per_category_intervals",
-            "per_source_results", "significance_tests", "holm_correction",
-            "false_alarm_public", "false_alarm_register_controlled",
-            "leakage_sensitivity",
-            "finetune_seed_variance",
-            "ap_difference_paired", "detectable_difference",
-        ],
+        "tables_written": written_tables,
     }, indent=2, default=str) + "\n")
     print(f"\nprovenance -> {MANIFESTS / 'training_mix.json'}")
     return 0

@@ -107,6 +107,26 @@ MAX_EPOCHS = 25
 # trials are added when the seed is chosen on validation, so best-of-N is
 # deliberately unavailable here: every member is kept, and the ensemble mean
 # is the arm.
+#
+# why: MEASURED OUTCOME, recorded because the ex-ante worry did not
+# materialise and the citation above must not be read as describing this run.
+# The observed spread over five seeds is AP sd 0.009-0.020 and F2 sd
+# 0.009-0.022 -- far below the 1.4-4.2 F1 Zhang reports. That is NOT evidence
+# that Zhang is wrong, and it must not be quoted as agreeing with him either:
+# his figure is for a THREE-EPOCH configuration, whereas the step budget above
+# runs 3 to 22 epochs depending on the arm. A 3-epoch instability result
+# cannot reassure about a 22-epoch run, and 22 passes over 590 rows is the
+# direction in which memorisation concerns grow. The low measured variance
+# stands on its own measurement and needs no citation; Zhang's role here is
+# only to justify choosing five seeds rather than three BEFORE the variance
+# was known.
+# why: so the comparison a reader should draw is between arms, not against the
+# literature. Five seeds was chosen to resolve a 2-3 point effect and the
+# effect it had to resolve turned out to be +0.038 AP against tfidf+lr at
+# roughly 4x the seed sd. Against embed+mlp, which is also a five-member
+# ensemble, it is +0.076 ensemble-to-ensemble. Comparing this arm's ENSEMBLE
+# score against a single tfidf+lr fit inflates the gap to +0.052 and is not a
+# like-for-like architecture comparison; do not quote that number.
 N_SEEDS = 5
 
 # why: a ceiling on windows per paragraph, so one pathological row cannot
@@ -307,8 +327,11 @@ class FineTunedEncoder(ClassifierMixin, BaseEstimator):
         """
         import torch
         from torch.utils.data import DataLoader, TensorDataset
-        from transformers import (AutoModelForSequenceClassification,
-                                  AutoTokenizer, get_linear_schedule_with_warmup)
+        from transformers import (
+            AutoModelForSequenceClassification,
+            AutoTokenizer,
+            get_linear_schedule_with_warmup,
+        )
 
         if self.encoder not in ENCODERS:
             raise ValueError(
