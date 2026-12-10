@@ -1453,6 +1453,25 @@ def main() -> int:
             "one tokenizer pass and add no separate read."),
         "context_window_exposure": clip_stats,
         "train_sizes": {k: int(len(v)) for k, v in arms.items()},
+        # why: `real_train_fraction` sets the calibration split, the split sets
+        # every RCPS and matched-recall threshold, and those thresholds set
+        # every number in the false-alarm, matched-recall and leakage tables.
+        # It was the most consequential parameter in this script and the only
+        # one of the three CLI arguments absent from the manifest: a run at a
+        # non-default value would have produced different thresholds and
+        # different published rates with nothing on disk to say so. Rule 5.
+        # why: the ROW counts are recorded beside the fraction because the two
+        # do not correspond, and the mismatch invites a wrong inference.
+        # `group_holdout` splits by GROUP, so a 0.5 split of DOCUMENTS yields
+        # 590 training rows against 283 calibration rows -- 67.6 / 32.4 --
+        # because documents differ in paragraph count. A reader told only "the
+        # calibration half" expects about 437 rows and finds 283, and may
+        # conclude a non-default fraction was used.
+        "real_train_fraction": float(args.real_train_fraction),
+        "split_unit": "group (document), not row",
+        "train_calibration_rows": [int(len(real_train)), int(len(calib))],
+        "train_calibration_groups": [int(real_train["group_id"].nunique()),
+                                     int(calib["group_id"].nunique())],
         "calibration_paragraphs": int(len(calib)),
         "seed": SEED,
         "encoder": args.encoder,
