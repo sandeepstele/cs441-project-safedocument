@@ -19,6 +19,10 @@ same mistake until they were listed together.*
 Four independent failures today share one shape. In each, a number that was
 **produced by** a choice was read as **evidence about** that choice.
 
+**The tightest statement of it is 13's, about its own instance: the file told
+me about the FILE and I asked it about the PROCESS.** Every one of the four is
+a question asked of the wrong object.
+
 1. **`recall_test` = 0.901596 read as a measurement.** It was identical to
    six decimals across all eight learned arms because the threshold had been
    chosen to make it so, and it carried a bootstrap interval as though it
