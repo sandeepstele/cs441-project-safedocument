@@ -55,6 +55,23 @@ specifically to obtain, which is the pin limitation 17 is waiting to cite. I
 had the four replacements ready and stopped on checking the scope. Fix
 immediately after the run lands, before anything else.
 
+**A CLAUSE RULE 7 NEEDS, and it is the most useful thing to come out of this
+entry.** *A figure that MOTIVATED a change is not superseded BY that change;
+it belongs with the change, dated, rather than struck.* Without that clause
+the rule eats its own tail: striking the `[REDACTED]` prevalence figures
+would leave R-39's fix in place with its justification deleted, which is
+precisely how a later session concludes the strip is unmotivated and removes
+it. It generalises past that case — the 4.58x label-lift, the 0.617/0.260
+truncation confound and the 0.512/0.391/0.214 section rates behind the nested
+bootstrap are all in this class. 13 has changed its own sweep accordingly:
+the nested-bootstrap rationale will be **dated and kept**, not updated to
+post-R-39 values, because replacing them would imply the estimator was chosen
+on evidence that did not exist when it was chosen.
+
+**This clause is not in `CLAUDE.md`.** Rule 7 there says only that superseded
+figures are struck or marked. Adding the boundary is Sandeep's call, not
+ours; flagged rather than edited.
+
 **Three classes of figure in comments are NOT stale and should be left**, so
 the line is clear for whoever does the sweep:
 
@@ -69,14 +86,46 @@ the line is clear for whoever does the sweep:
    percentages in limitation 17. Re-read from the artifact rather than
    re-derived by hand.
 
-**And one observation worth a sentence in the report**, which 13 made and I
-had not aggregated: **every protocol correction today moved a number against
-us.** The placeholder fix raised the register share from a minority to 61%;
-the calibration-fitted thresholds raised the matched-recall register trade
-1.6x → 2.5x; correcting the oracle protocol dissolved an advantage we had
-found for an unselected arm and left the selected arm tied-worst on transfer.
-None of the corrections flattered the intervention. That is weak evidence
-that the corrections were real rather than motivated.
+**AN AGGREGATE CLAIM WE BOTH REACHED FOR AND THEN DROPPED, recorded because
+the reason it fails is instructive.** 13 proposed, and I repeated to Sandeep,
+that **"every protocol correction today moved a number against us"** — weak
+evidence that the corrections were protocol-driven rather than motivated.
+**It is not true, and neither is the narrowed version.**
+
+13 found the first counterexample itself: R-39 flipped the length-only
+comparison **in our favour**, from losing 0.259 against 0.141 to winning
+0.137 against 0.141. 13 then narrowed the claim to "every correction that
+touched the *intervention* moved against it", with that exception reclassified
+as a baseline comparison worth 0.004. **Checking that narrowing is what
+killed it.** R-39 moved the selected arm's own metrics in both directions at
+once:
+
+| | pre-fix | post-fix | direction |
+|---|---|---|---|
+| recall | 0.894 | 0.862 | worse |
+| precision | 0.475 | **0.484** | **better** |
+| F2 (headline) | 0.759 | 0.746 | worse |
+| UCSF false-alarm | 0.259 | **0.137** | **much better** |
+| EDGAR false-alarm | 0.408 | **0.349** | **better** |
+
+So the single largest correction of the day made the intervention **worse on
+its headline metric and substantially better on three others**, including the
+precision target it was failing. "Moved against us" is not a well-defined
+predicate across metrics that trade off against each other, and a counting
+argument built on it is a rhetorical device rather than evidence.
+
+**Dropped rather than hedged**, which was 13's own stated fallback: the clean
+version is false, and a version qualified until it is true says nothing a
+reader could check. What survives is specific and already in the report
+without the framing — the register share went from a minority to 61%, the
+matched-recall trade from 1.6x to 2.5x, and our own arm is disclosed as
+tied-worst on transfer. Those stand on their own.
+
+**The general lesson, which is the part worth keeping:** we twice built a
+summary claim over a set of corrections before checking whether the set was
+homogeneous. It was not. This is R-46's shape again at the level of a
+narrative rather than a number — the summary was the realised effect of four
+unlike events, read as evidence about their common cause.
 
 ---
 
