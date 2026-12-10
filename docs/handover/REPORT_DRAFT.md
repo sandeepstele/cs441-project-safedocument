@@ -878,20 +878,47 @@ would be a red flag** for construct collapse.
    length-only baseline's AP of 0.532 is not evidence that length is a useful
    paragraph feature so much as that the slice's document composition is
    partly recoverable from length.
-17. **The published `embed+mlp` arm has been truncating at 256 tokens all
-   along, and that was never measured.** `embed_mlp.encode` calls
-   SentenceTransformer, whose config sets `max_seq_length` 256 for
-   MiniLM-L6 — the length the checkpoint was distilled at, below the 512 its
-   position embeddings allow. So every embedding number in this report was
-   computed on paragraphs cut at 256 wordpieces, with no windowing and no
-   mitigation. **Every truncation caveat we raise about the fine-tuned arms
-   applies to this already-reported arm, where it is unmeasured.** It
-   compounds with limitation 13: paragraphs exceeding the window are 0.617
-   positive against 0.260 for the rest, so the truncation is confounded with
-   the label and the loss is biased against the positive class rather than
-   merely lossy. It is also the family that shows document-level clustering
-   (dispersion 2.15-2.67), and we have not established whether the two are
-   related.
+17. **The published `embed+mlp` arm truncates at 256 tokens, and this is
+   limitation 13's mechanism rather than a separate problem.**
+   `embed_mlp.encode` calls SentenceTransformer, whose `max_seq_length` is
+   256 for MiniLM-L6 — the length the checkpoint was distilled at, below the
+   512 its position embeddings allow. Every embedding number in this report
+   was computed on paragraphs cut at 256 wordpieces, unwindowed and
+   unmitigated. **253 of the 1,100 frozen test rows are truncated, and only
+   28.9% of all test tokens ever reach the encoder.**
+
+   Measured per slice (labelled rows, wordpieces including special tokens):
+
+   | slice | rows | clipped | tokens reaching encoder | prevalence, clipped | prevalence, rest | ratio |
+   |---|---:|---:|---:|---:|---:|---:|
+   | calibration (**sets** the threshold) | 283 | 31 (11.0%) | 14.3% | **0.742** | 0.036 | **~20x** |
+   | real_train | 590 | 34 (5.8%) | 37.9% | 0.765 | 0.121 | ~6x |
+   | **test (scored)** | 1,100 | **253 (23.0%)** | 28.9% | **0.617** | 0.260 | **2.4x** |
+
+   **The contrast between the first and last rows is the finding.** On the
+   calibration half, "too long for the window" is very nearly a perfect
+   positive marker — 0.742 against 0.036. On the test slice the same property
+   is only weakly predictive, 0.617 against 0.260, and the clipped share
+   doubles from 11.0% to 23.0%. So this arm fixes its RCPS threshold where
+   89% of rows are fully visible and length-overflow almost determines the
+   label, then applies it where nearly a quarter are truncated and overflow
+   barely signals. **The quantity the operating point was calibrated against
+   is not the quantity it meets.**
+
+   That is limitation 13's failure with a named mechanism — and unlike
+   limitation 13 it is not a property of the split seed at all, but of this
+   model family's context window. The two should be read together.
+
+   *Three caveats on the numbers.* Token-retention figures are tail-driven:
+   the calibration half's 14.3% is dominated by a few enormous paragraphs
+   (the 59,399-word row is in validation), so quote them as "tokens reaching
+   the encoder" and never as a per-paragraph average. With n=31 clipped rows
+   in calibration, 0.742 carries real noise — the 20x ratio is the right
+   order of magnitude, not a precise multiplier. The clipped-row fractions
+   and the prevalence contrasts are the robust quantities. And although this
+   is the same family that shows document-level clustering (dispersion
+   2.15-2.67), **no relationship between the two is established** and none is
+   claimed.
 16. **No negative corpus reaches the real long tail** (R-27). Companies House
    is well matched at the median (25 words against real exhibits' 28, versus
    EDGAR's 58) but its p90 is 67, while 84% of real positives exceed 91

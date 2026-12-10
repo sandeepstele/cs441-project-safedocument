@@ -243,6 +243,21 @@ only the finding.
 band the score clearly beats length (0.985 against 0.594, n = 26). The claim
 is that a large component of its ranking is length, not all of it.
 
+**R-22 HAS A SECOND, INDEPENDENT INSTANCE WITH A NAMED MECHANISM.** Session 13
+measured the `embed+mlp` family's 256-token truncation per slice: on the
+calibration half that fixes the threshold, a row too long for the window is
+**0.742 positive against 0.036** (~20x); on the test slice the same contrast
+is 0.617 against 0.260 (2.4x), while the clipped share doubles from 11.0% to
+23.0%. So that arm also calibrates against a relationship far stronger than
+the one it meets — **but for a reason that has nothing to do with the split
+seed.** It is the model family's context window.
+
+Two independent routes to the same failure make the general claim stronger
+than either: an operating point chosen on `val_real` can be calibrated
+against a length relationship that does not hold on the slice it is applied
+to, whether because the split was lucky (this entry) or because the encoder
+truncates (limitation 17). Report them as connected.
+
 **Caveats, load-bearing:** 32 positives and 41 documents, so every figure is
 noisy; the residualisation is a linear fit on log length, a crude control;
 `tfidf+lr` only, the embedding arms are untested.
@@ -1117,7 +1132,7 @@ is only actionable while the design can change. `scripts/56_shortcut_battery.py`
 
 | Probe | Result | Reading |
 |---|---|---|
-| Length only | AUC 0.610 on val (**UNDER-MEASURED — see below**) | **Superseded.** Ranking by `n_words` directly gives AUC 0.730 / AP 0.532 on the frozen test slice |
+| Length only | AUC **0.735** on val (was 0.610; see *cause*) | Ranking `n_words` directly gives 0.794 on val, 0.730 / AP 0.532 on test |
 | Keyword only | AUC 0.601, coverage 0.034 | Obvious vocabulary reaches 3.4% of paragraphs. |
 | Label shuffle control | AUC 0.473 | **Passes.** The harness does not leak. |
 | Marker ablation | recall 0.960 -> 0.960, drop **0.000** | Recall does not rest on author-typed markers. |
@@ -1140,6 +1155,35 @@ fuzz-tolerant, so OCR corruption walks straight past them (`G00G` with zeros,
 `GOO,G` with an interpolated comma, `GOOG--DOJ` doubled). The over-stripping
 audit checks whether cleaning removed too much; nothing checked whether it
 removed too little, which is the direction that failed.
+
+**CAUSE OF THE LENGTH PROBE'S UNDER-MEASUREMENT, found 2026-12-09 (session
+cf).** This entry previously recorded that the probe under-measured but
+assigned no cause, which left the battery's own control unexplained. The cause
+is a mis-specified link function, not a weak feature. `length_only` fitted
+logistic regression on RAW character and word counts, where word count spans
+12 to 59,399 and the relationship to the label is monotone in *log* length; a
+linear logit on the raw scale cannot express that, and because
+`LogisticRegression` applies L2 at C=1.0 to unscaled features it also
+penalises the very small coefficient such a fit would need. With `log1p` the
+same probe reads **0.735 on val_real, up from 0.610** — and the model-free
+rank AUC of word count alone is **0.794** on that slice. On the frozen test
+slice the correction is much smaller (0.692 to 0.713, rank 0.730).
+
+*This weakens R-13's clean verdict for this probe specifically, and that is
+stated rather than buried.* `length_only` is the battery's **control** — the
+probe expected to fire — so a control reading 0.125 AUC low on the slice the
+battery is published on means length is a materially stronger shortcut than
+the battery reported. The other three probes are unaffected. `length_only` now
+returns `auc_rank_wordcount` permanently beside `auc` as a guard against this
+class of defect recurring: the rank figure needs no model, so if the fitted
+probe ever again falls far below it, the estimator is at fault and not the
+feature. `src/safedoc/eval/shortcuts.py`.
+
+*A note on the figures as first reported to this session: the comparison
+"0.610 against 0.730" is cross-slice — 0.610 is val_real's fitted AUC and
+0.730 is the test slice's rank AUC. Per slice the defect is +0.125 on val and
++0.021 on test. The diagnosis was right and lands on the published number; the
+two numbers quoted for it came from different slices.*
 
 *The affected count was corrected from 88 to 30 in the same change: the
 ablation rebuilt its pattern as a bare alternation with none of the
@@ -1487,6 +1531,122 @@ that reasoning was wrong in a way worth remembering.
 The docstring that argued for delta = 0.10 — that a tighter bound would drive
 the threshold to near zero and flag everything — is withdrawn, because the
 code never ran that way and the predicted collapse never happened.
+
+### E-6. MEASURED DEFECT in a published arm: embed+mlp has been truncating at 256 wordpieces all along
+*2026-12-09.* Found while choosing `max_length` for the fine-tuned family, and
+it turned out to concern an **already-reported** arm rather than the new one.
+`safedoc.models.embed_mlp.encode` goes through `SentenceTransformer`, whose
+`all-MiniLM-L6-v2` configuration sets `max_seq_length` **256** — confirmed
+from the loaded object, not inferred. The checkpoint's
+`max_position_embeddings` is 512 and its tokenizer reports 512, so nothing in
+the model's own metadata reveals the cap. Every `embed+mlp` number in this
+project was therefore produced from at most the first 256 wordpieces of each
+paragraph, with no windowing, no mitigation, and no disclosure.
+
+Measured on labelled rows, wordpieces including special tokens:
+
+| Slice | Rows | Clipped | Tokens reaching the encoder | Prevalence, clipped | Prevalence, rest |
+|---|---|---|---|---|---|
+| `calib` (sets the threshold) | 283 | 31 (11.0%) | 14.3% | **0.742** | **0.036** |
+| `real_train` | 590 | 34 (5.8%) | 37.9% | 0.765 | 0.121 |
+| `test_real_internal` (scored) | 1,100 | 253 (23.0%) | 28.9% | 0.617 | 0.260 |
+
+**Truncation is confounded with the label, and the confound differs sharply
+between the half that sets the threshold and the slice it is applied to.** On
+the calibration half a paragraph too long for the window is 0.742 positive
+against 0.036 for the rest — a ratio of about 20. On the test slice the same
+contrast is 0.617 against 0.260, a ratio of 2.4, and the clipped share
+doubles from 11.0% to 23.0%. So the arm fixes its RCPS operating point on a
+frame where 89% of rows are fully visible and "too long to fit" is very nearly
+a perfect positive marker, then applies it where 23% are truncated and that
+property is only weakly predictive. The quantity the threshold was calibrated
+against is not the quantity it meets.
+
+This makes E-6 and **R-22** the same failure seen from two sides. R-22 records
+that the threshold is fixed on an atypically length-predictable calibration
+half as a function of the split seed; E-6 gives a mechanism for the same
+effect that is a property of *this family's context window* and not of the
+split at all. They should be read together.
+
+**Direction of the bias.** Truncation here is not merely lossy, it is
+*biased*: because over-window rows are disproportionately positive, head
+truncation discards evidence from the minority class preferentially. The
+fine-tuned family avoids this by scoring whole paragraphs in non-overlapping
+max-pooled windows (`safedoc.models.finetune`); `embed+mlp` does not, and
+cannot without re-encoding every cached embedding.
+
+**Caveats, stated because two of these numbers invite over-reading.** The
+token-retention column is tail-driven — the calibration half's 14.3% is
+dominated by a few enormous paragraphs, including the 59,399-word row in
+`val_real` — so it must be quoted as "tokens reaching the encoder" and never
+as a per-paragraph average. The clipped-row fractions and the prevalence
+contrasts are the robust figures. And the calib contrast rests on 31 clipped
+rows, so 0.742 carries real noise; the 20x ratio is the right order of
+magnitude, not a precise multiplier.
+
+*No claim is made connecting this to the document-level clustering the same
+family shows in the EDGAR dispersion table (ratio 2.15-2.67, R-19). Both are
+true of `embed+mlp` and nothing measured here links them.*
+
+*Not fixed, and deliberately not. Re-encoding with windowing would invalidate
+every cached embedding and every `embed+mlp` figure in the report, five days
+from submission, for an arm that is not the selected one. It is disclosed as a
+limitation of a reported arm instead — which is the honest handling, and is
+why the figures above are given per slice rather than as a single headline
+percentage.*
+
+### E-5. DEFECT, fixed: an exploratory arm could silently rewrite the frozen derived tables
+*2026-12-09.* Found while adding the fine-tuned family to
+`scripts/55_training_mix.py`. Not a number that was wrong — a latent defect
+that would have made several reported numbers wrong without anything in the
+repository showing it.
+
+**The defect.** The script chose its reporting arm with
+
+```python
+trained = [m for m in metrics if "[" in m.model]
+best = max(trained or metrics, key=lambda m: m.average_precision).model
+```
+
+over **every** trained arm, exploratory ones included. `best` does not merely
+label a table. It selects the frame behind `per_category_results`,
+`per_category_intervals`, `per_source_results` and the entire
+`detectable_difference` block that R-10's design effect, effective n and
+certification arithmetic rest on — and it decides which model is persisted to
+`models/*.joblib` and therefore **served by the demo**.
+
+**Why it matters.** Arms added *after the test set was unblinded* (`real+edgar`,
+and now every `finetune+*` row) are exploratory by construction and carry no
+significance claim. Had any of them topped the table on average precision,
+every one of those derived tables would have been silently recomputed from a
+post-hoc arm, and the design-effect figures that the certification claim
+depends on would have described a different model than the one reported
+beside them. Nothing would have flagged it: each individual table would still
+have been internally consistent, so the substitution is invisible in any
+single table's diff. That is precisely why the adversarial audit in R-16
+missed it — that audit verified that adding an arm left the frozen three
+**bit-identical**, which was true, and concluded the exploratory arms were
+quarantined, which was not.
+
+**How close it came.** The hazard was already live before the fine-tune
+family: `real+edgar [exploratory]` was eligible and simply lost, at AP 0.664
+against 0.720. The pipeline was one better-performing exploratory arm away
+from the failure, and that margin was luck, not design.
+
+**The fix.** `best` is now selected among pre-declared families and arms only,
+with the exploratory set named explicitly (`"[exploratory]"`, `"finetune+"`).
+If an exploratory arm does post the highest AP, the script prints a notice
+saying so and that the arm is not eligible to define the derived tables or the
+demo model. The exploratory results are still reported in full; they are
+simply not allowed to become the headline by winning a metric they were never
+entered into a family for.
+
+*Generalisable lesson, recorded because this project keeps meeting it: the
+dangerous coupling was not between an arm and its own row, which is where the
+audit looked. It was between a `max()` over all arms and four other tables
+downstream of it. "Adding X does not change existing numbers" was verified
+directly and was true; "adding X cannot change which arm the existing numbers
+describe" was assumed and was false.*
 
 ### P-6. The headline model uses untuned defaults, deliberately stated
 *2026-12-09.* `PARAM_GRID` exists in `models/tfidf_lr.py` and **has no
