@@ -102,12 +102,23 @@ paragraph was labelled.
 
 ### Design choices, and why
 
-**Frozen encoder, not fine-tuned.** Training text is largely generated and
-test text is real. A frozen encoder leaves only a small head free to memorise
-generator artifacts, which is the safer position under that shift. A
-published benchmark also puts a fully fine-tuned MiniLM only 0.8 points ahead
-of a frozen embedding at 1,000 examples. The shift argument is reasoning, not
-evidence, and is labelled as such.
+**Frozen encoder for the proposed model — and the fine-tune was then run as a
+fifth family, which settles the question with evidence rather than
+reasoning.** The original argument was a priori: training text is largely
+generated and test text is real, so a frozen encoder leaves only a small head
+free to memorise generator artifacts, and a published benchmark puts a fully
+fine-tuned MiniLM only 0.8 points ahead of a frozen embedding at 1,000
+examples. **That reasoning is no longer what the choice rests on.** A full
+fine-tune of MiniLM-L6 (22.7M parameters, 5 seeds per arm) was added as its
+own family; see Limitation 19 and R-40. It does rank better within corpus
+— seed-matched AP 0.758 against 0.720 for `tfidf+lr real-only`, roughly four
+times the across-seed standard deviation — **and it misses the precision
+target by more, not less**: best fine-tuned precision 0.429 against the 0.75
+target, where the selected linear arm reaches 0.475. It also flags **0.952 of
+EDGAR filing paragraphs against the linear arm's 0.408.** More capacity
+bought better within-corpus ranking and more than doubled the out-of-register
+false-alarm rate. *(Fine-tune figures are PROVISIONAL pending a re-run with
+nested intervals — R-40.)*
 
 **A tokenizer that keeps the money.** scikit-learn's default turns "Revenue
 of $4.5 million, up 12% in Q3" into tokens containing neither `$4.5` nor
@@ -293,6 +304,46 @@ the text the tool is actually pointed at. It has not learned confidentiality
 better; it has learned where SEC filing prose sits on the score axis, and the
 RCPS recalibration then dropped the threshold from 0.338 to 0.096 to hold
 recall.
+
+Matched recall is the right control for comparing the two arms and the wrong
+basis for a deployment claim, because neither arm ships at matched recall —
+each ships at its own RCPS-calibrated threshold. Measured *there*, on the 518
+UCSF paragraphs that two independent annotators both labelled negative, the
+trade is substantially worse:
+
+| arm | its threshold | EDGAR filings | **innocuous internal prose** |
+|---|---|---|---|
+| **tfidf+lr real-only** (selected) | 0.338 | 0.408 | **0.259** [0.223, 0.294] |
+| tfidf+lr real+edgar (exploratory) | 0.096 | **0.042** | **0.846** [0.804, 0.884] |
+| tfidf+lr mixed | 0.241 | 0.767 | 0.504 [0.458, 0.549] |
+| embed+mlp real-only | 0.301 | — | 0.736 [0.696, 0.774] |
+| keyword-rule | — | 0.010 | 0.002 [0.000, 0.006] |
+
+**At the thresholds these arms would actually ship with, the EDGAR-trained
+model flags 85% of internal prose that two annotators agreed discloses
+nothing** — against 26% for the arm we selected. The trade is 3.3×, not the
+2.1× that matched recall suggests. Both numbers are correct; they answer
+different questions, and the deployment-relevant one is worse.
+
+So the accurate summary of the fix is this: **the EDGAR flag rate falls
+tenfold while the flag rate on the actual deployment surface more than
+triples.** Training on public negatives is a *register relocation* — it moves
+false alarms off a corpus nobody would point the tool at and onto the one it
+would actually read.
+
+This slice also supports the selection on a criterion the arm was never
+selected against. Among learned arms, `tfidf+lr real-only` is not merely
+best, it is the only one below 50%: 0.259 against 0.736 for `embed+mlp
+real-only` at a comparable threshold. The headline arm was chosen on
+within-corpus average precision, before this slice existed.
+
+*Two caveats.* Agreement-only labels exclude the 73 adjudicated
+disagreements, biasing the negative set toward easy negatives, so every rate
+in that table is a **floor** — a floor for both arms, so the ratio remains a
+fair comparison. And the `length-only` baseline's 0.141 on this slice is
+**not** quotable as a false-alarm result: the table fixes thresholds, not
+recall, and a low flag rate on negatives means nothing until recall is
+matched.
 
 The learned weights say the same thing without ambiguity. The 25 most
 *negative* features of `real+edgar` are pure 10-K register — `2025` (−1.012),
@@ -994,14 +1045,18 @@ would be a red flag** for construct collapse.
    unmitigated. **253 of the 1,100 frozen test rows are truncated, and only
    28.9% of all test tokens ever reach the encoder.**
 
-   **PROVISIONAL — not yet traceable (rule 6).** The figures below were
-   computed in an ad-hoc interactive command, so at the time of writing they
-   have no script and no commit behind them and are carried on one session's
-   word. The computation now lives in `55_training_mix.py` and will land in
-   its manifest as `context_window_exposure`, with the 256 limit read off the
-   loaded SentenceTransformer object rather than assumed. **Re-cite these
-   numbers to that manifest before the report ships; if the run does not
-   land, strike them rather than quoting them.**
+   **TRACEABLE (rule 6), as of 2026-12-09 21:16.** These figures were
+   provisional when first written — computed in an ad-hoc interactive command
+   with no script behind them. They have since been **re-derived by
+   `scripts/55_training_mix.py`** and land in
+   `data/manifests/training_mix.json` under `context_window_exposure`, with
+   the 256 limit read off the loaded SentenceTransformer object rather than
+   assumed. All fifteen figures in the table below were checked against that
+   manifest and match to the digit shown. *Provenance caveat:* the manifest
+   records `git_commit 61ae420` but also `code_dirty: true` and
+   `tree_dirty: true`, so the commit does not by itself pin the code that
+   produced them — `55_training_mix.py` carried uncommitted changes at run
+   time. Re-pin to a clean commit when that script next lands.
 
    Measured per slice (labelled rows, wordpieces including special tokens):
 
@@ -1256,6 +1311,36 @@ or "limitation 14" refer to this block.*
     public boilerplate labelled 0 on both sides), but the protection comes from
     de-duplication rather than from grouping, and three docstrings claim
     otherwise.
+
+19. **The fine-tuned family confirms the central finding and is itself
+    provisional.** A full fine-tune of MiniLM-L6 (22.7M parameters, 5 seeds
+    per arm, ~814–1016 optimiser steps) was added as a fifth family to test
+    whether the precision ceiling is a capacity limit. It is not. Seed-matched
+    AP rises to 0.758 from `tfidf+lr real-only`'s 0.720 — about 4× the
+    across-seed sd of 0.009, so the gap is real — while **precision falls
+    short by more**: best fine-tuned precision 0.429 against the 0.75 target,
+    versus 0.475 for the selected linear arm. The EDGAR false-alarm rate rises
+    from 0.408 to **0.952**. Within-corpus ranking and out-of-register false
+    alarms move in *opposite* directions as capacity grows, which is why no
+    in-corpus model improvement can be read as progress toward deployability.
+
+    Four caveats, all of which cut against over-reading this family.
+    (a) **PROVISIONAL** — these runs are to be regenerated with nested
+    cluster intervals; the figures here are from an on-disk per-seed table
+    whose own run manifest was overwritten by a later run (R-40), so they are
+    traceable to an artifact but not to a reproducible parameter set.
+    (b) The headline comparison must be **seed-matched**: the +0.052 figure
+    circulating internally compares a 5-seed *ensemble* against a single
+    linear fit, which hands one side free variance reduction; the honest
+    figure is **+0.038**.
+    (c) One architecture, one scale. "Fine-tuning does not fix precision"
+    is demonstrated for MiniLM-L6 at this data scale, not for encoders in
+    general.
+    (d) The step budget, not the epoch count, was held near-constant, so the
+    real-only arm makes **22 passes** over its training data while other arms
+    make 3–4. Low measured seed variance is an empirical result on these runs
+    and should not be defended by citing published 3-epoch stability results,
+    which do not describe a 22-epoch run.
 
 ## 6. Checklist
 

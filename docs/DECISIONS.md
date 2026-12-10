@@ -11,6 +11,84 @@ on but cheap to change · `OPEN` needs a human.
 
 ## RULED
 
+### R-40. PROVISIONAL: a fully fine-tuned encoder ranks better and still misses the precision target by ~2x
+*2026-12-09. Session 13, 5 seeds per arm;
+`results/tables/finetune_seed_variance.md`. **Explicitly provisional** — 13
+states these will be regenerated with nested intervals and resent. The
+per-arm table is on disk and its figures are quoted here as read from it; the
+run that produced it then crashed (see the provenance defect below), so treat
+every number as subject to replacement.*
+
+**The central claim survives the strongest model we can train.** Best
+precision from any fine-tuned arm is **0.429** against the project's 0.75
+target; `tfidf+lr [real-only]` remains the best arm on precision at
+**0.475**. A fully fine-tuned 22.7M-parameter encoder ranks better on AP and
+still misses the precision target by nearly a factor of two. The task is not
+losing to model capacity.
+
+**Seed spread is small enough to resolve the gaps** — AP sd 0.009–0.020, F2 sd
+0.009–0.022 across five seeds. The Zhang-style instability concern (1.4–4.2 F1
+on 3-epoch runs) does not reproduce here, so reported gaps of ≥0.04 AP are
+real.
+
+**R-19 IS AMPLIFIED, NOT SOFTENED.** `finetune+minilm [real-only]`, properly
+trained, flags **0.952** of EDGAR filing paragraphs against `tfidf+lr`'s
+0.408 — while posting *better* AP (0.772 vs 0.720). The synthetic-only
+fine-tune flags 0.991. **More capacity bought better within-corpus ranking
+and more than doubled the false-alarm rate.** This is the cleanest statement
+of the project's central finding: within-corpus AP and out-of-register false
+alarms move in *opposite* directions as capacity grows, so no amount of
+in-corpus model improvement can be read as progress toward deployability.
+
+**Correction to a figure I was told earlier and did not propagate.** 13's
+first estimate that the long-input policy was "worth about 0.01 AP" came from
+an underfit smoke run and is **wrong**. At 5 seeds, windows vs head-only vs
+head+tail: real-only 0.772 / 0.733 / 0.734 (windows **+0.039**, >4× the seed
+sd); synthetic-only 0.474 / 0.420 / 0.405 (**+0.054**); real+edgar 0.785 /
+0.778 / 0.776 (+0.007); mixed 0.739 / 0.747 / 0.745 (head wins by 0.008,
+within noise). **The policy is decisive on two arms and irrelevant on the
+other two.** Checked: the "0.01" figure never reached docs, src or scripts,
+so there is nothing to strike — it was caught in transit.
+
+That also resolves an oddity I had asked 13 to explain: identical
+three-decimal metrics across truncation policies on the real-only arm were an
+**underfitting artifact, not a silent fallback**. At 111 steps the model was
+too weak to distinguish the inputs; at 814 steps the policies separate by
+0.039. No bug. The step budget is load-bearing: real-only went 0.704 → 0.772
+AP from 111 to 814 steps.
+
+**Two things I am NOT yet willing to publish from this table.**
+
+1. **The +0.052 AP lead is an ensemble-vs-single-fit comparison.** The
+   fine-tune figure 0.772 is `ap_ensemble` — five seeds averaged — while
+   `tfidf+lr`'s 0.720 is a single fit. The matched comparison is
+   `ap_seed_mean` **0.758 vs 0.720 = +0.038**, still ~4× the seed sd, so the
+   conclusion holds, but **the stated magnitude is inflated ~37% by giving
+   one side free variance reduction.** Quote +0.038, or ensemble both sides.
+2. **"Variance is below Zhang's 3-epoch range" conflates steps with
+   epochs.** The real-only arm runs **22 epochs** to reach 814 steps (the
+   step budget is held near-constant at 814–1016, so epochs vary 3–22 across
+   arms). Citing a 3-epoch instability result to reassure about a 22-epoch
+   run does not follow. The *empirical* low variance stands on its own
+   measurement and needs no Zhang comparison; drop the comparison rather
+   than defend it.
+
+**PROVENANCE DEFECT, and it is the class R-33 left open.**
+`finetune_seed_variance.md` has mtime **20:38**, from the run that then
+crashed. `training_mix.json` was rewritten at **21:16** by a later run that
+records `finetune_family_run: false` and `finetune: null` — yet its
+`tables_written` list still **names `finetune_seed_variance`**. So the
+manifest simultaneously claims to have written the table and records that no
+fine-tune ran, and the manifest describing the parameters that actually
+produced the on-disk table has been overwritten and is unrecoverable. This is
+the same self-contradicting-manifest defect fixed in `81bbae9`, in a new
+place: `tables_written` is a **static declaration of what the script can
+write**, not a record of what the run did write. Fix is to build that list
+from tables actually written. **Not fixed by me: `55_training_mix.py` has
+uncommitted changes and 13's run is live on it.** Reported to 13.
+
+---
+
 ### R-38. RE-AUDIT: the fixes needed fixing, and one broke the graded deliverable
 *2026-12-09. An adversarial re-audit of the same day's fix pass, commissioned
 because one earlier "fix" had demonstrably introduced a new bug.*
@@ -235,6 +313,58 @@ internal business prose** — the register the tool is actually pointed at. The
 arm did not learn confidentiality; it learned where SEC prose sits on the
 score axis, and RCPS then dropped the threshold 0.338 → 0.096 to hold recall.
 
+**AT THE THRESHOLDS THESE ARMS WOULD ACTUALLY SHIP WITH, IT IS MUCH WORSE.**
+*Added 2026-12-09. Session 13 extended the UCSF measurement to every arm at
+its own frozen RCPS threshold;
+`results/tables/false_alarm_register_controlled.md`. My 0.259 [0.222, 0.295]
+was independently reproduced as 0.259 [0.223, 0.294].*
+
+The table above matches recall at 0.969, which answers "if both arms were
+tuned to the same sensitivity, what would each cost?" It is the right
+question for a controlled comparison and the **wrong** one for deployment,
+because neither arm ships at matched recall — each ships at its own
+RCPS-calibrated threshold. Measured there, on the 518 UCSF paragraphs two
+independent annotators both called negative:
+
+| arm | threshold | EDGAR filings | **innocuous internal prose** |
+|---|---|---|---|
+| **tfidf+lr [real-only]** (selected) | 0.338 | 0.408 | **0.259** [0.223, 0.294] |
+| tfidf+lr [real+edgar] (exploratory) | 0.096 | **0.042** | **0.846** [0.804, 0.884] |
+| tfidf+lr [mixed] | 0.241 | 0.767 | 0.504 [0.458, 0.549] |
+| tfidf+lr [synthetic-only] | 0.170 | 0.958 | 0.871 [0.839, 0.900] |
+| embed+mlp [real-only] | 0.301 | — | 0.736 [0.696, 0.774] |
+| embed+mlp [real+edgar] (exploratory) | 0.148 | 0.204 | 0.844 [0.806, 0.878] |
+| keyword-rule | — | 0.010 | 0.002 [0.000, 0.006] |
+
+**The register trade is 3.3×, not 2.1×.** Matched recall put it at
+0.155 → 0.323 (a doubling); at the deployed thresholds it is
+0.259 → 0.846. Both are correct and they answer different questions, but the
+frozen-threshold figure is the deployment-relevant one. The exploratory arm
+flags **85% of internal prose that two annotators agreed discloses nothing.**
+
+So the right statement of the trade is sharper than R-34's original wording:
+**the EDGAR flag rate falls tenfold while the flag rate on the actual
+deployment surface more than triples.** "Train on public negatives" is a
+register relocation, not an improvement — it moves false alarms off a corpus
+nobody would point the tool at and onto the one it would actually read.
+
+**This also strengthens the selection.** Among learned arms the selected one
+is not merely best, it is the only one under 50%: `tfidf+lr [real-only]`
+0.259 against `embed+mlp [real-only]` 0.736 at a comparable threshold. The
+headline arm was chosen on within-corpus AP, before this slice existed, and
+the choice survives a criterion it was never selected against.
+
+**Caveat, stated in the artifact's own caption:** agreement-only labels drop
+the 73 adjudicated disagreements, biasing the negative set toward easy
+negatives, so every rate here is a **floor**. It is a floor for both arms, so
+the ratio is a fair comparison of two floors.
+
+**One figure in that table is NOT yet interpretable and must not be quoted as
+a false-alarm result:** `length-only` flags 0.141 — lower than every learned
+arm. A low flag rate on negatives is only good at equal recall, and this
+table holds thresholds, not recall, fixed. Needs the matched-recall
+companion before it means anything. Flagged to 13.
+
 **The weights are unambiguous.** real+edgar's 25 most negative coefficients
 are pure 10-K register: `2025` (−1.012), `of`, `company`, `the company`,
 `2024`, `products`, `million`, `in 2025`, plus nominalisation n-grams `tio`,
@@ -276,6 +406,24 @@ asserted a direction without computing it, **and the direction is wrong.**
 
 Cross-checked against an analytic cluster-robust SE, which agrees and rules
 out an implementation artifact.
+
+**INDEPENDENTLY REPRODUCED, 2026-12-09.** Session 13 implemented
+`nested_cluster_bootstrap` from scratch in `src/safedoc/eval/bootstrap.py`
+(outer clusters with replacement, then each drawn cluster's own inner
+clusters redrawn at that cluster's own count, not a constant) and refit both
+arms, reproducing the published point result exactly (n_flagged 1458, rate
+0.4077) before running all three estimators at 10,000 draws. Its nested
+interval is **[0.344, 0.462], width 0.1177** against my [0.345, 0.464],
+width 0.1184 — agreement to within Monte Carlo noise on independent code.
+Two implementations, two sessions, same answer. The company-only narrowing
+(0.80×) is confirmed, so **the audit's asserted direction is wrong on two
+independent implementations**, not one.
+
+13 recorded the trap explicitly in the module: adopting company-only
+resampling would have meant **publishing a TIGHTER headline interval in
+response to an audit that asked for a more conservative one.** That is worth
+keeping findable — it is the failure mode of accepting a clustering
+correction on the grounds that it sounds more conservative.
 
 **Why company-only is narrower:** the variance lives at the SECTION level.
 Between-section variance of the flag indicator is 0.0970 of total; between-
