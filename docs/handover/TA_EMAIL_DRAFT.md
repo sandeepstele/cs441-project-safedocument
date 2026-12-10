@@ -1,8 +1,24 @@
 # Draft email to the CS 441 instructor / TA
 
-**Send this first thing.** It is the largest unretired risk in the project and
-it takes fifteen minutes. If the answer to Q2 is no, the headline test slice
-has to change, and every day that passes makes changing it more expensive.
+**OPTIONAL as of 2026-12-09 — read this before sending.** Sandeep supplied
+the assignment text and it answers two of the three questions below outright
+(see `DECISIONS.md` O-1). "You may use any resource for training" settles Q1.
+Q2's permitted case is described almost verbatim: "online sources of data,
+such as ... text documents" that are "not a dataset curated for use by
+machine learning models", with "the evaluation set ... designed by you". The
+headline slice is **not** at risk and this is no longer a blocking risk.
+
+**Only Q3 survives, and it is a courtesy question.** The rule says the
+evaluation set "should be designed by you" and that "you should be the one
+that defines how that data is used". Our test labels come from two LLM
+annotators with model-adjudicated disagreements and no human verification
+(O-3). A grader *could* read "designed by you" as expecting human labelling.
+A "no" would cost the labelling method, not the corpus.
+
+**Recommendation:** send the short version below if it costs you ten minutes
+and you would sleep better; skip it if the time is better spent on the video.
+Do not send the three-question version — asking about rules the handout
+answers plainly reads as not having read it.
 
 ---
 
@@ -81,3 +97,36 @@ room for.
 
 **This is why the email goes today rather than this week.** The cost of asking
 is five minutes; the cost of a late "no" is the evaluation.
+
+
+---
+
+## SHORT VERSION — the one question that survives
+
+**Subject:** CS 441 final project — model-assisted labelling of our own evaluation set
+
+Hello,
+
+One quick check on our final project's evaluation set, against the rule that
+it "should be designed by you to evaluate your project specifically."
+
+Our test set is antitrust trial exhibits from U.S. v. Google that we
+downloaded, extracted, segmented and defined the labelling scheme for
+ourselves — six categories of business confidentiality, written up as a
+guideline we froze before looking at any results. We are confident that part
+is fine.
+
+The question is how the labels are applied. Each paragraph is labelled
+independently by two LLMs from different families, disagreements are
+adjudicated by a third, and we report inter-annotator agreement. We also plan
+a human double-labelled sample and will report the human agreement figure
+separately, since we do not treat model-model agreement as a reliability
+statistic.
+
+Is model-assisted labelling of our own evaluation set acceptable under that
+rule, or would you expect the test labels to be human-applied? If the latter,
+we would rather re-label a smaller slice by hand than report something you
+would not accept.
+
+Thank you,
+[names]

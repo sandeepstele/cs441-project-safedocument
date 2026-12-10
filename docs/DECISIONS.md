@@ -277,7 +277,38 @@ only the exploratory ones.
 
 ---
 
-### R-23. The O-1 fallback is dead: UCSF cannot be a test set
+### R-23. PARTLY WITHDRAWN — overstated against the rule's actual words
+**Correction, 2026-12-09, after the assignment text was read (see O-1).** This
+entry concluded that UCSF "cannot be a test set" because the library is
+comprehensively benchmarked. **That overstates the rule.** The text forbids
+"a dataset from a benchmark, Kaggle, or other source, **in which someone has
+created an ML problem and dataset for you**", and says the data "should not be
+a dataset curated for use by machine learning models."
+
+The object of the prohibition is **someone else's curated ML dataset**, not
+documents that happen to appear in one. Raw `.ocr` text pulled from a public
+litigation archive and labelled by us is not OIDA-QA's dataset, even where the
+underlying documents overlap — and the UCSF Industry Documents Library is a
+litigation document archive, not a corpus curated for ML.
+
+**So the O-1 fallback is not dead.** It is weaker than the exhibits on other
+grounds the original entry also gave — same source as training, so train and
+test would share provenance — but it is not disqualified by this rule.
+
+**What survives, and it is still worth having recorded:** the contamination
+inventory below is accurate and useful. It tells us that any *model* we
+compared against on UCSF documents may have seen them in pretraining, and it
+is the reason UCSF is the wrong place to claim novelty. It is also a fair
+disclosure to put in the report. It is simply not a rule violation.
+
+**A stricter reading exists** — a grader who treats benchmark *overlap* as
+disqualifying would reach the original conclusion. The rule's own words do
+not say that, and we should not pre-emptively adopt a reading stricter than
+the text while also telling the reader we did.
+
+---
+
+### R-23a. The UCSF benchmark-contamination inventory (retained as disclosure)
 *2026-12-09. From the court-exhibit source research; primary sources named.*
 
 O-1 records the project's largest unretired risk — the TA has never been
@@ -618,21 +649,60 @@ is to label them. `scripts/64_label_ucsf.py` is in progress.
 
 ## OPEN — needs Sandeep or the course staff
 
-### O-1. TA approval of the test-data design `BLOCKING RISK`
-The course forbids test data from an existing ML benchmark. We read that as
-concerning the provenance of test *examples and labels*, which self-downloaded
-raw documents that we hand-label satisfies. **The TA has never been asked.**
+### O-1. MOSTLY CLOSED — the actual rule text was read on 2026-12-09
+**The rule had never been quoted in this repo.** Every statement of it,
+including the version this entry used to carry, traced to our own
+`docs/SafeDocument build plan.md`. Sandeep supplied the assignment text on
+2026-12-09. Verbatim:
 
-If the TA rejects trial exhibits as a test set, the headline slice disappears
-and the fallback is UCSF opioid documents with any ID appearing in the OIDA-QA
-release's `PDF_NAME` column dropped. That is a worse test (same source as
-training) but it is survivable.
+> "The main restriction in topics/data is that, for final evaluation, you must
+> not use a dataset from a benchmark, Kaggle, or other source, in which someone
+> has created an ML problem and dataset for you. You can use online sources of
+> data, such as images, audio, text documents, and spreadsheets of statistics,
+> but it should not be a dataset curated for use by machine learning models. Of
+> course, you can also use your own data or data from non-published sources, but
+> again you should be the one that defines how that data is used. You may use
+> any resource for training, but, again, the evaluation set should be designed
+> by you to evaluate your project specifically."
 
-**Action:** email the instructor/TA with three questions — (a) are
-LLM-generated *training* documents acceptable, (b) are self-labelled court
-trial exhibits acceptable as a *test* set, (c) is model-assisted annotation
-with human adjudication acceptable for the test labels. This is the single
-largest unretired risk in the project.
+**Our design complies, and not marginally.** The permitted case is described
+almost exactly: "online sources of data, such as ... text documents" that are
+"not a dataset curated for use by machine learning models", with "the
+evaluation set ... designed by you". We download DOJ exhibit PDFs ourselves,
+extract and clean the text locally, segment it into paragraphs, define the
+construct and its six categories, and label against a guideline we wrote and
+froze. Nobody created this ML problem for us; a HuggingFace search for
+`antitrust` returns nothing.
+
+**We were reading the rule more strictly than it is written, in three places:**
+
+1. **"You may use any resource for training."** Unqualified. So UCSF, EDGAR,
+   Companies House and the synthetic corpus need no benchmark-contamination
+   justification *at all* for training use. Several documents agonise over
+   this unnecessarily, and `DATA_STATEMENT.md` builds a whole argument it
+   does not need.
+2. **The rule targets curated ML *datasets*, not *documents that appear in
+   them*.** This matters for R-23, which is now overstated — see its
+   correction. Using raw `.ocr` text we download and label ourselves is not
+   using OIDA-QA's dataset, even where the underlying documents overlap. The
+   phrase is "a dataset ... in which someone has created an ML problem and
+   dataset for you."
+3. **Two of the three email questions are answered by the text.**
+   LLM-generated training data: "any resource for training". Self-labelled
+   court exhibits as test: the permitted case verbatim.
+
+**What remains genuinely open, and it is narrow.** The rule says the
+evaluation set "should be designed by you" and that "you should be the one
+that defines how that data is used". Our test labels come from two LLM
+annotators with model-adjudicated disagreements, and **no human has verified
+them** (O-3, still open; the synthetic slice's labels are generator-made
+too). A grader could read "designed by you" as expecting human labelling,
+and that is the one question the text does not settle. It is a courtesy
+question now, not a blocking risk: a "no" would cost the labelling method,
+not the corpus.
+
+**Downgraded from `BLOCKING RISK`.** The headline slice is not at risk. The
+email is optional and, if sent, should ask one question rather than three.
 
 ### O-2. CLOSED `SEC_IDENTITY` — set, and the pull changed the conclusion
 *Closed 2026-12-09.* Sandeep supplied `ss348@illinois.edu` for the EDGAR
