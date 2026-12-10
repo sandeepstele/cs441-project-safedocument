@@ -11,7 +11,58 @@ on but cheap to change · `OPEN` needs a human.
 
 ## RULED
 
-### R-44. OPEN: the selected arm may be best only on the criterion it was selected on
+### R-45. MEASURED: the length baseline's operating point does not transfer, which retires it
+*2026-12-09 22:47. Fell out of the calibration-fitted threshold fix (R-44);
+`results/tables/false_alarm_matched_recall.csv`, verified directly.*
+
+Calibration-fitted thresholds produced a measurement the project did not have
+before: **how well each arm's operating point transfers from the calibration
+half to the frozen test slice.** Every arm is tuned to 0.90625 recall on
+calibration. On test:
+
+| arm | recall on calibration | recall on test | transfer gap |
+|---|---|---|---|
+| tfidf+lr [mixed] | 0.906 | 0.904 | −0.002 |
+| tfidf+lr [synthetic-only] | 0.906 | 0.902 | −0.004 |
+| embed+mlp [real-only] | 0.906 | 0.894 | −0.012 |
+| tfidf+lr [real+edgar] | 0.906 | 0.883 | −0.023 |
+| embed+mlp [real+edgar] | 0.906 | 0.859 | −0.047 |
+| embed+mlp [synthetic-only] | 0.906 | 0.854 | −0.052 |
+| tfidf+lr [real-only] (selected) | 0.906 | 0.848 | −0.058 |
+| embed+mlp [mixed] | 0.906 | 0.848 | −0.058 |
+| **length-only** | 0.906 | **0.588** | **−0.318** |
+
+**Every learned arm lands between 0.848 and 0.904. `length-only` lands at
+0.588** — a 32-point collapse, five times the worst learned arm's.
+
+**This retires the length-baseline problem that has run through this project
+all evening, and it does so in the model's favour.** `length-only`'s
+flattering false-alarm rates were never selectivity. At a calibration-matched
+threshold it flags just 0.025 [0.012, 0.041] of internal negatives — the
+lowest of any arm — while catching only 58.8% of the positives it is supposed
+to catch. **It was not being precise; it was failing to fire.** A baseline
+that cannot hold its operating point across a split is not a competitive arm
+under any honest threshold protocol, and the reading "the trivial length
+baseline produces fewer false alarms than the proposed model" is dead for
+good rather than merely caveated.
+
+Compare the three stages this took: at frozen thresholds pre-R-39 it looked
+better than the selected arm (0.141 against 0.259); at frozen thresholds
+post-R-39 it looked level (0.141 against 0.137); at calibration-matched
+recall it is revealed as not reaching the recall the comparison assumed. Each
+step was a correction to the comparison, not to the model.
+
+**The transfer column is worth reporting in its own right**, beyond this one
+arm. It is a direct measurement of how much each arm's calibrated operating
+point degrades out of sample, on a project whose central intervention is
+threshold calibration. We had no such measurement before today, and the
+spread across arms — 0.002 to 0.058 among learned arms — is itself a result:
+the calibration transfers well, and the selected arm is at the worse end of
+that range.
+
+---
+
+### R-44. RESOLVED-NEGATIVE: the finding did not survive the correction of the protocol that produced it
 *2026-12-09, post-R-39. Found by session 13 in
 `results/tables/false_alarm_matched_recall.csv` (regenerated 21:56, HEAD
 3556b95); figures verified against that artifact directly. **Needs a paired
@@ -114,11 +165,50 @@ negative-slice bootstrap is the same convention as every sibling table
 threshold variance is wanted, the honest route is resampling the calibration
 half inside each draw, as a deliberate extension rather than a patch.
 
-**So this entry stays OPEN and gets re-run, rather than being marked
-conditional-and-unusable.** The reason not to revisit the selection is
-unchanged and does not depend on the oracle defect at all: the selection was
-pre-declared and threshold-free, and re-choosing on a criterion discovered
-afterwards is test-adjacent selection.
+**OUTCOME, 2026-12-09 22:47: THE FINDING DOES NOT SURVIVE.** Re-run with
+calibration-fitted thresholds, verified by me directly against
+`results/tables/false_alarm_matched_recall.csv` rather than taken from 13's
+message:
+
+| arm | recall (calib) | recall (test) | precision (test) | **internal negatives** |
+|---|---|---|---|---|
+| **tfidf+lr [real-only]** (selected) | 0.906 | 0.848 | 0.485 [0.396, 0.587] | **0.120** [0.094, 0.147] |
+| embed+mlp [real-only] | 0.906 | 0.894 | 0.504 [0.413, 0.603] | **0.147** [0.117, 0.179] |
+
+**The non-overlap that made this entry look clean is gone** — [0.094, 0.147]
+and [0.117, 0.179] overlap across [0.117, 0.147] — and **the direction
+reverses**: at deployable thresholds the SELECTED arm has the lower
+false-alarm rate on internal negatives, not the higher one. Every column now
+overlaps.
+
+**The apparent advantage was the oracle doing the work.** R-44's premise was
+"the unselected arm is better on deployment-relevant criteria". That was true
+only at thresholds chosen by frozen test labels.
+
+**A second problem the fix exposed rather than created, and it is the more
+durable lesson.** Calibration matching removes the oracle but reintroduces a
+recall mismatch: both arms hit 0.906 on calibration, but `embed+mlp`
+transfers to 0.894 on test while `tfidf+lr` reaches only 0.848. So
+`embed+mlp` catches 4.6 points more of the positive class *and* flags 2.7
+points more of the innocuous negatives. **That is a point on a trade-off
+curve, not dominance.** Neither arm beats the other. Any paired flag-rate
+test between two arms sitting at different recall is not a model comparison,
+and the recall gap must be stated beside any flag-rate difference or the
+paired number misleads in the opposite direction.
+
+**Closed RESOLVED-NEGATIVE rather than deleted**, because the sequence is
+worth more than the result would have been: a comparison looked clean, the
+protocol behind it was found to be oracle-contaminated, the protocol was
+corrected, and the finding evaporated. It is this project's own argument —
+that a clean-looking within-corpus comparison collapses once the operating
+point is made honest — happening to us rather than being asserted about
+others.
+
+The reason not to revisit the selection is unchanged and never depended on
+the oracle defect: the selection was pre-declared and threshold-free, and
+re-choosing on a criterion discovered afterwards is test-adjacent selection.
+Script `71_paired_arm_comparison.py` still runs, to confirm "neither
+dominates" by a paired test rather than by reading overlaps off marginals.
 
 **Also post-hoc in the strict sense:** this comparison cannot join the Holm
 family. The family was fixed at five pre-declared comparisons before

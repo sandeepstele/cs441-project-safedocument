@@ -354,10 +354,11 @@ average precision, before this slice existed.
 *Two caveats.* Agreement-only labels exclude the 73 adjudicated
 disagreements, biasing the negative set toward easy negatives, so every rate
 in that table is a **floor** — a floor for both arms, so the ratio remains a
-fair comparison. And the `length-only` baseline's 0.141 on this slice is
-**not** quotable as a false-alarm result: the table fixes thresholds, not
-recall, and a low flag rate on negatives means nothing until recall is
-matched.
+fair comparison. The `length-only` baseline's 0.141 on this slice
+looks competitive and is not: the table fixes thresholds rather than recall,
+and once recall is matched on the calibration half that arm reaches only
+0.588 recall on test against every learned arm's 0.848–0.904. Its low flag
+rate is a failure to fire, not selectivity (R-45).
 
 The learned weights say the same thing without ambiguity. The 25 most
 *negative* features of `real+edgar` are pure 10-K register — `2025` (−1.012),
@@ -1286,6 +1287,18 @@ or "limitation 14" refer to this block.*
     lines only, so documents whose extracted text has none survive as a single
     "paragraph" — the longest in the test slice is **25,897 words**, and 232
     paragraphs exceed 200 words.
+
+    **It does not follow that length is a competitive arm, and a later
+    measurement settles that (R-45).** The claim above is about threshold-free
+    RANKING. When every arm is tuned to the same recall on the calibration
+    half and applied to the frozen slice, `length-only` reaches **0.588**
+    recall on test against the 0.906 it was tuned to — a 32-point collapse,
+    where every learned arm lands between 0.848 and 0.904. Its unusually low
+    false-alarm rate at that threshold, 0.025, is not selectivity: it is the
+    arm failing to fire, catching well under two thirds of the positives it
+    was calibrated to catch. **Length ranks better than it should and
+    transfers worse than anything else**, and both halves of that belong in
+    the limitation.
 14. **The clustering penalty is understated, and the analytic route to fixing
     it does not work.** The published design effect uses the arithmetic mean of
     positives per document where unequal clusters require the Kish mean (2.17
