@@ -11,6 +11,55 @@ on but cheap to change · `OPEN` needs a human.
 
 ## RULED
 
+### R-46. PATTERN: four times in one day we read a realised effect as the parameter behind it
+*2026-12-09. Named by session 13 after the third instance; recorded because
+the fourth was already in the published tables and none of us saw it as the
+same mistake until they were listed together.*
+
+Four independent failures today share one shape. In each, a number that was
+**produced by** a choice was read as **evidence about** that choice.
+
+1. **`recall_test` = 0.901596 read as a measurement.** It was identical to
+   six decimals across all eight learned arms because the threshold had been
+   chosen to make it so, and it carried a bootstrap interval as though it
+   were estimated. The construction was mistaken for a result. This one was
+   in a published table (R-44) and survived several readings.
+2. **Marginal intervals read as a paired difference.** Two non-overlapping
+   marginals were taken as evidence that one arm beat another, when the arms
+   score the same 518 paragraphs and the estimand is the paired difference.
+   The realised separation of two distributions was mistaken for the
+   parameter relating them (R-44).
+3. **A row split read as the parameter that produced it.** I saw 590/283 in
+   the manifest, computed 0.676, and concluded the documented 0.5 was not
+   what ran. `group_holdout` splits by DOCUMENT; 0.5 of documents yields
+   67.6% of rows because documents differ in length. Parameter right,
+   realised effect different (R-45).
+4. **A file's birth time read as a process's start time.** 13 read a log's
+   creation timestamp as the run's start, concluded the job was 59 minutes in
+   and running at a tenth of benchmark speed, and projected 14 hours.
+   `ps -o etime` showed 8 minutes: `>` truncates a file on APFS without
+   resetting its birth time, so the timestamp belonged to a run killed an
+   hour earlier. It nearly triggered an investigation into GPU contention.
+
+**Why this is worth a decision entry rather than a rueful note.** Three of
+the four were caught by the other session rather than the one who made them,
+and the fourth was caught only by listing them together. The common defence
+is cheap and specific: **record the parameter next to its realised effect, so
+neither has to be inferred from the other.** That is now done in
+`training_mix.json`, which carries `real_train_fraction` beside
+`split_unit`, `train_calibration_rows` and `train_calibration_groups` rather
+than the fraction alone. The same principle is why `recall_calibration` is
+reported next to `recall_test`, and why `ap_difference_paired` exists as its
+own table rather than being read off `training_mix_intervals`.
+
+**The generalisation, stated so a later session can apply it:** when a
+quantity could have been either measured or constructed, the manifest must
+say which. A number that is pinned by construction and presented with an
+interval is the most expensive artifact in this repo after a stale figure,
+because it invites exactly the inference it cannot support.
+
+---
+
 ### R-45. MEASURED: the length baseline's operating point does not transfer, which retires it
 *2026-12-09 22:47. Fell out of the calibration-fitted threshold fix (R-44);
 `results/tables/false_alarm_matched_recall.csv`, verified directly.*
