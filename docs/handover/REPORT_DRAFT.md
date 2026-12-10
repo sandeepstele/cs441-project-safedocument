@@ -110,7 +110,7 @@ free to memorise generator artifacts, and a published benchmark puts a fully
 fine-tuned MiniLM only 0.8 points ahead of a frozen embedding at 1,000
 examples. **That reasoning is no longer what the choice rests on.** A full
 fine-tune of MiniLM-L6 (22.7M parameters, 5 seeds per arm) was added as its
-own family; see Limitation 20 and R-40. **It has the highest average precision
+own family; see Limitation 27 and R-40. **It has the highest average precision
 of any arm in this report** — 0.779, against the selected arm's 0.720 — and is
 excluded from the "best arm" choice because that choice was pre-declared
 before the test set was unblinded and it drives the per-category, per-source
@@ -404,8 +404,8 @@ custodian names and conversational register (`simcoe`, `mark`, `you`,
 `we ve`, `kind of`, `azure`). **The register axis appears only when EDGAR
 enters training.**
 
-This is precisely the domain shortcut limitation 1 of our own source-probe
-work warned about — and the irony is instructive: we ran that probe on
+This is precisely the domain shortcut our own source-probe work warned about
+(DECISIONS.md U-1 and R-1) — and the irony is instructive: we ran that probe on
 exhibits-versus-UCSF and never on exhibits-versus-EDGAR, which is where it
 would have fired loudest.
 
@@ -957,7 +957,7 @@ recall**. That is evidence about author-typed confidentiality *words*, and it
 should not be read as evidence about production IDs, which is a different
 leak. **The Bates leak is not closed**: 27 of the 1,100 frozen test
 paragraphs (2.5%) still carry a production ID and are 96.3% confidential
-against 32.6% for the rest. See section 5b, limitation 14.
+against 32.6% for the rest. See limitation 21.
 
 ### Per-category recall
 
@@ -1017,182 +1017,6 @@ deterministic decoders have no sampling variability to measure — and is
 reported separately as a consistency check. Expect human κ of 0.6-0.7;
 trained professionals on a comparable task reached 0.67, and **above 0.75
 would be a red flag** for construct collapse.
-
-## 5. Limitations
-
-1. The test slice measures but cannot certify the target. Certification needs
-   a measured recall of 0.941; we measure 0.862. The clustering penalty is
-   not mild: design effect 2.56, effective n 147 of 376.
-2. Training positives are largely LLM-written; test positives are real.
-   Provenance is likely the dominant shift factor, more than OCR — and OCR is
-   now measured twice and ruled out both times (R-1, R-12).
-3. **Generalisation beyond trial exhibits is now partly tested, and it
-   failed.** Validation and test are both trial exhibits, and until
-   2026-12-09 this limitation read "generalisation to other document types is
-   untested". It is no longer untested: the arm selected on internal average
-   precision flags 1,247 of 3,576 known-negative SEC filing paragraphs
-   (0.349), against 154 (0.043) for the EDGAR-trained arm (R-19). What
-   remains untested is the **internal** register — EDGAR confounds "public"
-   with "formal filing prose", and a deployed filter mostly sees ordinary
-   internal email, not 10-K prose.
-4. The people who wrote the labelling guideline also built the system, which
-   inflates agreement relative to independent coders.
-5. Single industry in the headline slice.
-6. **The headline model uses untuned defaults.** `PARAM_GRID` exists and has
-   no caller: `C=1.0`, `class_weight="balanced"` and the default TF-IDF
-   settings *are* the reported model. Stated deliberately rather than left for
-   a reader to assume tuning. The justification is the power arithmetic —
-   model-level differences are already indistinguishable at this sample size
-   (p = 0.43), so tuning would move the metric inside the noise floor while
-   adding a selection step needing its own held-out data.
-7. **No human verified the synthetic test labels.** The build plan listed that
-   as never-to-cut; it was cut. All 434 paragraphs carry
-   `label_source = "generator"`, checked by a blind pass from a third model
-   family, which is weaker than a human check and is not presented as
-   equivalent. Mitigating: the synthetic slice is never the headline, because
-   it is separable by the generator's writing style alone.
-8. **Labels on the real slices are LLM-adjudicated, not human-adjudicated.**
-   Two annotators from different families, with a stronger model ruling on all
-   268 test disagreements. On the test slice the two disagreed on the *base
-   rate* — **26.4% versus 48.9% positive, κ 0.508** — so the adjudication is
-   doing substantive work, and the tie-breaker sided with the stricter
-   annotator on 65.7% of them. *Corrected: this previously quoted 10.2% /
-   33.7% / κ 0.353, which are the `val_real` figures, inside a sentence about
-   the test slice; they understate agreement on the headline slice.* See
-   section 5b: 96.3% of those disagreements run one direction and the κ
-   reached is 93.3% of the maximum attainable given the annotators' marginals,
-   so this is a threshold difference rather than item-level noise. A
-   human-human blind sample is still the only thing that can calibrate where
-   the threshold should sit, and it is still outstanding.
-9. ~~**No public-negative training corpus was ever built.** EDGAR is blocked
-   on a contact address... This is also why there is no false-alarm slice.~~
-   **SUPERSEDED 2026-12-09 (commits `bcb15c1`, `4e1ecee`).** Struck rather
-   than edited, because the superseded claim is instructive: it was true when
-   written, it became false within hours, and left standing it would have
-   denied the existence of the slice this report now leads with. EDGAR was
-   fetched and supplies 4,296 public negatives for training plus a frozen
-   3,576-paragraph false-alarm slice; UK Companies House adds three daily
-   archives (330 MB, ~247,000 prose paragraphs per archive). **What remains
-   true** is narrower: the UCSF corpus was collected and never trained on
-   (O-7), and labelling it was authorised only on 2026-12-09 (R-20).
-10. **Entity masking is partial.** It catches organisations, products, emails
-   and URLs but leaves person names such as `ravi` and `arnie`, so the 0.009
-   AUC that masking removes is what *this masker* removes, not the total
-   identity signal in the corpora.
-11. **Only one of five pre-declared comparisons is significant**, and two of
-   the five were never run because their arms were cut. The single surviving
-   result is that the trained model beats the keyword rule.
-12. **The frozen test set was read twice on 2026-12-09, by two sessions
-   independently** (R-26). One read computed document-homogeneity and length
-   statistics that then informed a decision about synthetic training data
-   (R-21); the other produced a PII-exposure estimate since withdrawn. No
-   label values or paragraph text were examined in the second, and aggregate
-   statistics only in the first. Disclosed rather than left implicit: a
-   reader who discovers it unaided should discount the freeze, and a reader
-   told plainly can weigh what the diagnostics could have leaked. Both
-   breaches took the identical form — *this read is cheap and aggregate, so
-   the rule cannot mean this* — and neither was caught by the session
-   committing it.
-13. **The operating point is sensitive to the split seed** (R-22). The served
-   arm's score correlates with word count at Spearman +0.482, and on the
-   calibration half that fixes its RCPS threshold, **word count alone reaches
-   AUC 0.945** against the served model's 0.960. Re-splitting validation
-   across 200 seeds puts that figure in the upper tail (median 0.807) while
-   the slice the threshold is applied to sits at 0.730; calibration
-   prevalence swings from 0.077 to 0.691 on the seed alone. The threshold is
-   therefore partly split luck. We report the spread rather than re-picking
-   the seed, which would be threshold shopping against a frozen slice. The
-   model is **not** merely a length detector — above 250 words the score
-   reaches 0.985 against length's 0.594 — but a large component of its
-   ranking is length.
-14. **The synthetic generator never controlled paragraph length** (R-24).
-   `LENGTH_BANDS` governs paragraphs per document; nothing governs words per
-   paragraph. The corpus spans [12, 91] words against real paragraphs
-   reaching 59,399, and carries **no length-label signal at all** (AUC 0.495
-   against 0.794 on validation). We did not regenerate, and the reason is a
-   measurement: inside synthetic's own length support sit 170 of 283
-   calibration paragraphs and 4 positives, while 84% of positives lie above
-   91 words. The comparison that would justify regenerating **cannot be
-   computed for want of positives**, and the collapse is a ranking failure
-   (lift 1.68x against 7.16x on identical paragraphs) that no length
-   distribution reaches.
-15. **85-89% of documents carry a single label throughout** (R-21): 72 of 81
-   validation documents, 205 of 242 test documents. The paragraph-level task
-   is substantially a document-level task in this corpus, which is the
-   mechanism behind the ICC of 0.5007 and means a model can score well by
-   recognising documents rather than paragraphs. It also means the
-   length-only baseline's AP of 0.532 is not evidence that length is a useful
-   paragraph feature so much as that the slice's document composition is
-   partly recoverable from length.
-17. **The published `embed+mlp` arm truncates at 256 tokens, and this is
-   limitation 13's mechanism rather than a separate problem.**
-   `embed_mlp.encode` calls SentenceTransformer, whose `max_seq_length` is
-   256 for MiniLM-L6 — the length the checkpoint was distilled at, below the
-   512 its position embeddings allow. Every embedding number in this report
-   was computed on paragraphs cut at 256 wordpieces, unwindowed and
-   unmitigated. **253 of the 1,100 frozen test rows are truncated, and only
-   28.9% of all test tokens ever reach the encoder.**
-
-   **TRACEABLE (rule 6), re-pinned 2026-12-10 to a clean commit.** These figures were
-   provisional when first written — computed in an ad-hoc interactive command
-   with no script behind them. They have since been **re-derived by
-   `scripts/55_training_mix.py`** and land in
-   `data/manifests/training_mix.json` under `context_window_exposure`, with
-   the 256 limit read off the loaded SentenceTransformer object rather than
-   assumed. All fifteen figures in the table below were checked against that
-   manifest and match to the digit shown. The final run records
-   `git_commit 593e31d` with **`code_dirty: false`**, so the named commit
-   contains exactly the code that produced these numbers. (An earlier citation
-   carried a caveat because that run reported `code_dirty: true`; the caveat
-   is discharged, and all fifteen figures were re-verified against the clean
-   manifest rather than carried across.)
-
-   Measured per slice (labelled rows, wordpieces including special tokens):
-
-   | slice | rows | clipped | tokens reaching encoder | prevalence, clipped | prevalence, rest | ratio |
-   |---|---:|---:|---:|---:|---:|---:|
-   | calibration (**sets** the threshold) | 283 | 31 (11.0%) | 14.3% | **0.742** | 0.036 | **~20x** |
-   | real_train | 590 | 34 (5.8%) | 37.9% | 0.765 | 0.121 | ~6x |
-   | **test (scored)** | 1,100 | **253 (23.0%)** | 28.9% | **0.617** | 0.260 | **2.4x** |
-
-   **The contrast between the first and last rows is the finding.** On the
-   calibration half, "too long for the window" is very nearly a perfect
-   positive marker — 0.742 against 0.036. On the test slice the same property
-   is only weakly predictive, 0.617 against 0.260, and the clipped share
-   doubles from 11.0% to 23.0%. So this arm fixes its RCPS threshold where
-   89% of rows are fully visible and length-overflow almost determines the
-   label, then applies it where nearly a quarter are truncated and overflow
-   barely signals. **The quantity the operating point was calibrated against
-   is not the quantity it meets.**
-
-   That is limitation 13's failure with a named mechanism — and unlike
-   limitation 13 it is not a property of the split seed at all, but of this
-   model family's context window. The two should be read together.
-
-   *Three caveats on the numbers.* Token-retention figures are tail-driven:
-   the calibration half's 14.3% is dominated by a few enormous paragraphs
-   (the 59,399-word row is in validation), so quote them as "tokens reaching
-   the encoder" and never as a per-paragraph average. With n=31 clipped rows
-   in calibration, 0.742 carries real noise — the 20x ratio is the right
-   order of magnitude, not a precise multiplier. The clipped-row fractions
-   and the prevalence contrasts are the robust quantities. And although this
-   is the same family that shows document-level clustering (dispersion
-   2.15-2.67), **no relationship between the two is established** and none is
-   claimed.
-16. **No negative corpus reaches the real long tail** (R-27). Companies House
-   is well matched at the median (25 words against real exhibits' 28, versus
-   EDGAR's 58) but its p90 is 67, while 84% of real positives exceed 91
-   words. EDGAR reaches 716 and Federal Register sits at 34. Combining genres
-   covers more of the range than any one, and **none of them covers the
-   region where the positives actually live** — so in the long-paragraph
-   band, "long" and "positive" remain confounded by the data we have.
-
-## 5b. Audit findings added 2026-12-09 (adversarial review + literature)
-
-Added after an adversarial review of the evaluation and the labelling pipeline,
-and a literature pass on LLM-annotated test sets. Numbers here are measured by
-`scripts/58_annotator_structure.py` (provenance in
-`data/manifests/annotator_structure.json`) unless stated.
 
 ### The annotator disagreement is a threshold difference, not label noise
 
@@ -1311,33 +1135,200 @@ than from a weak classifier. It is a better explanation of our precision of
 0.484 than label noise is, and it is independently measured on a different
 corpus by a different group.
 
-It also bears directly on our own limitation 11: on the frozen **test** slice
+It also bears directly on our own limitation that only the disagreements were
+adjudicated: on the frozen **test** slice
 annotator A flagged 23.3%
 of test paragraphs `uncertain`, several rationales saying explicitly that the
 paragraph "cannot be judged confidential without surrounding context". That is
 our corpus's version of NAD, and it is unreviewed because 154 of those
 paragraphs were agreed and so bypassed adjudication.
 
-### Further limitations the audit established
+## 5. Limitations
 
-*Numbering continues from section 5. Section 5 ends at item 10, so these begin
-at 11; cross-references elsewhere in this document that cite "limitation 11"
-or "limitation 14" refer to this block.*
+1. The test slice measures but cannot certify the target. Certification needs
+   a measured recall of 0.941; we measure 0.862. The clustering penalty is
+   not mild: design effect 2.56, effective n 147 of 376.
+2. Training positives are largely LLM-written; test positives are real.
+   Provenance is likely the dominant shift factor, more than OCR — and OCR is
+   now measured twice and ruled out both times (R-1, R-12).
+3. **Generalisation beyond trial exhibits is now partly tested, and it
+   failed.** Validation and test are both trial exhibits, and until
+   2026-12-09 this limitation read "generalisation to other document types is
+   untested". It is no longer untested: the arm selected on internal average
+   precision flags 1,247 of 3,576 known-negative SEC filing paragraphs
+   (0.349), against 154 (0.043) for the EDGAR-trained arm (R-19). What
+   remains untested is the **internal** register — EDGAR confounds "public"
+   with "formal filing prose", and a deployed filter mostly sees ordinary
+   internal email, not 10-K prose.
+4. The people who wrote the labelling guideline also built the system, which
+   inflates agreement relative to independent coders.
+5. Single industry in the headline slice.
+6. **The headline model uses untuned defaults.** `PARAM_GRID` exists and has
+   no caller: `C=1.0`, `class_weight="balanced"` and the default TF-IDF
+   settings *are* the reported model. Stated deliberately rather than left for
+   a reader to assume tuning. The justification is the power arithmetic —
+   model-level differences are already indistinguishable at this sample size
+   (p = 0.43), so tuning would move the metric inside the noise floor while
+   adding a selection step needing its own held-out data.
+7. **No human verified the synthetic test labels.** The build plan listed that
+   as never-to-cut; it was cut. All 434 paragraphs carry
+   `label_source = "generator"`, checked by a blind pass from a third model
+   family, which is weaker than a human check and is not presented as
+   equivalent. Mitigating: the synthetic slice is never the headline, because
+   it is separable by the generator's writing style alone.
+8. **Labels on the real slices are LLM-adjudicated, not human-adjudicated.**
+   Two annotators from different families, with a stronger model ruling on all
+   268 test disagreements. On the test slice the two disagreed on the *base
+   rate* — **26.4% versus 48.9% positive, κ 0.508** — so the adjudication is
+   doing substantive work, and the tie-breaker sided with the stricter
+   annotator on 65.7% of them. *Corrected: this previously quoted 10.2% /
+   33.7% / κ 0.353, which are the `val_real` figures, inside a sentence about
+   the test slice; they understate agreement on the headline slice.* As
+   section 4 establishes under "The annotator disagreement is a threshold
+   difference, not label noise": 96.3% of those disagreements run one
+   direction and the κ reached is 93.3% of the maximum attainable given the
+   annotators' marginals, so this is a threshold difference rather than
+   item-level noise. A
+   human-human blind sample is still the only thing that can calibrate where
+   the threshold should sit, and it is still outstanding.
+9. ~~**No public-negative training corpus was ever built.** EDGAR is blocked
+   on a contact address... This is also why there is no false-alarm slice.~~
+   **SUPERSEDED 2026-12-09 (commits `bcb15c1`, `4e1ecee`).** Struck rather
+   than edited, because the superseded claim is instructive: it was true when
+   written, it became false within hours, and left standing it would have
+   denied the existence of the slice this report now leads with. EDGAR was
+   fetched and supplies 4,296 public negatives for training plus a frozen
+   3,576-paragraph false-alarm slice; UK Companies House adds three daily
+   archives (330 MB, ~247,000 prose paragraphs per archive). **What remains
+   true** is narrower: the UCSF corpus was collected and never trained on
+   (O-7), and labelling it was authorised only on 2026-12-09 (R-20).
+10. **Entity masking is partial.** It catches organisations, products, emails
+   and URLs but leaves person names such as `ravi` and `arnie`, so the 0.009
+   AUC that masking removes is what *this masker* removes, not the total
+   identity signal in the corpora.
+11. **Only one of five pre-declared comparisons is significant**, and two of
+   the five were never run because their arms were cut. The single surviving
+   result is that the trained model beats the keyword rule.
+12. **The frozen test set was read twice on 2026-12-09, by two sessions
+   independently** (R-26). One read computed document-homogeneity and length
+   statistics that then informed a decision about synthetic training data
+   (R-21); the other produced a PII-exposure estimate since withdrawn. No
+   label values or paragraph text were examined in the second, and aggregate
+   statistics only in the first. Disclosed rather than left implicit: a
+   reader who discovers it unaided should discount the freeze, and a reader
+   told plainly can weigh what the diagnostics could have leaked. Both
+   breaches took the identical form — *this read is cheap and aggregate, so
+   the rule cannot mean this* — and neither was caught by the session
+   committing it.
+13. **The operating point is sensitive to the split seed** (R-22). The served
+   arm's score correlates with word count at Spearman +0.482, and on the
+   calibration half that fixes its RCPS threshold, **word count alone reaches
+   AUC 0.945** against the served model's 0.960. Re-splitting validation
+   across 200 seeds puts that figure in the upper tail (median 0.807) while
+   the slice the threshold is applied to sits at 0.730; calibration
+   prevalence swings from 0.077 to 0.691 on the seed alone. The threshold is
+   therefore partly split luck. We report the spread rather than re-picking
+   the seed, which would be threshold shopping against a frozen slice. The
+   model is **not** merely a length detector — above 250 words the score
+   reaches 0.985 against length's 0.594 — but a large component of its
+   ranking is length.
+14. **The synthetic generator never controlled paragraph length** (R-24).
+   `LENGTH_BANDS` governs paragraphs per document; nothing governs words per
+   paragraph. The corpus spans [12, 91] words against real paragraphs
+   reaching 59,399, and carries **no length-label signal at all** (AUC 0.495
+   against 0.794 on validation). We did not regenerate, and the reason is a
+   measurement: inside synthetic's own length support sit 170 of 283
+   calibration paragraphs and 4 positives, while 84% of positives lie above
+   91 words. The comparison that would justify regenerating **cannot be
+   computed for want of positives**, and the collapse is a ranking failure
+   (lift 1.68x against 7.16x on identical paragraphs) that no length
+   distribution reaches.
+15. **85-89% of documents carry a single label throughout** (R-21): 72 of 81
+   validation documents, 205 of 242 test documents. The paragraph-level task
+   is substantially a document-level task in this corpus, which is the
+   mechanism behind the ICC of 0.5007 and means a model can score well by
+   recognising documents rather than paragraphs. It also means the
+   length-only baseline's AP of 0.532 is not evidence that length is a useful
+   paragraph feature so much as that the slice's document composition is
+   partly recoverable from length.
+16. **No negative corpus reaches the real long tail** (R-27). Companies House
+   is well matched at the median (25 words against real exhibits' 28, versus
+   EDGAR's 58) but its p90 is 67, while 84% of real positives exceed 91
+   words. EDGAR reaches 716 and Federal Register sits at 34. Combining genres
+   covers more of the range than any one, and **none of them covers the
+   region where the positives actually live** — so in the long-paragraph
+   band, "long" and "positive" remain confounded by the data we have.
 
-11. **The adjudicator is not independent.** Same model family as annotator A,
+17. **The published `embed+mlp` arm truncates at 256 tokens, and this is
+   limitation 13's mechanism rather than a separate problem.**
+   `embed_mlp.encode` calls SentenceTransformer, whose `max_seq_length` is
+   256 for MiniLM-L6 — the length the checkpoint was distilled at, below the
+   512 its position embeddings allow. Every embedding number in this report
+   was computed on paragraphs cut at 256 wordpieces, unwindowed and
+   unmitigated. **253 of the 1,100 frozen test rows are truncated, and only
+   28.9% of all test tokens ever reach the encoder.**
+
+   **TRACEABLE (rule 6), re-pinned 2026-12-10 to a clean commit.** These figures were
+   provisional when first written — computed in an ad-hoc interactive command
+   with no script behind them. They have since been **re-derived by
+   `scripts/55_training_mix.py`** and land in
+   `data/manifests/training_mix.json` under `context_window_exposure`, with
+   the 256 limit read off the loaded SentenceTransformer object rather than
+   assumed. All fifteen figures in the table below were checked against that
+   manifest and match to the digit shown. The final run records
+   `git_commit 593e31d` with **`code_dirty: false`**, so the named commit
+   contains exactly the code that produced these numbers. (An earlier citation
+   carried a caveat because that run reported `code_dirty: true`; the caveat
+   is discharged, and all fifteen figures were re-verified against the clean
+   manifest rather than carried across.)
+
+   Measured per slice (labelled rows, wordpieces including special tokens):
+
+   | slice | rows | clipped | tokens reaching encoder | prevalence, clipped | prevalence, rest | ratio |
+   |---|---:|---:|---:|---:|---:|---:|
+   | calibration (**sets** the threshold) | 283 | 31 (11.0%) | 14.3% | **0.742** | 0.036 | **~20x** |
+   | real_train | 590 | 34 (5.8%) | 37.9% | 0.765 | 0.121 | ~6x |
+   | **test (scored)** | 1,100 | **253 (23.0%)** | 28.9% | **0.617** | 0.260 | **2.4x** |
+
+   **The contrast between the first and last rows is the finding.** On the
+   calibration half, "too long for the window" is very nearly a perfect
+   positive marker — 0.742 against 0.036. On the test slice the same property
+   is only weakly predictive, 0.617 against 0.260, and the clipped share
+   doubles from 11.0% to 23.0%. So this arm fixes its RCPS threshold where
+   89% of rows are fully visible and length-overflow almost determines the
+   label, then applies it where nearly a quarter are truncated and overflow
+   barely signals. **The quantity the operating point was calibrated against
+   is not the quantity it meets.**
+
+   That is limitation 13's failure with a named mechanism — and unlike
+   limitation 13 it is not a property of the split seed at all, but of this
+   model family's context window. The two should be read together.
+
+   *Three caveats on the numbers.* Token-retention figures are tail-driven:
+   the calibration half's 14.3% is dominated by a few enormous paragraphs
+   (the 59,399-word row is in validation), so quote them as "tokens reaching
+   the encoder" and never as a per-paragraph average. With n=31 clipped rows
+   in calibration, 0.742 carries real noise — the 20x ratio is the right
+   order of magnitude, not a precise multiplier. The clipped-row fractions
+   and the prevalence contrasts are the robust quantities. And although this
+   is the same family that shows document-level clustering (dispersion
+   2.15-2.67), **no relationship between the two is established** and none is
+   claimed.
+
+18. **The adjudicator is not independent.** Same model family as annotator A,
    sees both annotators' labels and rationales, and its prompt carries a
    standing instruction restating annotator B's diagnosed failure mode. It
    resolved 65.7% of test disagreements (82.8% on validation) toward
    annotator A. Any reading of that lean as evidence about which annotator was
    right is circular, and R-8's conclusions on that point are withdrawn.
-12. **Only the disagreements were adjudicated.** 832 of 1,100 test paragraphs
+19. **Only the disagreements were adjudicated.** 832 of 1,100 test paragraphs
     (76%) carry `AND(A, B)` and were never reviewed by a third opinion. Because
     a positive requires both annotators to agree and A's rate is 26.4% against
     B's 48.9%, **A is the binding constraint on the entire positive class**: any
     content type A systematically misses is permanently a negative, which
     inflates recall (an undiscovered positive cannot be a false negative) and
     deflates precision.
-13. **Length is an unreported confound that beats a reported baseline.**
+20. **Length is an unreported confound that beats a reported baseline.**
     Ranking paragraphs by word count alone gives **AUC 0.730 and AP 0.532** on
     the frozen test slice, against the keyword rule's AP 0.439 and the 0.342
     prevalence floor. Prevalence by length quintile runs 0.115 to 0.614. The
@@ -1359,7 +1350,7 @@ or "limitation 14" refer to this block.*
     was calibrated to catch. **Length ranks better than it should and
     transfers worse than anything else**, and both halves of that belong in
     the limitation.
-14. **The clustering penalty is understated, and the analytic route to fixing
+21. **The clustering penalty is understated, and the analytic route to fixing
     it does not work.** The published design effect uses the arithmetic mean of
     positives per document where unequal clusters require the Kish mean (2.17
     against 7.53, maximum 25 positives in one document). But substituting the
@@ -1375,13 +1366,13 @@ or "limitation 14" refer to this block.*
     effect of 2.56, effective n 147, and a required measured recall of 0.941**
     to certify 0.90. The conclusion ("measures but cannot certify") is
     unchanged; the claim that the clustering penalty is mild is withdrawn.
-15. **A quarter of the headline slice was never confidential.** 17 of 242 test
+22. **A quarter of the headline slice was never confidential.** 17 of 242 test
     documents are public-register material — Microsoft earnings-call
     transcripts, published Inside AdWords blog posts, SEC filing text, news
     and court filings — contributing 279 paragraphs (25.4%) at 0.075
     prevalence against 0.432 for the remainder. The slice is a two-population
     mixture and its single headline prevalence describes neither population.
-16. **Production artifacts survive into the frozen test text, and the residue
+23. **Production artifacts survive into the frozen test text, and the residue
     has no single size.** How many paragraphs still carry a production ID
     depends on how hard you look: a narrow pattern over the known prefixes
     finds 27 (2.5%) at **96.3% positive prevalence** against 32.6%; a broader
@@ -1395,7 +1386,7 @@ or "limitation 14" refer to this block.*
     the test suite. The decisive test is not a better pattern but re-scoring
     every arm on the paragraphs with no residue at all, at unchanged
     thresholds; that is in progress.
-17. **Pre-training contamination is visible, not hypothetical.** These are
+24. **Pre-training contamination is visible, not hypothetical.** These are
     among the most-publicised exhibits of the decade. Of annotator A's 1,100
     test rationales, 12.4% name the defendant company and 6.4% assert the
     public status of content ("publicly available", "widely reported") — one
@@ -1403,7 +1394,7 @@ or "limitation 14" refer to this block.*
     a negative only when *the paragraph's own text* shows the information was
     public; the annotators are instead recalling it. The headline is therefore
     an upper bound for an uncontaminated corpus.
-18. **`group_id` does not link document families.** `deduplicate` runs before
+25. **`group_id` does not link document families.** `deduplicate` runs before
     `assign_groups` and removes the second copy of any repeated text, so the
     family-linking branch is unreachable and `group_id` collapses to
     company-plus-document: 0 of 323 exhibit groups span more than one document.
@@ -1413,7 +1404,7 @@ or "limitation 14" refer to this block.*
     de-duplication rather than from grouping, and three docstrings claim
     otherwise.
 
-19. **The selected arm's operating point transfers worst of any learned
+26. **The selected arm's operating point transfers worst of any learned
     arm** (R-45). Threshold calibration is this report's central
     intervention, so it is worth stating that it works least well on the arm
     we report. Every arm is tuned to 0.906 recall on the calibration half;
@@ -1426,9 +1417,9 @@ or "limitation 14" refer to this block.*
 
     (`length-only` is excluded from that range deliberately: it transfers at
     **−0.318**, 5.51x the worst learned arm, which is the subject of
-    limitation 13.)
+    limitation 20.)
 
-20. **The fine-tuned family confirms the central finding and is itself
+27. **The fine-tuned family confirms the central finding and is itself
     provisional.** A full fine-tune of MiniLM-L6 (22.7M parameters, 5 seeds
     per arm, ~814–1016 optimiser steps) was added as a fifth family to test
     whether the precision ceiling is a capacity limit. It is not. Seed-matched
