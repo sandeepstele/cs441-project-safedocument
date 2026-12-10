@@ -44,9 +44,9 @@ We did not set out to show this. We built the detector, selected the best
 configuration on internal average precision, and then — late, and only
 because one external corpus finally became available — measured that same
 configuration on 3,576 paragraphs of public company filings that are
-known-negative by construction. It flagged 40.8% of them. A second
+known-negative by construction. It flagged 34.9% of them. A second
 configuration, ranked *worse* by every number in our frozen internal table,
-flagged 4.2%. **A reader with only the internal evaluation picks the system
+flagged 4.3%. **A reader with only the internal evaluation picks the system
 that is ten times worse at the task the system exists for.**
 
 So the report is organised around two claims. The first is ordinary: a
@@ -114,8 +114,8 @@ own family; see Limitation 20 and R-40. It does rank better within corpus
 — seed-matched AP 0.758 against 0.720 for `tfidf+lr real-only`, roughly four
 times the across-seed standard deviation — **and it misses the precision
 target by more, not less**: best fine-tuned precision 0.429 against the 0.75
-target, where the selected linear arm reaches 0.475. It also flags **0.952 of
-EDGAR filing paragraphs against the linear arm's 0.408.** More capacity
+target, where the selected linear arm reaches 0.484. It also flags **0.952 of
+EDGAR filing paragraphs against the linear arm's 0.349.** More capacity
 bought better within-corpus ranking and more than doubled the out-of-register
 false-alarm rate. *(Fine-tune figures are PROVISIONAL pending a re-run with
 nested intervals — R-40.)*
@@ -282,9 +282,10 @@ before any model was fitted.
 
 ### The result to lead with
 
-**At the operating point this project selected, the system flags 40.8% of
+**At the operating point this project selected, the system flags 34.9% of
 ordinary public SEC filing paragraphs as confidential** — 95% CI
-[0.354, 0.454], measured on 3,576 paragraphs from 36 filings where the correct
+[0.284, 0.405], measured on 3,576 paragraphs drawn from 36 filing sections
+across 12 companies where the correct
 answer is always "not confidential".
 
 Nothing in the frozen internal evaluation could have revealed that, and that
@@ -294,14 +295,15 @@ confidential corpus and is structurally incapable of measuring how often the
 system fires on ordinary text.
 
 **Training on real public negatives cuts the false-alarm rate by a factor of
-ten, to 4.2%** [0.026, 0.059] — and the internal table ranks that arm *lower*:
+eight, to 4.3%** [0.025, 0.066] — and the internal table ranks that arm
+*lower*:
 
 | | AP | Precision | Recall | F2 | **Public flag rate** |
 |---|---|---|---|---|---|
-| tfidf+lr real-only (selected arm) | **0.720** | **0.475** | 0.894 | 0.759 | 0.408 |
-| tfidf+lr real+edgar (exploratory) | 0.664 | 0.420 | **0.973** | **0.770** | **0.042** |
+| tfidf+lr real-only (selected arm) | **0.720** | **0.484** | 0.862 | 0.746 | 0.349 |
+| tfidf+lr real+edgar (exploratory) | 0.660 | 0.415 | **0.976** | **0.768** | **0.043** |
 
-A reader with only the frozen internal table picks the arm that is ten times
+A reader with only the frozen internal table picks the arm that is eight times
 worse at the actual task. That is what this report is about.
 
 #### The fix is a register trade, not better detection — and we nearly recommended it
@@ -310,13 +312,19 @@ worse at the actual task. That is what this report is about.
 recommendation, so it is stated before anything is built on the 4.2%.** The
 EDGAR-trained arm does not make fewer mistakes. It makes *different* ones.
 
-Holding recall matched at 0.969 on both arms:
+As first measured — **all three rows below are PRE-R-39 and superseded; the
+current figures are in the next block.** The "matched at 0.969" was also not
+an experiment but a coincidence, as the following paragraphs explain:
 
-| | real-only | real+edgar |
+| ~~measure~~ | ~~real-only~~ | ~~real+edgar~~ |
 |---|---|---|
-| flag rate on **EDGAR filings** | 0.408 | **0.042** |
-| flag rate on **innocuous internal prose** | **0.155** | **0.323** |
+| ~~flag rate on EDGAR filings~~ | ~~0.408~~ | ~~0.042~~ |
+| ~~flag rate on innocuous internal prose~~ | ~~0.155~~ | ~~0.323~~ |
 | AUC separating internal-negatives from EDGAR-negatives (*both gold-negative*) | 0.231 | **0.891** |
+
+(The AUC row is **not** superseded: it measures how separable the two
+known-negative populations are under each arm's scores, and it is the
+weights-level evidence for the register reading rather than a flag rate.)
 
 **Training on public negatives cuts the public-filing flag rate tenfold and
 more than doubles the false-alarm rate on ordinary internal business prose** —
@@ -396,7 +404,7 @@ would have fired loudest.
 
 **What survives, and what does not.** The headline finding survives intact: a
 within-corpus evaluation cannot see the false-alarm rate, the selected arm
-flags 40.8% of public filings, and the internal table ranks the alternative
+flags 34.9% of public filings, and the internal table ranks the alternative
 below it. **What does not survive is the prescription.** We cannot report
 "train on public negatives" as the fix. The honest statement is that an
 external all-negative slice *diagnoses* the problem cheaply, and that the
@@ -408,16 +416,31 @@ A note on the intervals, since the same audit questioned them. The EDGAR
 slice is **12 companies × 3 sections** of one 10-K each, not 36 independent
 documents, and the published intervals resampled sections. Recomputed
 hierarchically (companies, then sections within company) they *widen* by
-about 20%: **0.408 [0.345, 0.464]** and **0.042 [0.023, 0.065]**. No overlap,
-no change in conclusion. Resampling companies alone would make them *narrower*
-(0.80×) because the variance lives at the section level — section type drives
-it, with 0.512 of Item 7 (MD&A) flagged against 0.214 of Item 1. All three
-estimators rest on 12 or 36 clusters, where percentile-bootstrap coverage is
-poor; that caveat matters more than which interval is quoted.
+about 20%.
+
+**PENDING RE-CITE:** the hierarchical intervals as computed were
+**0.408 [0.345, 0.464]** and **0.042 [0.023, 0.065]**, reproduced
+independently by two sessions to within Monte Carlo noise. Those were
+measured **before** the redaction-placeholder fix, which moved the point
+estimates to 0.349 and 0.043, so the intervals must be recomputed on
+post-fix scores before they ship. The *structural* findings do not depend on
+the scores — the hierarchical interval is wider than the section-only one,
+and company-only resampling is **narrower** (0.80×), which is the
+counter-intuitive result the audit's recommendation would have walked into.
+
+Why company-only is narrower: the variance lives at the section level, and
+section *type* drives it. **Measured 2026-12-09, pre-fix, and kept at that
+date deliberately** — 0.512 of Item 7 (MD&A) paragraphs flagged against 0.214
+of Item 1. These are the figures the estimator choice was made on; replacing
+them with post-fix values would imply the choice rested on evidence that did
+not exist when it was made.
+
+All three estimators rest on 12 or 36 clusters, where percentile-bootstrap
+coverage is poor; that caveat matters more than which interval is quoted.
 
 #### The obvious alternative explanation, tested and rejected
 
-A 40.8% flag rate on a new document genre invites a deflationary reading: the
+A 34.9% flag rate on a new document genre invites a deflationary reading: the
 model never learned paragraphs at all, it learned to recognise *documents*,
 and a whole unfamiliar genre therefore trips it wholesale. That reading would
 make the result a statement about domain shift rather than about false
@@ -442,11 +465,11 @@ whole documents move together.
 
 | arm | flag rate | section dispersion | sections silent | mixed | saturated |
 |---|---|---|---|---|---|
-| **tfidf+lr real-only (selected)** | 0.408 | **1.53** | 0.028 | **0.972** | **0.000** |
-| tfidf+lr real+edgar | 0.042 | **1.05** | **0.472** | 0.528 | 0.000 |
-| tfidf+lr mixed | 0.767 | 2.00 | 0.028 | 0.972 | 0.000 |
-| embed+mlp real-only | 0.806 | **2.67** | 0.028 | 0.889 | 0.083 |
-| embed+mlp mixed | 0.824 | 2.15 | 0.028 | 0.972 | 0.000 |
+| **tfidf+lr real-only (selected)** | 0.349 | **1.49** | 0.028 | **0.972** | **0.000** |
+| tfidf+lr real+edgar | 0.043 | **1.06** | **0.472** | 0.528 | 0.000 |
+| tfidf+lr mixed | 0.752 | 1.98 | 0.028 | 0.972 | 0.000 |
+| embed+mlp real-only | 0.803 | **2.71** | 0.028 | 0.917 | 0.056 |
+| embed+mlp mixed | 0.828 | 2.19 | 0.028 | 0.972 | 0.000 |
 | keyword-rule | 0.010 | 0.81 | 0.694 | 0.306 | 0.000 |
 
 **The deflationary reading fails for the served arm.** It flags two paragraphs
@@ -464,9 +487,10 @@ saturating 8.3% of filings outright. So the shortcut we hypothesised exists
 in this project — just not in the arm we selected. Anyone reusing the
 embedding arm should know that.
 
-**The false-alarm rate decomposes, and the larger part is not a genre
-artifact.** EDGAR confounds two properties — its paragraphs are public *and*
-they are formal filing prose — so the 40.8% could have been either. Scoring
+**The false-alarm rate decomposes, and after the placeholder fix the larger
+part IS a genre artifact.** EDGAR confounds two properties — its paragraphs
+are public *and* they are formal filing prose — so the 34.9% could have been
+either. Scoring
 the same arm at the same threshold on 518 UCSF paragraphs that both
 annotators labelled negative holds the register constant: internal
 consulting and pharmaceutical memos, the same genre as the training
@@ -991,8 +1015,8 @@ would be a red flag** for construct collapse.
    failed.** Validation and test are both trial exhibits, and until
    2026-12-09 this limitation read "generalisation to other document types is
    untested". It is no longer untested: the arm selected on internal average
-   precision flags 1,458 of 3,576 known-negative SEC filing paragraphs
-   (0.408), against 149 (0.042) for the EDGAR-trained arm (R-19). What
+   precision flags 1,247 of 3,576 known-negative SEC filing paragraphs
+   (0.349), against 154 (0.043) for the EDGAR-trained arm (R-19). What
    remains untested is the **internal** register — EDGAR confounds "public"
    with "formal filing prose", and a deployed filter mostly sees ordinary
    internal email, not 10-K prose.
