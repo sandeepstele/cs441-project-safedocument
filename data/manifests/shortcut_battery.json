@@ -1,6 +1,6 @@
 {
-  "run_at": "2026-12-09T20:07:27-06:00",
-  "git_commit": "22f6374693e01fbbcc2688ca0ff7e63a8f2cd698-dirty",
+  "run_at": "2026-12-09T20:09:04-06:00",
+  "git_commit": "be6a84e56ae791a0284b368ad461e43bba4f379e-dirty",
   "script": "scripts/56_shortcut_battery.py",
   "inputs": {
     "exhibits": "/Users/sandeep/Sandeep/Projects/cs441-proj/cs441-project-safedocument/data/processed/paragraphs_exhibits.parquet",

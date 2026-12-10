@@ -11,6 +11,107 @@ on but cheap to change · `OPEN` needs a human.
 
 ## RULED
 
+### R-38. RE-AUDIT: the fixes needed fixing, and one broke the graded deliverable
+*2026-12-09. An adversarial re-audit of the same day's fix pass, commissioned
+because one earlier "fix" had demonstrably introduced a new bug.*
+
+**The pattern repeated three times: a correct edit applied to one of several
+paths.**
+
+1. **`60_demo.py` — CRITICAL, mine.** Two of `load_model`'s three return paths
+   were changed to 3-tuples; the keyword fallback still returned two, so
+   `main`'s unpack raised `ValueError` **on exactly the branch a fresh clone
+   takes** — `models/` is gitignored and the README documents that fallback as
+   the out-of-the-box behaviour. A grader cloning and running the demo would
+   have got a traceback. Fixed; verified against a simulated fresh clone.
+2. **`62_publish_label_manifests.py` — mine.** Deleting the dead `ucsf_header`
+   dict left the duplicated read/records/guard block above it, **with the
+   comment saying the problem was gone sitting between the two copies.**
+3. **`56_shortcut_battery.py` — mine.** The argparse help and the stderr
+   warning both promised the manifest records `--include-frozen-test`; the
+   code never wrote the key. Passing the flag was an **undisclosable act** —
+   the half of R-31's fix that mattered for the rule.
+
+**`58_annotator_structure.py`: two latent bugs and one published number.**
+`cohen_kappa` raised `ZeroDivisionError` whenever both annotators agreed on
+everything (`judge.py` guards the identical expression). And its hand-rolled
+one-line McNemar dropped the **mandatory `note`** that
+`safedoc.eval.significance` ships — its own docstring calls that note "part of
+the contract, not a comment".
+
+| | val_real |
+|---|---|
+| discordant pairs | 209, in **19 of 81 documents** |
+| concentration | **two documents carry 174 of 205 net pairs** |
+| published unclustered χ² | 201.08, **p = 1.2e-45** |
+| document-level randomization (the project's own primary method) | **p = 0.0003** |
+| document-level sign test | p = 0.0007 |
+
+**Anti-conservative by more than 40 orders of magnitude**, in the section the
+report calls its most useful finding. **The conclusion survives** — criterion
+shift rests on nesting (97.8%), one-directional share (99.0%) and κ/κ_max
+(96.6%), none of which assume independence — so the cost is a number and the
+gain is a demonstration of the discipline the report claims. The caveat now
+ships attached to the statistic.
+
+**Script 58 also read the frozen slice with no flag** — labels *and* aggregated
+`n_positive`/`prevalence` — while recording the slice only as a dict key.
+Scripts 65, 66, 67 and 69 implement the required pattern; the one script that
+actually read frozen rows did not, and it is mine. Now gated.
+
+**The frozen row is carried forward, not recomputed.** Gating script 58
+dropped `test_real_internal` from its table, which would have orphaned the
+report's κ 0.5076 / κ_max 0.5444 / 93.3%. The row is **restored from the
+committed artifact**, with the manifest recording that it came from the
+earlier undisclosed read and that recomputing it would repeat that read.
+`--include-frozen-test` regenerates it as a disclosed act; that is Sandeep's
+call, not mine.
+
+**Four stale ICC figures struck**, standing as current in three modules:
+`significance.py` and `metrics.py` both said "the current measurement is ICC
+0.278" — struck three times in this log as the wrong unit — and `tfidf_lr.py`
+said "our ICC is 0.5007", which `MORNING_BRIEF` records as also wrong. The
+current figures are ICC 0.026 on the matching unit and an **empirical design
+effect of 2.23**. One of those lines was last touched by the commit titled
+*"Strike seven stale figures left standing across docs and code"* — the sweep
+walked past it.
+
+---
+
+### R-39. OPEN DECISION: a one-line fix would improve the project's worst number
+*2026-12-09. Measured, not estimated; the baseline reproduces the published
+threshold 0.33780954 and the EDGAR count 1458/3576 bit-exactly.*
+
+`strip_redaction_placeholders` has **zero production callers**.
+`clean.py` **writes** `[REDACTED]` (0.00% of `text_raw` carries it; the
+cleaner creates it) and nothing removes it, so it reaches the vectoriser. In
+the shipped `tfidf_lr_real-only.joblib` the feature `word__redacted` ranks
+**30 of 40,149** at coefficient **+0.4717**, and all 13 "redact" features are
+positive.
+
+| | threshold | AP | precision | **EDGAR false-alarm** |
+|---|---|---|---|---|
+| as shipped | 0.3378 | 0.414 | 0.216 | **0.408** |
+| one-line fix | 0.3544 | **0.462** | **0.336** | **0.349** |
+
+**+12.0 points of precision against the project's single failing target**, and
+the headline false-alarm rate falls 5.9 points. `word__redacted` drops from
+rank 30 to rank 30,250 with a negative coefficient.
+
+**Why it is a decision and not a fix:** it requires re-running
+`55_training_mix.py`, which moves every published operating point, and session
+13's fine-tune run is live on that file.
+
+**A finding that stands regardless of the decision.** The token's label-lift
+**reverses by corpus**: 4.58x positive in exhibits (P(1|token) 0.586 against
+0.128), **0.28x in UCSF** (0.030 against 0.108). It is not a confidentiality
+cue — it is a **source-identity cue**, which is worse, because it lets the
+model infer which corpus a paragraph came from. That belongs in the
+limitations whether or not the fix is applied.
+
+---
+
+
 ### R-36. AUDIT: four defects in code that nothing had ever exercised
 *2026-12-09. External audit, each verified by executing the code rather than
 reading it. Repairs in `scripts/70_fix_judge_agrees.py`,

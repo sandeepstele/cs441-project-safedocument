@@ -67,7 +67,24 @@ from safedoc import schema  # noqa: E402
 from safedoc.config import INTERIM, MANIFESTS, PROCESSED  # noqa: E402
 from safedoc.eval.report import save_table  # noqa: E402
 
-SLICES = ("test_real_internal", "val_real")
+#: Default slice. Validation only, because it is not frozen.
+DEFAULT_SLICES = ("val_real",)
+
+#: Added only under `--include-frozen-test`.
+FROZEN_SLICE = "test_real_internal"
+
+#: Kept for callers that imported this before the flag existed.
+SLICES = (FROZEN_SLICE, "val_real")
+
+# why: THIS SCRIPT READ THE FROZEN SLICE WITH NO FLAG AND NO DISCLOSURE. It
+# reads labels_test_real_internal_llm_{a,b}.jsonl AND aggregates the frozen
+# parquet's n_positive and prevalence, and its manifest recorded
+# "test_real_internal" only as a dict key -- no breach marker anywhere.
+# CLAUDE.md: "'Read' has no size threshold ... if a script touches those rows
+# for any purpose, it needs an explicit flag that records the fact in its
+# manifest." Scripts 65, 66, 67 and 69 implement that pattern; this one, which
+# is the script that actually reads frozen rows, did not. It is also mine.
+# Found by an external audit, 2026-12-09.
 
 
 def structure(a: pd.Series, b: pd.Series) -> dict:
@@ -194,10 +211,22 @@ def tiebreak_lean(merged: pd.DataFrame, tb: pd.DataFrame) -> dict:
 def main() -> int:
     """Compute the structure statistics for every slice and write them out."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.parse_args()
+    parser.add_argument(
+        "--include-frozen-test", action="store_true",
+        help=("also compute structure for the frozen test_real_internal slice. "
+              "CLAUDE.md forbids reading it; passing this is a disclosable act "
+              "and the manifest records it."))
+    args = parser.parse_args()
+
+    slices = list(DEFAULT_SLICES)
+    if args.include_frozen_test:
+        slices.insert(0, FROZEN_SLICE)
+        print(f"WARNING: reading the FROZEN slice {FROZEN_SLICE!r}. CLAUDE.md "
+              "forbids this; the manifest records it and anywhere these figures "
+              "are used must disclose it.", file=sys.stderr)
 
     rows, verdicts = [], {}
-    for sl in SLICES:
+    for sl in slices:
         a_path = INTERIM / f"labels_{sl}_llm_a.jsonl"
         b_path = INTERIM / f"labels_{sl}_llm_b.jsonl"
         if not (a_path.exists() and b_path.exists()):
