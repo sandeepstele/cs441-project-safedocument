@@ -264,6 +264,53 @@ ten, to 4.2%** [0.026, 0.059] — and the internal table ranks that arm *lower*:
 A reader with only the frozen internal table picks the arm that is ten times
 worse at the actual task. That is what this report is about.
 
+#### The obvious alternative explanation, tested and rejected
+
+A 40.8% flag rate on a new document genre invites a deflationary reading: the
+model never learned paragraphs at all, it learned to recognise *documents*,
+and a whole unfamiliar genre therefore trips it wholesale. That reading would
+make the result a statement about domain shift rather than about false
+alarms, and it is plausible on independent grounds — **85-89% of documents in
+our own corpus carry a single label throughout** (limitation 15), so a
+document-level shortcut is available and would score well.
+
+We tested it. For each arm we computed the observed standard deviation of the
+per-document flag rate across the 36 filings, divided by the standard
+deviation expected if flagging were independent Bernoulli within each
+document. A ratio of 1.0 means paragraph-level decisions; a large ratio means
+whole documents move together.
+
+| arm | flag rate | dispersion ratio | filings silent | mixed | saturated |
+|---|---|---|---|---|---|
+| **tfidf+lr real-only (selected)** | 0.408 | **1.53** | 0.028 | **0.972** | **0.000** |
+| tfidf+lr real+edgar | 0.042 | **1.05** | **0.472** | 0.528 | 0.000 |
+| tfidf+lr mixed | 0.767 | 2.00 | 0.028 | 0.972 | 0.000 |
+| embed+mlp real-only | 0.806 | **2.67** | 0.028 | 0.889 | 0.083 |
+| embed+mlp mixed | 0.824 | 2.15 | 0.028 | 0.972 | 0.000 |
+| keyword-rule | 0.010 | 0.81 | 0.694 | 0.306 | 0.000 |
+
+**The deflationary reading fails for the served arm.** It flags two paragraphs
+in five, scattered across 97.2% of filings, at a dispersion ratio of 1.53 —
+and **not one filing is flagged wholesale.** That is not a model recognising a
+genre. It is a genuine per-paragraph false-alarm rate, firing inside almost
+every document it reads. R-19 therefore stands on its own mechanism.
+
+Two subsidiary findings fall out of the same table, and both matter more than
+the test that produced them:
+
+**The document-recognition failure is real, but it lives in the embedding
+family.** `embed+mlp` arms disperse at 2.15-2.67, with the real-only arm
+saturating 8.3% of filings outright. So the shortcut we hypothesised exists
+in this project — just not in the arm we selected. Anyone reusing the
+embedding arm should know that.
+
+**The fix changes the character of the errors, not merely their count.** The
+`real+edgar` arm disperses at 1.05 and leaves **47.2% of filings entirely
+silent**, against 2.8% for the selected arm. A filter that is quiet on half
+the documents it sees is qualitatively different from one that fires in all
+of them, and the internal table — which ranks this arm *lower* — cannot see
+that difference either.
+
 Three things must be said precisely about it. The exploratory arm is
 **exploratory**: it arrived after the test set was unblinded, it is outside the
 pre-declared family, and its comparisons carry no significance claim. The
@@ -831,6 +878,20 @@ would be a red flag** for construct collapse.
    length-only baseline's AP of 0.532 is not evidence that length is a useful
    paragraph feature so much as that the slice's document composition is
    partly recoverable from length.
+17. **The published `embed+mlp` arm has been truncating at 256 tokens all
+   along, and that was never measured.** `embed_mlp.encode` calls
+   SentenceTransformer, whose config sets `max_seq_length` 256 for
+   MiniLM-L6 — the length the checkpoint was distilled at, below the 512 its
+   position embeddings allow. So every embedding number in this report was
+   computed on paragraphs cut at 256 wordpieces, with no windowing and no
+   mitigation. **Every truncation caveat we raise about the fine-tuned arms
+   applies to this already-reported arm, where it is unmeasured.** It
+   compounds with limitation 13: paragraphs exceeding the window are 0.617
+   positive against 0.260 for the rest, so the truncation is confounded with
+   the label and the loss is biased against the positive class rather than
+   merely lossy. It is also the family that shows document-level clustering
+   (dispersion 2.15-2.67), and we have not established whether the two are
+   related.
 16. **No negative corpus reaches the real long tail** (R-27). Companies House
    is well matched at the median (25 words against real exhibits' 28, versus
    EDGAR's 58) but its p90 is 67, while 84% of real positives exceed 91
