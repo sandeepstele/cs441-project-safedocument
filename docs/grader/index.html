@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SafeDocument grading guide</title>
+<meta name="claude:search" content="A grading guide for SafeDocument, a CS 441 final project that scores paragraphs of business prose for confidentiality. It gives a grader the submission links, the headline measurements with confidence intervals, a tickable checklist, the commands to reproduce the results, and a plain list of what the project did not do. Laid out as a single-column technical report landing page with tables and copyable shell commands.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout: one column, report-width prose with full-bleed tables; stacks at phone width. */
+:root{
+  --paper:#f7f6f3;
+  --card:#fffefc;
+  --ink:#1c1f26;
+  --ink-soft:#5a6070;
+  --rule:#ddd9d0;
+  --accent:#8c3626;        /* oxide red, the colour of a confidentiality stamp */
+  --accent-soft:#f3e4e0;
+  --ok:#2f6b4f;
+  --wait:#8a6420;
+  --gap:#9c3030;
+  --mono-bg:#efece6;
+  --display:"Source Serif 4",Georgia,"Times New Roman",serif;
+  --body:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#15171c;
+    --card:#1c1f26;
+    --ink:#e8e6e1;
+    --ink-soft:#a0a4b0;
+    --rule:#31353f;
+    --accent:#e08270;
+    --accent-soft:#2f2220;
+    --ok:#6fbc93;
+    --wait:#d9ab5c;
+    --gap:#e2807c;
+    --mono-bg:#23262e;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#15171c;
+  --card:#1c1f26;
+  --ink:#e8e6e1;
+  --ink-soft:#a0a4b0;
+  --rule:#31353f;
+  --accent:#e08270;
+  --accent-soft:#2f2220;
+  --ok:#6fbc93;
+  --wait:#d9ab5c;
+  --gap:#e2807c;
+  --mono-bg:#23262e;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--paper);color:var(--ink);
+  font-family:var(--body);font-size:16px;line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:860px;margin:0 auto;padding:32px 20px 80px}
+p,li{max-width:68ch}
+h1,h2,h3{text-wrap:balance;font-family:var(--display);line-height:1.2;margin:0}
+h1{font-size:2.1rem;font-weight:600;letter-spacing:-.01em}
+h2{font-size:1.4rem;font-weight:600;margin:48px 0 4px}
+h3{font-size:1.07rem;font-weight:600;margin:28px 0 4px;font-family:var(--body)}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font-family:var(--mono);font-size:.875em;background:var(--mono-bg);padding:1px 5px;border-radius:3px}
+small{color:var(--ink-soft);font-size:.85rem}
+
+/* masthead */
+header{border-bottom:2px solid var(--ink);padding-bottom:20px}
+.eyebrow{font-family:var(--mono);font-size:.72rem;letter-spacing:.09em;text-transform:uppercase;color:var(--accent);margin:0 0 10px}
+.sub{font-size:1.06rem;color:var(--ink-soft);margin:10px 0 0;max-width:62ch}
+.facts{display:flex;flex-wrap:wrap;gap:6px 28px;margin-top:18px;font-size:.87rem}
+.facts div{display:flex;flex-direction:column}
+.facts dt{font-family:var(--mono);font-size:.7rem;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-soft)}
+.facts dd{margin:1px 0 0;font-weight:500;font-variant-numeric:tabular-nums}
+
+.lede{font-family:var(--display);font-size:1.12rem;border-left:3px solid var(--accent);background:var(--accent-soft);padding:14px 18px;margin:32px 0 0;border-radius:0 4px 4px 0}
+.lede p{margin:0;max-width:62ch}
+
+/* link cards */
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:16px}
+.link{background:var(--card);border:1px solid var(--rule);border-radius:6px;padding:14px 16px;display:flex;flex-direction:column;gap:3px}
+.link .what{font-weight:600;font-size:.95rem}
+.link .where{font-size:.84rem;word-break:break-word}
+.link .where.missing{color:var(--gap);font-weight:500}
+.pill{align-self:flex-start;font-family:var(--mono);font-size:.66rem;letter-spacing:.07em;text-transform:uppercase;padding:2px 7px;border-radius:99px;margin-bottom:4px}
+.pill.ready{background:var(--ok);color:var(--card)}
+.pill.todo{background:var(--gap);color:var(--card)}
+
+/* tables */
+.scroll{overflow-x:auto;margin-top:14px;border:1px solid var(--rule);border-radius:6px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{padding:9px 13px;text-align:left;border-bottom:1px solid var(--rule);white-space:nowrap}
+thead th{font-family:var(--mono);font-size:.7rem;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-soft);background:var(--mono-bg);font-weight:500}
+tbody tr:last-child td{border-bottom:none}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.headline{background:var(--accent-soft)}
+tr.headline td{font-weight:600}
+td.name{white-space:normal;min-width:190px}
+.ci{color:var(--ink-soft);font-size:.82em;font-variant-numeric:tabular-nums}
+caption{caption-side:bottom;text-align:left;padding:10px 13px;font-size:.82rem;color:var(--ink-soft);line-height:1.5}
+
+/* commands */
+.cmd{position:relative;background:var(--mono-bg);border:1px solid var(--rule);border-radius:6px;padding:12px 56px 12px 14px;margin-top:10px}
+.cmd pre{margin:0;font-family:var(--mono);font-size:.82rem;line-height:1.7;overflow-x:auto;white-space:pre}
+.cmd button{position:absolute;top:8px;right:8px;font-family:var(--mono);font-size:.68rem;letter-spacing:.05em;text-transform:uppercase;background:var(--card);color:var(--ink-soft);border:1px solid var(--rule);border-radius:4px;padding:4px 8px;cursor:pointer}
+.cmd button:hover{color:var(--accent);border-color:var(--accent)}
+
+/* checklist */
+.check{list-style:none;padding:0;margin:14px 0 0;max-width:none}
+.check li{display:flex;gap:11px;align-items:flex-start;padding:10px 13px;border:1px solid var(--rule);border-radius:6px;background:var(--card);margin-bottom:8px;max-width:none}
+.check input{margin:3px 0 0;width:17px;height:17px;accent-color:var(--accent);flex:none;cursor:pointer}
+.check label{cursor:pointer;font-size:.93rem}
+.check .note{display:block;color:var(--ink-soft);font-size:.83rem;margin-top:2px}
+.check input:checked + label{color:var(--ink-soft);text-decoration:line-through}
+
+/* disclosure list */
+.disc{list-style:none;padding:0;margin:14px 0 0}
+.disc li{border-left:3px solid var(--rule);padding:2px 0 2px 14px;margin-bottom:14px}
+.disc b{font-weight:600}
+
+.tag{font-family:var(--mono);font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;padding:2px 6px;border-radius:3px;background:var(--mono-bg);color:var(--ink-soft);margin-left:6px;white-space:nowrap}
+footer{margin-top:64px;padding-top:20px;border-top:1px solid var(--rule);font-size:.84rem;color:var(--ink-soft)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media (max-width:460px){h1{font-size:1.7rem}.wrap{padding:24px 16px 60px}th,td{padding:8px 10px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <p class="eyebrow">CS 441 &middot; Final project &middot; Grading guide</p>
+  <h1>SafeDocument</h1>
+  <p class="sub">Paragraph-level confidentiality detection: given a paragraph of business prose, decide whether it discloses something an organization would not have released.</p>
+  <dl class="facts">
+    <div><dt>Due</dt><dd>13 Dec 2026, 23:59</dd></div>
+    <div><dt>Test slice</dt><dd>1,100 paragraphs / 242 docs</dd></div>
+    <div><dt>Prevalence</dt><dd>0.342</dd></div>
+    <div><dt>Headline model</dt><dd>TF-IDF + logistic regression</dd></div>
+  </dl>
+</header>
+
+<div class="lede">
+  <p>If you read one thing, read &sect;4 of the report. The contribution of this project is the evaluation, not the classifier: the headline model is a linear baseline, and the work went into measuring what it does on prose it was never trained on.</p>
+</div>
+
+<h2>1. Where everything is</h2>
+<div class="links">
+  <div class="link">
+    <span class="pill todo">Add link</span>
+    <span class="what">Report (PDF)</span>
+    <span class="where missing">Not yet assembled &mdash; paste the URL or Gradescope submission here</span>
+  </div>
+  <div class="link">
+    <span class="pill todo">Add link</span>
+    <span class="what">Video, 5&ndash;6 min</span>
+    <span class="where missing">Not yet recorded &mdash; must be publicly viewable</span>
+  </div>
+  <div class="link">
+    <span class="pill ready">Ready</span>
+    <span class="what">Code</span>
+    <span class="where"><a href="https://github.com/sandeepstele/cs441-project-safedocument">github.com/sandeepstele/cs441-project-safedocument</a></span>
+  </div>
+  <div class="link">
+    <span class="pill ready">Ready</span>
+    <span class="what">Data</span>
+    <span class="where"><code>docs/DATA_STATEMENT.md</code> and the numbered fetch scripts. The corpus itself is not redistributed.</span>
+  </div>
+</div>
+<p><small>The corpus contains real employees' names and contact details, so no bulk text is published. What ships is document IDs, paragraph offsets, labels and the download scripts, which is enough to rebuild it.</small></p>
+
+<h2>2. What the model does</h2>
+<p>A paragraph goes in; a confidentiality score comes out; a threshold fixed on validation data turns the score into a flag. The intended use is a reviewer's triage queue, so recall matters more than precision &mdash; a missed disclosure is worse than a paragraph a human glances at and clears. The reported operating point is chosen for F<sub>2</sub>, which weights recall twice as heavily as precision.</p>
+<p>Three model families were fitted: TF-IDF features with logistic regression, a frozen MiniLM-L6 sentence encoder with a seed-averaged MLP head, and an end-to-end fine-tuned MiniLM-L6. Training data was 590 real paragraphs from 40 court exhibits (93 positive) plus 4,053 generated synthetic paragraphs.</p>
+
+<h2>3. The results</h2>
+<p>Every number below is at a threshold fixed on a validation half and never refitted on the test set. All rows are the same 1,100-paragraph held-out slice.</p>
+<div class="scroll">
+<table>
+  <caption>Produced by <code>scripts/55_training_mix.py</code>, run 2026-12-10 at commit <code>593e31d</code> with a clean tree. AP is average precision.</caption>
+  <thead><tr><th>Model</th><th>Precision</th><th>Recall</th><th>F<sub>2</sub></th><th>AP</th><th>ROC-AUC</th></tr></thead>
+  <tbody>
+    <tr class="headline"><td class="name">TF-IDF + logistic regression <span class="tag">headline</span></td><td class="num">0.484</td><td class="num">0.862</td><td class="num">0.746</td><td class="num">0.720</td><td class="num">0.799</td></tr>
+    <tr><td class="name">Frozen MiniLM + MLP</td><td class="num">0.377</td><td class="num">0.987</td><td class="num">0.746</td><td class="num">0.698</td><td class="num">0.806</td></tr>
+    <tr><td class="name">Fine-tuned MiniLM <span class="tag">exploratory</span></td><td class="num">0.355</td><td class="num">0.995</td><td class="num">0.731</td><td class="num">0.779</td><td class="num">0.837</td></tr>
+    <tr><td class="name">Keyword rule <span class="tag">baseline</span></td><td class="num">0.731</td><td class="num">0.231</td><td class="num">0.268</td><td class="num">0.439</td><td class="num">0.594</td></tr>
+    <tr><td class="name">Paragraph length only <span class="tag">baseline</span></td><td class="num">0.492</td><td class="num">0.753</td><td class="num">0.681</td><td class="num">0.531</td><td class="num">0.730</td></tr>
+  </tbody>
+</table>
+</div>
+<p>Two things in that table are worth a grader's attention, and both are discussed in the report rather than buried. The fine-tuned encoder has the best average precision of anything fitted, but it was declared exploratory before the results were seen and is therefore excluded from the headline &mdash; promoting it after watching it win is the thing the declaration exists to prevent. And a length-only classifier reaches 0.531 average precision, which is the honest floor any real model has to clear.</p>
+
+<h3>The measurement that matters more</h3>
+<p>Accuracy on a labelled test set says little about a confidentiality detector, because the deployment population is overwhelmingly ordinary prose. So the same frozen thresholds were pointed at text whose true positive rate is zero. Every flag here is a false alarm.</p>
+<div class="scroll">
+<table>
+  <caption>Intervals resample companies, then sections within them, because three sections of one filing are not independent observations. On 12 outer clusters these are the right comparison rather than precise bounds.</caption>
+  <thead><tr><th>Model</th><th>Flags on 3,576 SEC filing paragraphs</th><th>Flags on 518 internal memo paragraphs</th></tr></thead>
+  <tbody>
+    <tr class="headline"><td class="name">TF-IDF + logistic regression</td><td class="num">0.349 <span class="ci">[0.284, 0.405]</span></td><td class="num">0.137 <span class="ci">[0.109, 0.167]</span></td></tr>
+    <tr><td class="name">Paragraph length only</td><td class="num">0.681 <span class="ci">[0.633, 0.730]</span></td><td class="num">&mdash;</td></tr>
+    <tr><td class="name">Keyword rule</td><td class="num">0.010 <span class="ci">[0.005, 0.017]</span></td><td class="num">&mdash;</td></tr>
+  </tbody>
+</table>
+</div>
+<p>The headline model flags about a third of public company filings that disclose nothing confidential. That is the project's central negative finding, and the report leads with it rather than defending it. The second column holds register constant &mdash; those 518 paragraphs are internal memos that two independent annotators both called negative &mdash; and the gap between the two columns separates "flags public prose" from "flags formal filing prose."</p>
+
+<h2>4. Reproducing it</h2>
+<p>Python 3.12. The lock file is the environment that produced the published tables; the floating requirements file will not reproduce them.</p>
+<div class="cmd"><button type="button" data-copy="setup">Copy</button><pre id="setup">git clone https://github.com/sandeepstele/cs441-project-safedocument
+cd cs441-project-safedocument
+uv venv --python 3.12 .venv
+uv pip install -r requirements-lock.txt
+.venv/bin/python -m pytest -q</pre></div>
+<p>The experiment scripts are numbered and run in order; each is idempotent and skips work already on disk. To regenerate the headline tables from an already-built corpus:</p>
+<div class="cmd"><button type="button" data-copy="exp">Copy</button><pre id="exp">.venv/bin/python scripts/55_training_mix.py       # headline arms, significance, sensitivity
+.venv/bin/python scripts/56_shortcut_battery.py   # source probe and crippled baselines
+.venv/bin/python scripts/58_annotator_structure.py # annotator agreement against its ceiling
+.venv/bin/python scripts/60_demo.py              # local scoring UI</pre></div>
+<p><small>A fresh clone cannot demo without training first: fitted weights are deliberately not committed. Rebuilding the corpus from scratch needs API credentials for the annotation pipeline and an SEC identity string for the filings; both are documented in the data statement. <code>scripts/50_train_evaluate.py</code> is superseded and should not be run &mdash; every reported number comes from script 55.</small></p>
+
+<h2>5. Grading checklist</h2>
+<p>Ticks are saved in this browser only, so you can close the page and come back.</p>
+<ul class="check" id="checklist">
+  <li><input type="checkbox" id="c1"><label for="c1">Problem and motivation<span class="note">Report &sect;1. Why paragraph-level and not document-level.</span></label></li>
+  <li><input type="checkbox" id="c2"><label for="c2">ML formulation<span class="note">Report &sect;2. Binary classification under heavy class imbalance, with the threshold treated as a separate calibration problem.</span></label></li>
+  <li><input type="checkbox" id="c3"><label for="c3">Data design and labelling<span class="note">Report &sect;3 and <code>docs/DATA_STATEMENT.md</code>. Four sources, grouped splits by document, synthetic data generated under two labelling rules.</span></label></li>
+  <li><input type="checkbox" id="c4"><label for="c4">Experiments and results<span class="note">Report &sect;4, subsections 4.1&ndash;4.12, each with its conclusion stated in the roadmap table at the top.</span></label></li>
+  <li><input type="checkbox" id="c5"><label for="c5">Limitations<span class="note">Report &sect;5, twenty-seven numbered limitations.</span></label></li>
+  <li><input type="checkbox" id="c6"><label for="c6">Conclusions<span class="note">Report &sect;6.</span></label></li>
+  <li><input type="checkbox" id="c7"><label for="c7">Code link reachable<span class="note">Section 1 of this page.</span></label></li>
+  <li><input type="checkbox" id="c8"><label for="c8">Video watched<span class="note">5&ndash;6 minutes, made by the team.</span></label></li>
+  <li><input type="checkbox" id="c9"><label for="c9">Contributions and group attribution<span class="note">Report front matter, member names and NetIDs.</span></label></li>
+</ul>
+
+<h2>6. What this project did not do</h2>
+<p>These are stated here because a grader should not have to find them, and because several of them changed what the project was allowed to claim.</p>
+<ul class="disc">
+  <li><b>No human adjudicated any label.</b> The gold labels on the real slices are LLM-produced end to end, with two first-pass annotators and a model tie-break. A blind human reliability sample was drawn but never filled in, so there is no human agreement figure. The agreement coefficient the report quotes is machine&ndash;machine and is labelled as such.</li>
+  <li><b>The annotator disagreement is a threshold difference, not noise.</b> Cohen's &kappa; of 0.508 reaches 93.3% of the maximum attainable given the two annotators' marginals, and 96.3% of disagreements run in one direction. One annotator's positive set is nearly a subset of the other's: they agree on ranking and differ on where to cut.</li>
+  <li><b>The real training data is concentrated.</b> Three exhibits contribute 512 of the 590 real training paragraphs, and 22 exhibits identified as email contribute 31 between them. Document count, not paragraph count, is the binding constraint.</li>
+  <li><b>One comparison was withdrawn after it was published.</b> A precision comparison between training arms had its threshold fitted on frozen test labels, which pinned the recall of all eight arms to the same value by construction. The finding was retracted rather than repaired, and the decision log keeps the withdrawal.</li>
+  <li><b>Nothing is claimed about an achievable precision ceiling from annotator agreement.</b> No such result exists, and the opposite has been argued in the literature. The ceiling argument in &sect;4.12 rests on the prevalence identity instead.</li>
+</ul>
+
+<h2>7. Who did what</h2>
+<p class="where missing">Member names, NetIDs and the contributions table are in the report front matter and still to be filled in by the team.</p>
+
+<footer>
+  <p>Figures on this page come from <code>results/tables/</code> at commit <code>593e31d</code>, run 2026-12-10 02:05. Every number in the report is traceable to the script and commit that produced it; where a figure was superseded, the old one is struck rather than deleted.</p>
+</footer>
+
+</div>
+<script>
+(function(){
+  "use strict";
+
+  // Copy buttons. Clipboard access can be refused in a sandboxed frame, so the
+  // button reports what actually happened rather than assuming success.
+  document.querySelectorAll(".cmd button").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var pre = document.getElementById(btn.getAttribute("data-copy"));
+      if(!pre) return;
+      var done = function(msg){
+        var was = btn.textContent;
+        btn.textContent = msg;
+        setTimeout(function(){ btn.textContent = was; }, 1600);
+      };
+      try{
+        navigator.clipboard.writeText(pre.textContent).then(
+          function(){ done("Copied"); },
+          function(){ done("Select it"); }
+        );
+      }catch(e){ done("Select it"); }
+    });
+  });
+
+  // Checklist ticks, in this browser only. Storage can throw in a sandboxed
+  // frame or private window, so every access is guarded and the page renders
+  // correctly with no storage at all.
+  var KEY = "safedoc-grader-checks";
+  var boxes = Array.prototype.slice.call(
+    document.querySelectorAll("#checklist input[type=checkbox]")
+  );
+
+  var saved = {};
+  try{
+    saved = JSON.parse(localStorage.getItem(KEY) || "{}") || {};
+  }catch(e){ saved = {}; }
+
+  boxes.forEach(function(box){
+    if(saved[box.id]) box.checked = true;
+    box.addEventListener("change", function(){
+      var state = {};
+      boxes.forEach(function(b){ if(b.checked) state[b.id] = 1; });
+      try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
+    });
+  });
+})();
+</script>
+</body>
+</html>
