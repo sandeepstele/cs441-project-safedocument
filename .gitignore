@@ -75,3 +75,7 @@ research_notes/
 # `models/` that excluded src/safedoc/models/ from 56 commits; it was made
 # again one rule-group later. Found by an external audit, 2026-12-09.
 /reports/
+
+# Generated labelling pages embed paragraph text; the committed
+# tools/label.html does not. See tools/make_label_page.py.
+tools/local/**

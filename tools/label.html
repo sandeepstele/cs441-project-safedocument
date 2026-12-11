@@ -133,7 +133,15 @@ blockquote p{margin:0}
     <p><b>Do not discuss any paragraph with the other labeller</b> until you have both exported. Comparing notes destroys the independence that makes the number meaningful, and the sample cannot be redrawn.</p>
   </div>
 
-  <div class="panel">
+  <div class="panel hide" id="readyPanel">
+    <div class="field">
+      <label>Your sample is already loaded</label>
+      <p class="help" id="readyWhat">&mdash;</p>
+    </div>
+    <button class="go" id="startBaked">Start labelling</button>
+  </div>
+
+  <div class="panel" id="pickPanel">
     <div class="field">
       <label for="file">1. Choose the sample file</label>
       <p class="help">It is <code>data/interim/RELIABILITY_SAMPLE_test_real_internal.csv</code> in the repository. It holds no model labels, by design.</p>
@@ -272,6 +280,19 @@ blockquote p{margin:0}
     ["deal_terms","Deal terms"]
   ];
 
+  /* ---------- baked-in sample, if this copy was generated ----------
+     tools/make_label_page.py replaces the two markers below with the sample
+     and the labeller number, writing a ready-to-label page into the ignored
+     tools/local/ folder. When they are still null this file is the generic
+     copy in git, which asks for the CSV instead.
+
+     The real sample is never baked into the committed file: its paragraphs
+     are exhibit text carrying real names and contact details, which CLAUDE.md
+     keeps out of the repository. */
+  var BAKED = /*__SAMPLE_DATA__*/null;
+  var BAKED_PERSON = /*__PERSON__*/"";
+  var BAKED_LABEL = /*__SOURCE_LABEL__*/"";
+
   var rows = [];      // {para_id, doc_id, text}
   var answers = {};   // para_id -> {label:"0"|"1"|"", category:""}
   var idx = 0;
@@ -375,12 +396,14 @@ blockquote p{margin:0}
     r.readAsText(f);
   });
 
-  $("start").addEventListener("click", function(){
-    if(!pending) return;
-    rows = pending.rows;
-    fileName = pending.name;
-    var picked = document.querySelector("input[name=who]:checked");
-    person = picked ? picked.value : "1";
+  /** Enter the labelling screen with a sample, whatever its source. */
+  function begin(newRows, newPerson, newName){
+    rows = newRows;
+    fileName = newName;
+    person = newPerson;
+    // why: the key carries both the sample name and the labeller number, so
+    // practising on the pilot can never overwrite a real pass, and two people
+    // sharing a laptop keep separate progress.
     storeKey = "safedoc-label:" + fileName + ":p" + person;
 
     answers = {}; idx = 0;
@@ -398,7 +421,26 @@ blockquote p{margin:0}
     $("setup").classList.add("hide");
     $("work").classList.remove("hide");
     render();
+  }
+
+  $("start").addEventListener("click", function(){
+    if(!pending) return;
+    var picked = document.querySelector("input[name=who]:checked");
+    begin(pending.rows, picked ? picked.value : "1", pending.name);
   });
+
+  // A generated copy knows its own sample and labeller, so it skips the
+  // picker entirely: open the file, press one button, start labelling.
+  if(BAKED && BAKED.length){
+    $("pickPanel").classList.add("hide");
+    $("readyPanel").classList.remove("hide");
+    $("readyWhat").textContent =
+      BAKED.length + " paragraphs from " + (BAKED_LABEL || "the sample") +
+      ", labelling as person " + BAKED_PERSON + ".";
+    $("startBaked").addEventListener("click", function(){
+      begin(BAKED, String(BAKED_PERSON), BAKED_LABEL || "baked");
+    });
+  }
 
   function buildCats(){
     var row = $("catsRow");
@@ -495,13 +537,20 @@ blockquote p{margin:0}
     $("work").classList.remove("hide");
     render();
   });
+  // The guideline is the same screen as setup, so going back to it has to
+  // leave a way forward whichever panel that copy of the page shows.
   $("guideBtn").addEventListener("click", function(){
     $("work").classList.add("hide");
     $("done").classList.add("hide");
     $("setup").classList.remove("hide");
-    $("start").textContent = "Back to labelling";
-    $("start").disabled = false;
-    pending = pending || {rows:rows, name:fileName};
+    if(BAKED && BAKED.length){
+      $("startBaked").textContent = "Back to labelling";
+    }else{
+      $("start").textContent = "Back to labelling";
+      $("start").disabled = false;
+      pending = pending || {rows:rows, name:fileName};
+    }
+    window.scrollTo(0, 0);
   });
 
   document.addEventListener("keydown", function(e){
