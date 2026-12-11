@@ -105,8 +105,15 @@ blockquote p{margin:0}
 .saved{font-size:.8rem;color:var(--ink-soft);text-align:center;margin-top:8px;min-height:1.1em}
 
 /* ---------- done screen ---------- */
-#done{max-width:620px;margin:0 auto;padding:50px 20px;text-align:center}
+#done{max-width:680px;margin:0 auto;padding:46px 20px 70px;text-align:center}
 #done .go{display:inline-block;margin-top:6px}
+.steps{text-align:left;margin-top:26px}
+.steps ol{padding-left:22px;margin:10px 0 0}
+.steps li{margin-bottom:12px}
+.cmdbox{position:relative;background:var(--mono-bg);border:1px solid var(--rule);border-radius:6px;padding:11px 54px 11px 13px;margin-top:8px}
+.cmdbox pre{margin:0;font-family:var(--mono);font-size:.78rem;line-height:1.75;overflow-x:auto;white-space:pre}
+.cmdbox button{position:absolute;top:7px;right:7px;font-family:var(--mono);font-size:.66rem;letter-spacing:.05em;text-transform:uppercase;background:var(--card);color:var(--ink-soft);border:1px solid var(--rule);border-radius:4px;padding:4px 8px;cursor:pointer}
+.cmdbox button:hover{color:var(--accent);border-color:var(--accent)}
 .tally{display:flex;gap:26px;justify-content:center;margin:20px 0 4px;font-variant-numeric:tabular-nums}
 .tally div{display:flex;flex-direction:column}
 .tally .n{font-size:1.7rem;font-weight:600}
@@ -135,10 +142,11 @@ blockquote p{margin:0}
 
     <div class="field">
       <label>2. Which labeller are you?</label>
-      <p class="help">This decides which column your answers are written into. You will not see the other person's answers.</p>
+      <p class="help">This decides which column your answers are written into, and the name of the file you export. You will never see another labeller's answers. Pick the number you agreed on and do not change it halfway.</p>
       <div class="radios">
         <label><input type="radio" name="who" value="1" checked> Person 1</label>
         <label><input type="radio" name="who" value="2"> Person 2</label>
+        <label><input type="radio" name="who" value="3"> Person 3</label>
       </div>
     </div>
 
@@ -228,8 +236,26 @@ blockquote p{margin:0}
     <div><span class="n" id="dNo">0</span><span class="t">Not</span></div>
     <div><span class="n" id="dSkip">0</span><span class="t">Skipped</span></div>
   </div>
-  <p class="lede">Export your file and hand it to whoever is computing the agreement. Do not open the other person's file.</p>
+  <p class="lede">Export your labels, then put them in the repository and push. Your file holds paragraph IDs and your answers &mdash; no document text &mdash; so it is safe to commit.</p>
   <button class="go" id="exportBtn2">Export my labels</button>
+
+  <div class="steps">
+    <h2>Getting them back to the team</h2>
+    <ol>
+      <li>The export lands in your downloads folder as <code id="fname">RELIABILITY_LABELS_person_1.csv</code>.</li>
+      <li>Move it into the repository and push. From the repository folder:
+        <div class="cmdbox">
+          <button type="button" id="copyCmd">Copy</button>
+          <pre id="cmdText"></pre>
+        </div>
+      </li>
+      <li>Tell the others you have pushed, but <b>not what you labelled</b>. If two of you compare answers before all the files are in, the agreement figure is no longer measuring anything.</li>
+    </ol>
+    <div class="warn">
+      <p><b>Never commit the sample file itself.</b> <code>RELIABILITY_SAMPLE_*.csv</code> contains the document text, which stays out of the repository. <code>data/interim/</code> is ignored by git precisely so this cannot happen by accident.</p>
+    </div>
+  </div>
+
   <p class="lede" style="margin-top:18px"><button type="button" id="backBtn" style="background:none;border:none;color:var(--accent);cursor:pointer;text-decoration:underline">Go back and review</button></p>
 </section>
 
@@ -444,6 +470,18 @@ blockquote p{margin:0}
       if(l === "1") y++; else if(l === "0") n++; else s++;
     });
     $("dYes").textContent = y; $("dNo").textContent = n; $("dSkip").textContent = s;
+
+    // The handoff commands name this labeller's own file, so nobody has to
+    // work out which number they are a second time.
+    var f = "RELIABILITY_LABELS_person_" + person + ".csv";
+    $("fname").textContent = f;
+    $("cmdText").textContent =
+      "mv ~/Downloads/" + f + " data/human_labels/\n" +
+      "git add data/human_labels/" + f + "\n" +
+      'git commit -m "Human reliability labels, person ' + person + '"\n' +
+      "git pull --rebase\n" +
+      "git push";
+
     $("work").classList.add("hide");
     $("done").classList.remove("hide");
   }
@@ -506,6 +544,22 @@ blockquote p{margin:0}
   }
   $("exportBtn").addEventListener("click", exportCSV);
   $("exportBtn2").addEventListener("click", exportCSV);
+
+  // Clipboard access can be refused, so the button says what happened rather
+  // than claiming success.
+  $("copyCmd").addEventListener("click", function(){
+    var btn = this, was = btn.textContent;
+    var done = function(msg){
+      btn.textContent = msg;
+      setTimeout(function(){ btn.textContent = was; }, 1600);
+    };
+    try{
+      navigator.clipboard.writeText($("cmdText").textContent).then(
+        function(){ done("Copied"); },
+        function(){ done("Select it"); }
+      );
+    }catch(e){ done("Select it"); }
+  });
 
   window.addEventListener("beforeunload", function(e){
     if(!rows.length) return;

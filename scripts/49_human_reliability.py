@@ -1,0 +1,278 @@
+"""Cohen's kappa between the human labellers: the ONLY reportable reliability figure.
+
+Produces:
+    results/tables/human_reliability.csv        full precision
+    results/tables/human_reliability.md         rounded, for the report
+    data/manifests/human_reliability.json       verdict + provenance
+
+Reads:
+    data/human_labels/RELIABILITY_LABELS_person_*.csv
+
+    One file per labeller, exported by `tools/label.html`. Each holds
+    `para_id`, `doc_id`, `label_person_N` and `category_person_N` and NO
+    document text, which is why they are safe to commit while the sample they
+    came from is not.
+
+Called by: a human, from the command line, once every labeller has pushed
+    their file. Nothing downstream imports it.
+
+Decisions baked in:
+
+*   `is_reliability=True` is passed to `agreement_report`, and this is the
+    only script in the repository that passes it. Script 45 and script 58
+    both pass False, because they compare two LLM annotators.
+    docs/labelling_guideline.md v1.1 section 5 is explicit that an LLM-LLM
+    kappa must never be reported as an inter-annotator coefficient, so the
+    distinction is enforced at the one place the flag is set.
+
+*   Every unordered pair of labellers is reported separately and they are NOT
+    pooled into one number. Two labellers give one kappa; three give three.
+    # why: pooling would average over pairs whose marginals differ, and the
+    # marginal difference is the finding the project already has on the LLM
+    # annotators (R-7: roughly 10% and 34% prevalence for the two of them).
+    # A pooled figure would hide the same structure in the humans.
+
+*   Fleiss' kappa is deliberately not computed for the three-labeller case.
+    # why: every figure the report cites from the literature is a Cohen's
+    # kappa over two coders (McDonald 2014 at 0.5525, Baron 2021 at 0.67,
+    # Pilan 2022 at 0.30). A Fleiss number would not be comparable to any of
+    # them, and comparability is the whole reason those citations are there.
+
+*   A paragraph counts only where BOTH labellers in the pair answered it.
+    Skips are dropped by `agreement_report`, so `n_paragraphs` is the overlap
+    and can be smaller than the sample. The table prints it so a shrunken
+    overlap is visible rather than silent.
+
+CONSTRAINT NOTE. This script reads the human-human reliability labels, which
+CLAUDE.md places off limits to casual reading, and its manifest records that
+fact in `read_human_reliability_sample`. The labels are the input it exists to
+consume; the restriction is on reading them ad hoc, not on the one script
+whose output is the reliability claim.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from datetime import UTC, datetime
+from itertools import combinations
+from pathlib import Path
+
+import pandas as pd
+
+# why: freeze_lib lives under tests/, not scripts/. Scripts 58 and 59 reach it
+# the same way, so the path insert is copied rather than invented.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
+
+from freeze_lib import git_commit  # noqa: E402
+
+from safedoc.config import MANIFESTS  # noqa: E402
+from safedoc.eval.report import save_table  # noqa: E402
+from safedoc.labeling.agreement import agreement_report  # noqa: E402
+
+#: Where `tools/label.html` exports are collected. Tracked by git, unlike
+#: data/interim, because these files carry labels and IDs but no text.
+LABEL_DIR = Path("data/human_labels")
+
+#: Matches the exporter's filename and captures the labeller number.
+FILE_PATTERN = re.compile(r"^RELIABILITY_LABELS_person_(\d+)\.csv$")
+
+#: The guideline's floor. Below this the kappa is reported with a loud note
+#: rather than withheld, because a wide interval is more informative than a
+#: missing row.
+# why: docs/labelling_guideline.md v1.1 section 5, "a random sample of at
+# least 50 paragraphs". scripts/45_agreement.py draws 60 to absorb paragraphs
+# that turn out unreadable without dropping under the floor.
+MINIMUM_OVERLAP = 50
+
+#: Fixed so the interval is reproducible. Matches the project default.
+SEED = 441
+
+#: Resamples for the document-level kappa interval.
+# why: 10,000 is what agreement_report defaults to and what script 45 used, so
+# the human interval is drawn the same way as every other interval reported.
+N_BOOTSTRAP = 10_000
+
+
+def discover(directory: Path) -> dict[str, Path]:
+    """Find one label file per labeller.
+
+    Args:
+        directory: Folder holding the exported CSVs.
+
+    Returns:
+        Labeller number (as a string) mapped to its file path, in numeric
+        order. Empty if the folder is missing or holds no matching file.
+    """
+    if not directory.is_dir():
+        return {}
+    found: dict[str, Path] = {}
+    for path in sorted(directory.iterdir()):
+        match = FILE_PATTERN.match(path.name)
+        if match:
+            found[match.group(1)] = path
+    return dict(sorted(found.items(), key=lambda kv: int(kv[0])))
+
+
+def load_one(path: Path, person: str) -> pd.DataFrame:
+    """Read one labeller's export and normalise its columns.
+
+    Args:
+        path: The CSV written by `tools/label.html`.
+        person: The labeller number, used to name the expected columns.
+
+    Returns:
+        A frame indexed by nothing, with `para_id`, `doc_id`, `label_<person>`
+        and `category_<person>`. Rows the labeller skipped keep a null label
+        and are dropped later by the pairwise merge.
+
+    Raises:
+        SystemExit: if a required column is absent, naming what was found, so
+            a hand-edited file fails loudly rather than producing a kappa over
+            the wrong column.
+    """
+    df = pd.read_csv(path, dtype=str)
+    label_col = f"label_person_{person}"
+    needed = ["para_id", "doc_id", label_col]
+    missing = [c for c in needed if c not in df.columns]
+    if missing:
+        raise SystemExit(
+            f"{path}: missing column(s) {missing}. Found {list(df.columns)}. "
+            "Export it again from tools/label.html rather than editing by hand."
+        )
+
+    out = pd.DataFrame({
+        "para_id": df["para_id"].astype(str),
+        "doc_id": df["doc_id"].astype(str),
+        # why: to_numeric with errors="coerce" turns a blank skip, and any
+        # stray text, into NaN. The pair merge then drops it. A silent
+        # astype(int) would raise on the blanks that the tool writes by design.
+        f"label_{person}": pd.to_numeric(df[label_col], errors="coerce"),
+    })
+    category_col = f"category_person_{person}"
+    if category_col in df.columns:
+        out[f"category_{person}"] = df[category_col].fillna("")
+    return out
+
+
+def pair_row(merged: pd.DataFrame, left: str, right: str) -> dict:
+    """Score one pair of labellers.
+
+    Args:
+        merged: Frame carrying `doc_id` and both labellers' label columns.
+        left: First labeller's number.
+        right: Second labeller's number.
+
+    Returns:
+        The dict `agreement_report` returns, with `below_minimum` added so a
+        thin overlap is visible in the table itself.
+    """
+    row = agreement_report(
+        merged,
+        col_a=f"label_{left}",
+        col_b=f"label_{right}",
+        doc_col="doc_id",
+        label_a=f"person {left}",
+        label_b=f"person {right}",
+        # why: THE flag. True here and nowhere else in the repository.
+        is_reliability=True,
+        n_bootstrap=N_BOOTSTRAP,
+        seed=SEED,
+    )
+    if "n_paragraphs" not in row:
+        # agreement_report returns {"n": 0, "note": ...} on an empty overlap,
+        # with a different key, so a caller reading n_paragraphs would KeyError.
+        raise SystemExit(
+            f"person {left} and person {right} have no paragraph both answered. "
+            "Check that both exports came from the same sample file."
+        )
+    row["below_minimum"] = bool(row["n_paragraphs"] < MINIMUM_OVERLAP)
+    return row
+
+
+def main() -> int:
+    """Compute and write the human reliability table.
+
+    Returns:
+        0 on success; 1 when fewer than two labellers have filed, which is not
+        an error so much as "not yet".
+    """
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dir", type=Path, default=LABEL_DIR,
+                        help="folder holding the exported label files")
+    args = parser.parse_args()
+
+    files = discover(args.dir)
+    if len(files) < 2:
+        print(f"found {len(files)} labeller file(s) in {args.dir}; need at least 2.")
+        print("Each labeller exports from tools/label.html and commits their own file.")
+        return 1
+
+    print(f"labellers found: {', '.join('person ' + p for p in files)}")
+
+    frames = [load_one(path, person) for person, path in files.items()]
+    merged = frames[0]
+    for frame in frames[1:]:
+        # why: an outer merge, not inner. Dropping a para_id here would hide a
+        # labeller who worked from a stale sample file; the pairwise scoring
+        # drops non-overlapping rows anyway, and n_paragraphs then shows it.
+        merged = merged.merge(frame.drop(columns=["doc_id"]), on="para_id", how="outer")
+    merged["doc_id"] = merged["doc_id"].fillna("unknown")
+
+    rows = [pair_row(merged, left, right) for left, right in combinations(files, 2)]
+    table = pd.DataFrame(rows)
+
+    save_table(
+        table, "human_reliability",
+        caption=(
+            "Cohen's kappa between human labellers on the blind reliability "
+            "sample, with a document-level bootstrap interval. Each pair is "
+            "reported separately and they are not pooled. This is the only "
+            "inter-annotator reliability figure in the project; the "
+            "machine-machine agreement in annotator_structure is a "
+            "consistency check and is not comparable to it."
+        ),
+    )
+
+    thin = [r["comparison"] for r in rows if r["below_minimum"]]
+    manifest = {
+        "script": "scripts/49_human_reliability.py",
+        "run_at": datetime.now(UTC).astimezone().isoformat(timespec="seconds"),
+        "git_commit": git_commit(),
+        "inputs": {person: str(path) for person, path in files.items()},
+        "n_labellers": len(files),
+        "n_pairs": len(rows),
+        "is_reliability_coefficient": True,
+        "minimum_overlap": MINIMUM_OVERLAP,
+        "pairs_below_minimum": thin,
+        "seed": SEED,
+        "n_bootstrap": N_BOOTSTRAP,
+        # why: CLAUDE.md requires any script touching the reliability labels
+        # to record the fact in its manifest, with no size threshold. This is
+        # that record. The read is the script's purpose, not an incidental.
+        "read_human_reliability_sample": True,
+        "read_human_reliability_sample_reason": (
+            "These labels are the input this script exists to consume; the "
+            "kappa it writes is the figure docs/labelling_guideline.md v1.1 "
+            "section 5 requires the report to quote."
+        ),
+        "guideline_version": "1.1",
+    }
+    out = MANIFESTS / "human_reliability.json"
+    out.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+
+    print()
+    print(table.to_string(index=False))
+    if thin:
+        print()
+        print(f"BELOW THE {MINIMUM_OVERLAP}-PARAGRAPH FLOOR: {', '.join(thin)}")
+        print("  Report the interval, and say in the limitations that the "
+              "sample fell under the guideline's minimum.")
+    print(f"\nprovenance -> {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
