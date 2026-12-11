@@ -1,6 +1,6 @@
 comparison,model_a,model_b,f2_a,f2_b,f2_difference,p_randomization,n_permutations,p_mcnemar_mid,n_discordant,note
-embedding_vs_tfidf,embed+mlp [real-only],tfidf+lr [real-only],0.7448938726471767,0.7594936708860758,-0.01459979823889912,0.4294,9999.0,2.75540829413391e-36,313.0,
-mixed_vs_synthetic_only_training,tfidf+lr [mixed],tfidf+lr [synthetic-only],0.7457264957264956,0.7350597609561753,0.010666734770320319,0.4877,9999.0,1.2904364501021492e-18,230.0,
-tfidf_vs_keyword_rule,tfidf+lr [real-only],keyword-rule,0.7594936708860758,0.2680221811460259,0.4914714897400499,0.0001,9999.0,0.00021296974374207666,605.0,
+embedding_vs_tfidf,embed+mlp [real-only],tfidf+lr [real-only],0.7455787781350482,0.7455131155085135,6.566262653473487e-05,0.9978,9999.0,1.2535239971684092e-34,349.0,
+mixed_vs_synthetic_only_training,tfidf+lr [mixed],tfidf+lr [synthetic-only],0.7444061962134252,0.7350597609561753,0.009346435257249874,0.5417,9999.0,1.3301130114857573e-20,240.0,
+tfidf_vs_keyword_rule,tfidf+lr [real-only],keyword-rule,0.7455131155085135,0.2680221811460259,0.47749093436248763,0.0001,9999.0,0.0014770007366360855,572.0,
 fusion_vs_best_single,,,,,,,,,,NOT RUN: fusion arm cut (U-4); enters the family at p = 1.0
 bge_small_vs_minilm,,,,,,,,,,NOT RUN: encoder swap cut (U-3); enters the family at p = 1.0

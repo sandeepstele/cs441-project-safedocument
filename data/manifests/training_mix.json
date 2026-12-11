@@ -1,6 +1,6 @@
 {
-  "run_at": "2026-12-09T16:15:27-06:00",
-  "git_commit": "6ba70ed6c118f1c67847b5c635a643e2b87d710c",
+  "run_at": "2026-12-10T02:05:20-06:00",
+  "git_commit": "593e31d57348020a7b0f5d1302fb6977aafe82b4",
   "code_paths": [
     "scripts/55_training_mix.py",
     "src/safedoc"
@@ -14,12 +14,51 @@
     "positive": 376,
     "freeze_hash": "6b0d128d0dc48e5d604916a9288de86f32b45af60c9d45625c77a5f85b7e7f62"
   },
+  "read_frozen_test_slice": true,
+  "read_frozen_test_slice_reason": "this script IS the reportable scoring pass over test_real_internal: every headline metric, interval and significance test is computed from those rows. The context-window exposure figures below (E-6) are derived from the same frames in one tokenizer pass and add no separate read.",
+  "context_window_exposure": {
+    "calibration": {
+      "rows": 283,
+      "clipped": 31,
+      "clipped_fraction": 0.10954063604240283,
+      "tokens_reaching_encoder_fraction": 0.1433455705121074,
+      "prevalence_clipped": 0.7419354838709677,
+      "prevalence_unclipped": 0.03571428571428571
+    },
+    "real_train": {
+      "rows": 590,
+      "clipped": 34,
+      "clipped_fraction": 0.0576271186440678,
+      "tokens_reaching_encoder_fraction": 0.3790364876002098,
+      "prevalence_clipped": 0.7647058823529411,
+      "prevalence_unclipped": 0.12050359712230216
+    },
+    "test_real_internal": {
+      "rows": 1100,
+      "clipped": 253,
+      "clipped_fraction": 0.23,
+      "tokens_reaching_encoder_fraction": 0.2891660535853569,
+      "prevalence_clipped": 0.616600790513834,
+      "prevalence_unclipped": 0.2597402597402597
+    },
+    "encoder_max_seq_length": 256
+  },
   "train_sizes": {
     "synthetic-only": 4053,
     "real-only": 590,
     "mixed": 4643,
     "real+edgar [exploratory]": 4886
   },
+  "real_train_fraction": 0.5,
+  "split_unit": "group (document), not row",
+  "train_calibration_rows": [
+    590,
+    283
+  ],
+  "train_calibration_groups": [
+    40,
+    41
+  ],
   "calibration_paragraphs": 283,
   "seed": 441,
   "encoder": "minilm",
@@ -32,25 +71,118 @@
     "all-negative": 0.5,
     "keyword-rule": 0.0001,
     "length-only": 39.0,
-    "tfidf+lr [synthetic-only]": 0.16956710800995636,
-    "embed+mlp [synthetic-only]": 0.00010281706854584629,
-    "tfidf+lr [real-only]": 0.33780954251462963,
-    "embed+mlp [real-only]": 0.3011022999882698,
-    "tfidf+lr [mixed]": 0.240637482794309,
-    "embed+mlp [mixed]": 0.04624292753636837,
-    "tfidf+lr [real+edgar [exploratory]]": 0.09644846758267553,
-    "embed+mlp [real+edgar [exploratory]]": 0.14839041978120804
+    "tfidf+lr [synthetic-only]": 0.16947271497395566,
+    "embed+mlp [synthetic-only]": 0.00010957414393487852,
+    "finetune+minilm [synthetic-only]": 0.0014890610352158546,
+    "finetune+minilm head256 [synthetic-only]": 0.001444369894452393,
+    "finetune+minilm headtail256 [synthetic-only]": 0.0014890610352158546,
+    "tfidf+lr [real-only]": 0.35444097043132294,
+    "embed+mlp [real-only]": 0.35549496352672577,
+    "finetune+minilm [real-only]": 0.0025334317120723425,
+    "finetune+minilm head256 [real-only]": 0.0025334317120723425,
+    "finetune+minilm headtail256 [real-only]": 0.0025334317120723425,
+    "tfidf+lr [mixed]": 0.24798301653043792,
+    "embed+mlp [mixed]": 0.04530689164996147,
+    "finetune+minilm [mixed]": 0.005399032436311245,
+    "finetune+minilm head256 [mixed]": 0.005399032436311245,
+    "finetune+minilm headtail256 [mixed]": 0.005399032436311245,
+    "tfidf+lr [real+edgar [exploratory]]": 0.09530905228891615,
+    "embed+mlp [real+edgar [exploratory]]": 0.09245738804340362,
+    "finetune+minilm [real+edgar [exploratory]]": 0.004759824342560023,
+    "finetune+minilm head256 [real+edgar [exploratory]]": 0.0047569374553859236,
+    "finetune+minilm headtail256 [real+edgar [exploratory]]": 0.004761830484494567
   },
   "best_arm_by_average_precision": "tfidf+lr [real-only]",
+  "best_arm_selected_among": "pre-declared families and arms only; exploratory arms are excluded from this choice because it drives the per-category, per-source and design-effect tables",
+  "redaction_placeholder_contract": {
+    "tfidf+lr": "stripped inside build_vectorizer, on BOTH the word and char sub-vectorisers (preprocessor=model_preprocessor); no call-site change",
+    "embed+mlp": "stripped inside embed_mlp.encode, above the cache key, so stripped and unstripped inputs never share a cache entry",
+    "finetune+minilm": "stripped in FineTunedEncoder.fit and in member_row_scores, so train and inference see the same distribution",
+    "length-only": "stripped before the word count; worth +0.0005 AUC, applied for uniformity of the control",
+    "keyword-rule": "no-op, measured: score delta exactly 0.0000 with the token leading, mid-string and doubled",
+    "all-positive / all-negative": "no text input",
+    "fusion": "moot; the arm has no caller (models/__init__.py)"
+  },
+  "finetune_family_run": true,
+  "finetune": {
+    "encoder": "minilm",
+    "max_length": 256,
+    "step_budget": 800,
+    "n_seeds": 5,
+    "is_smoke_test": false,
+    "batch_size": 16,
+    "inference": "whole paragraph in non-overlapping windows, max-pooled; truncN rows are the same weights scored head-truncated",
+    "status": "EXPLORATORY: added after the test set was unblinded, so outside the Holm family",
+    "per_arm": {
+      "synthetic-only": {
+        "train_rows": 4053,
+        "train_rows_clipped_fraction": 0.0,
+        "epochs": 4,
+        "steps_per_seed": 1016,
+        "final_epoch_loss_per_seed": [
+          0.0103,
+          0.0099,
+          0.0044,
+          0.0073,
+          0.0086
+        ]
+      },
+      "real-only": {
+        "train_rows": 590,
+        "train_rows_clipped_fraction": 0.0576271186440678,
+        "epochs": 22,
+        "steps_per_seed": 814,
+        "final_epoch_loss_per_seed": [
+          0.0055,
+          0.0045,
+          0.0039,
+          0.0036,
+          0.0064
+        ]
+      },
+      "mixed": {
+        "train_rows": 4643,
+        "train_rows_clipped_fraction": 0.007322851604566014,
+        "epochs": 3,
+        "steps_per_seed": 873,
+        "final_epoch_loss_per_seed": [
+          0.0938,
+          0.0911,
+          0.1181,
+          0.1015,
+          0.0861
+        ]
+      },
+      "real+edgar [exploratory]": {
+        "train_rows": 4886,
+        "train_rows_clipped_fraction": 0.06569791240278346,
+        "epochs": 3,
+        "steps_per_seed": 918,
+        "final_epoch_loss_per_seed": [
+          0.3124,
+          0.2288,
+          0.1638,
+          0.2353,
+          0.21
+        ]
+      }
+    }
+  },
   "tables_written": [
     "training_mix_results",
     "training_mix_intervals",
+    "finetune_seed_variance",
     "per_category_results",
     "per_category_intervals",
     "per_source_results",
+    "false_alarm_public",
+    "false_alarm_register_controlled",
+    "false_alarm_matched_recall",
+    "leakage_sensitivity",
+    "ap_difference_paired",
     "significance_tests",
     "holm_correction",
-    "ap_difference_paired",
-    "detectable_difference"
+    "detectable_difference",
+    "threshold_calibration"
   ]
 }

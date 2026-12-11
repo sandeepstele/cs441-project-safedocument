@@ -1,13 +1,25 @@
 model,threshold
 all-negative,0.5
 all-positive,0.5
-embed+mlp [mixed],0.04624292753636837
-embed+mlp [real+edgar [exploratory]],0.14839041978120804
-embed+mlp [real-only],0.3011022999882698
-embed+mlp [synthetic-only],0.00010281706854584629
+embed+mlp [mixed],0.04530689164996147
+embed+mlp [real+edgar [exploratory]],0.09245738804340362
+embed+mlp [real-only],0.35549496352672577
+embed+mlp [synthetic-only],0.00010957414393487852
+finetune+minilm [mixed],0.005399032436311245
+finetune+minilm [real+edgar [exploratory]],0.004759824342560023
+finetune+minilm [real-only],0.0025334317120723425
+finetune+minilm [synthetic-only],0.0014890610352158546
+finetune+minilm head256 [mixed],0.005399032436311245
+finetune+minilm head256 [real+edgar [exploratory]],0.0047569374553859236
+finetune+minilm head256 [real-only],0.0025334317120723425
+finetune+minilm head256 [synthetic-only],0.001444369894452393
+finetune+minilm headtail256 [mixed],0.005399032436311245
+finetune+minilm headtail256 [real+edgar [exploratory]],0.004761830484494567
+finetune+minilm headtail256 [real-only],0.0025334317120723425
+finetune+minilm headtail256 [synthetic-only],0.0014890610352158546
 keyword-rule,0.0001
 length-only,39.0
-tfidf+lr [mixed],0.240637482794309
-tfidf+lr [real+edgar [exploratory]],0.09644846758267553
-tfidf+lr [real-only],0.33780954251462963
-tfidf+lr [synthetic-only],0.16956710800995636
+tfidf+lr [mixed],0.24798301653043792
+tfidf+lr [real+edgar [exploratory]],0.09530905228891615
+tfidf+lr [real-only],0.35444097043132294
+tfidf+lr [synthetic-only],0.16947271497395566

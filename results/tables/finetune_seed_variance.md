@@ -1,0 +1,8 @@
+**Per-seed spread of the fine-tuned arms on the frozen test slice, at each arm's own threshold. The ensemble mean is the arm; these columns say whether a gap of the reported size is resolvable with this many seeds. No seed is ever selected.**
+
+| model                                      | n_seeds   | epochs   | steps_per_seed   | ap_ensemble   | ap_seed_mean   | ap_seed_sd   | ap_seed_min   | ap_seed_max   | f2_ensemble   | f2_seed_mean   | f2_seed_sd   | f2_seed_min   | f2_seed_max   |
+|:-------------------------------------------|:----------|:---------|:-----------------|:--------------|:---------------|:-------------|:--------------|:--------------|:--------------|:---------------|:-------------|:--------------|:--------------|
+| finetune+minilm [mixed]                    | 5         | 3        | 873              | 0.735         | 0.729          | 0.013        | 0.718         | 0.747         | 0.761         | 0.755          | 0.009        | 0.744         | 0.768         |
+| finetune+minilm [real+edgar [exploratory]] | 5         | 3        | 918              | 0.778         | 0.767          | 0.010        | 0.753         | 0.779         | 0.744         | 0.741          | 0.012        | 0.722         | 0.753         |
+| finetune+minilm [real-only]                | 5         | 22       | 814              | 0.779         | 0.768          | 0.010        | 0.756         | 0.780         | 0.731         | 0.740          | 0.018        | 0.722         | 0.760         |
+| finetune+minilm [synthetic-only]           | 5         | 4        | 1016             | 0.479         | 0.480          | 0.020        | 0.453         | 0.501         | 0.714         | 0.716          | 0.005        | 0.709         | 0.722         |

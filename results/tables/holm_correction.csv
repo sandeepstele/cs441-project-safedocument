@@ -1,6 +1,6 @@
 comparison,p_raw,holm_threshold,p_adjusted,significant
 tfidf_vs_keyword_rule,0.0001,0.01,0.0005,True
-embedding_vs_tfidf,0.4294,0.0125,1.0,False
-mixed_vs_synthetic_only_training,0.4877,0.016666666666666666,1.0,False
+mixed_vs_synthetic_only_training,0.5417,0.0125,1.0,False
+embedding_vs_tfidf,0.9978,0.016666666666666666,1.0,False
 fusion_vs_best_single,1.0,0.025,1.0,False
 bge_small_vs_minilm,1.0,0.05,1.0,False
