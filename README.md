@@ -249,11 +249,10 @@ skips work already on disk.
 .venv/bin/python scripts/59_synthetic_diagnostics.py  # text quality, synthetic ablation
 
 # --- demo ---------------------------------------------------------------
-# 55 must have run first: it writes models/<best-arm>.joblib and
-# results/tables/threshold_calibration.csv, and the demo needs both. Trained
-# weights are gitignored, so a fresh clone has to train before it can demo --
-# without that, 60_demo falls back to the keyword rule at an uncalibrated 0.5
-# and says so on stdout.
+# Script 60 loads local models/*.joblib bundles and the built-in keyword rule.
+# Script 55 saves the selected classifier. To also install the five-seed
+# MiniLM refit from the private R-49 archive, run this once before launching:
+# .venv/bin/python scripts/72_minilm_threshold_sweep.py --save-demo-model
 .venv/bin/python scripts/60_demo.py
 ```
 

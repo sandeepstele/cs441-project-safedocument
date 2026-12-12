@@ -40,7 +40,11 @@ def run(name, caption, calculate, members, *, human=False, sweep=False):
     parser = argparse.ArgumentParser(description=caption)
     parser.add_argument("--share-dir", type=Path, default=SHARE)
     if sweep:
-        parser.add_argument("--calibration-csv", type=Path, help="Reuse a local script 72 refit")
+        source = parser.add_mutually_exclusive_group()
+        source.add_argument(
+            "--save-demo-model", action="store_true", help="Save the fitted ensemble for script 60"
+        )
+        source.add_argument("--calibration-csv", type=Path, help="Reuse a local script 72 refit")
     else:
         parser.add_argument("--include-frozen-test", required=True, action="store_true")
     if human:

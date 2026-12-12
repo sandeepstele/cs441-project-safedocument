@@ -4,9 +4,13 @@ CLI reads val_real from archived paragraphs_exhibits.parquet or a prior local
 calibration.csv. Reuse script 55's real-only training procedure for R-49.
 """
 
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+import joblib
 import numpy as np
 import pandas as pd
-from retrospective import EXHIBITS, archive_frame, run
+from retrospective import EXHIBITS, MODEL, archive_frame, run
 
 from safedoc.models.splits import group_holdout
 
@@ -17,7 +21,7 @@ GRID = (0.0025, 0.23, 2276)
 PUBLISHED = (0.0025334317120723425, 0.20746305137872695)
 
 
-def refit(folder):
+def refit(folder, *, save_demo=False):
     """Fit only on training documents and return held-out labels and scores."""
     from safedoc.models.embed_mlp import class_weights
     from safedoc.models.finetune import FineTunedEncoder
@@ -35,7 +39,26 @@ def refit(folder):
     weights = class_weights(y, real_mask=train.source.ne("synthetic").to_numpy())
     model = FineTunedEncoder(**FIT, verbose=True)
     model.fit(train.text.tolist(), y, sample_weight=weights)
-    return cal[["doc_id", "label"]].assign(score=model.predict_proba(cal.text.tolist())[:, 1])
+    scores = model.predict_proba(cal.text.tolist())[:, 1]
+    if save_demo:
+        # why: make weights portable across machines with different acceleration.
+        for member in model.members_:
+            member.cpu()
+        model.device = "cpu"
+        target = Path("models/minilm_real.joblib")
+        target.parent.mkdir(exist_ok=True)
+        bundle = dict(
+            model=model,
+            arm=MODEL,
+            threshold=PUBLISHED[0],
+            encoder=FIT["encoder"],
+            loss=model.final_loss_,
+        )
+        # why: an interrupted dump should leave the previous bundle loadable.
+        with NamedTemporaryFile(dir=target.parent, delete=False) as temp:
+            joblib.dump(bundle, temp)
+        Path(temp.name).replace(target)
+    return cal[["doc_id", "label"]].assign(score=scores)
 
 
 def sweep(args, out, meta):
@@ -46,7 +69,9 @@ def sweep(args, out, meta):
     if args.calibration_csv:
         data = pd.read_csv(args.calibration_csv)
     else:
-        data = refit(args.share_dir)
+        data = refit(args.share_dir, save_demo=args.save_demo_model)
+        if args.save_demo_model:
+            meta["demo_bundle"] = "models/minilm_real.joblib"
         data.to_csv(out / "calibration.csv", index=False)
     if (
         len(data) != 283

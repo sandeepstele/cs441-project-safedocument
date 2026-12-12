@@ -1,54 +1,26 @@
-"""SafeDocument demo: paste a document, see which paragraphs would be flagged.
+"""Score paragraphs locally and build the model selector for scripts/60_demo.py.
 
-Three design choices worth stating, because each follows from a measured
-result rather than taste.
-
-**Three states, not two.** Flagged, review, and clear. The review band covers
-scores near the threshold and scores the seed-averaged heads disagree about.
-A binary verdict would hide the fact that the model's useful output is a
-ranking, and the paragraphs it is least sure about are exactly the ones worth
-a human glance.
-
-**Never colour alone.** Every paragraph carries a text label and its score, so
-the meaning survives for a colourblind user and in a black-and-white printout.
-
-**A proportion, not a verdict.** The app reports what share of paragraphs were
-flagged rather than declaring the document confidential. If paragraph errors
-were independent, a 2% per-paragraph false-alarm rate would flag about a third
-of clean 20-paragraph documents, so a document-level yes/no would be wrong far
-more often than the paragraph-level number suggests.
-
-Inputs, outputs, caller
------------------------
-Called only by ``scripts/60_demo.py``, which supplies the two things this
-module will not guess at: the trained model
-(``models/embed_mlp_<encoder>.joblib``, or a ``KeywordRule`` fallback) and the
-frozen threshold read from ``results/tables/threshold_calibration.csv``. This
-module writes no artifact and reads no file.
-
-Text flows ``clean.clean`` -> ``segment.segment`` -> model, the same cleaner the
-corpus was built with, so a pasted document is scored on the same
-representation the reported numbers were measured on.
-
-**Everything stays on the machine.** No pasted text is sent anywhere: the
-project's hard constraint is that real internal paragraphs never reach a
-third-party or hosted API, and a leak-detector that uploaded the document
-would have already caused the leak. ``scripts/60_demo.py`` therefore leaves
-Gradio's ``--share`` tunnel off by default.
+Reads only pasted text and the supplied choices. Each check uses the selected
+predictor and slider value. Test metrics refer to the published binary cutoff.
 """
 
 from __future__ import annotations
 
 import numpy as np
 
-from safedoc.config import CONFIDENTIAL_CATEGORIES
+from safedoc.app.models import Choice
 from safedoc.text import clean as C
 from safedoc.text import segment as S
 
 # why: the old ±0.10 display band required an extra 0.10 to turn red.
-# Reserve two slider steps on either side for borderline scores.
+# Scale down at the ends so a small MiniLM cutoff can still yield clear text.
 # This width is a UI choice, not a calibrated uncertainty estimate.
 REVIEW_BAND = 0.02
+
+
+def review_band(threshold: float) -> float:
+    """Cap display uncertainty at 10% of the distance to the nearest endpoint."""
+    return min(REVIEW_BAND, threshold / 10, (1 - threshold) / 10)
 
 
 def classify_paragraphs(text: str, model, encoder: str, threshold: float):
@@ -86,9 +58,10 @@ def classify_paragraphs(text: str, model, encoder: str, threshold: float):
         scores = model.predict_proba(paragraphs)[:, 1]
         spread = np.zeros(len(paragraphs))
 
+    band = review_band(threshold)
     rows = []
     for paragraph, score, sd in zip(paragraphs, scores, spread, strict=True):
-        if score > threshold + REVIEW_BAND:
+        if score > threshold + band:
             state = "FLAGGED"
         # why: the `sd > 0.15` arm sends a paragraph to REVIEW even when its
         # mean score is far below the threshold. A large spread across the
@@ -100,7 +73,7 @@ def classify_paragraphs(text: str, model, encoder: str, threshold: float):
         # why: UNDOCUMENTED - 0.15 has no measurement behind it in
         # docs/DECISIONS.md. A reader tuning it should check what share of
         # paragraphs it moves into REVIEW before trusting the number.
-        elif score >= threshold - REVIEW_BAND or sd > 0.15:
+        elif score >= threshold - band or sd > 0.15:
             state = "REVIEW"
         else:
             state = "clear"
@@ -108,76 +81,68 @@ def classify_paragraphs(text: str, model, encoder: str, threshold: float):
     return rows
 
 
-def build_app(model, *, encoder: str = "minilm", threshold: float = 0.5):
-    """Construct the Gradio interface.
+def performance(choice: Choice) -> str:
+    """Describe the published operating point independently of slider edits."""
+    row = choice.reference
+    if row is None:
+        return "No published test results for this model."
+    return (
+        f"**Precision {float(row['precision']):.1%}** · **Recall {float(row['recall']):.1%}**  \n"
+        f"Published binary test at {float(row['threshold']):.6g} on 1,100 LLM-labeled exhibit paragraphs. "
+        "Custom cutoffs and review colors are unmeasured."
+    )
 
-    Args:
-        model: Fitted classifier, passed through to
-            :func:`classify_paragraphs`.
-        encoder: Sentence-encoder key for the embedding model.
-        threshold: Starting value of the threshold slider. The default of 0.5
-            is **not** calibrated; ``scripts/60_demo.py`` passes the frozen
-            value and warns on screen when it cannot find one.
 
-    Returns:
-        An unlaunched ``gradio.Blocks`` app. The caller launches it, so the
-        port and the ``share`` tunnel stay the script's decision.
-    """
+def build_app(choices: dict[str, Choice]):
+    """Build a local interface with per-request model selection and cutoff."""
     import gradio as gr
 
-    def run(text: str, tau: float):
-        """Gradio callback: score the pasted text at the slider's threshold.
+    default = next(iter(choices))
 
-        Args:
-            text: Pasted document text.
-            tau: Threshold from the slider, which may differ from the frozen
-                value the app opened with.
+    def threshold_control(name):
+        """Restore the chosen model's cutoff and preserve small score differences."""
+        cutoff = choices[name].threshold
+        # why: a 0.01 slider step would collapse the smallest R-49 presets to zero.
+        return gr.Slider(
+            0,
+            1,
+            value=cutoff,
+            step=0.00001,
+            label=f"Threshold (default {cutoff:.6g})",
+            info="Orange within ±0.02, narrowing near 0 and 1.",
+        )
 
-        Returns:
-            ``(highlighted, summary)`` -- the per-paragraph highlight list for
-            ``gr.HighlightedText`` and the Markdown summary below it. Both are
-            empty-safe: text that segments into nothing returns an empty list
-            and an instruction rather than a zero-division.
-        """
-        rows = classify_paragraphs(text, model, encoder, tau)
+    def switch(name):
+        """Discard old predictions when changing the active model."""
+        return threshold_control(name), performance(choices[name]), [], ""
+
+    def run(text: str, name: str, tau: float):
+        """Classify text with this user's current controls in document order."""
+        choice = choices[name]
+        rows = classify_paragraphs(text, choice.model, choice.encoder, tau)
         if not rows:
             return [], "No paragraphs found. Paste at least one full paragraph."
-
-        # why: the state and score are appended INTO the paragraph string
-        # rather than left to the colour map alone. gr.HighlightedText conveys
-        # the class by background colour, which is invisible to a colourblind
-        # user and to a black-and-white printout of a slide, so the text label
-        # is the accessible channel and the colour is decoration.
         highlighted = [
-            (paragraph + f"\n[{state}  score {score:.4f}]\n\n", state)
+            (f"{paragraph}\n[{state}  score {score:.6g}]\n\n", state)
             for paragraph, score, state, _ in rows
         ]
-        n_flagged = sum(1 for _, _, s, _ in rows if s == "FLAGGED")
-        n_review = sum(1 for _, _, s, _ in rows if s == "REVIEW")
-        summary = (
-            f"{n_flagged} of {len(rows)} paragraphs flagged "
-            f"({n_flagged / len(rows):.0%}), {n_review} for review.\n\n"
-            "This is a share of paragraphs, not a verdict on the document. "
-            "Review the flagged paragraphs yourself before sharing."
+        flagged = sum(state == "FLAGGED" for _, state in highlighted)
+        review = sum(state == "REVIEW" for _, state in highlighted)
+        return highlighted, (
+            f"{flagged} of {len(rows)} paragraphs flagged "
+            f"({flagged / len(rows):.0%}), {review} for review."
         )
-        return highlighted, summary
 
     with gr.Blocks(title="SafeDocument") as app:
-        gr.Markdown(
-            "# SafeDocument\n"
-            "Paste text before sending it to a chatbot or an outside party. "
-            "Paragraphs that look like unreleased business information are "
-            "flagged.\n\n"
-            f"Categories: {', '.join(c.replace('_', ' ') for c in CONFIDENTIAL_CATEGORIES)}. "
-            "Personal data is deliberately out of scope."
-        )
+        gr.Markdown("# SafeDocument\nCheck for confidential business information locally.")
+        selector = gr.Dropdown(list(choices), value=default, label="Model", filterable=False)
+        note = gr.Markdown(performance(choices[default]))
         with gr.Row():
             with gr.Column():
-                box = gr.Textbox(lines=18, label="Document text",
-                                 placeholder="Paste a document here...")
-                slider = gr.Slider(0.0, 1.0, value=threshold, step=0.01,
-                                   label=f"Flag threshold (default {threshold:.4f})",
-                                   info=f"Orange within ±{REVIEW_BAND:.2f} of the threshold. Red above that range, green below.")
+                box = gr.Textbox(
+                    lines=18, label="Document text", placeholder="Paste a document here..."
+                )
+                slider = threshold_control(default)
                 button = gr.Button("Check", variant="primary")
             with gr.Column():
                 out = gr.HighlightedText(
@@ -185,13 +150,9 @@ def build_app(model, *, encoder: str = "minilm", threshold: float = 0.5):
                     color_map={"FLAGGED": "red", "REVIEW": "orange", "clear": "green"},
                 )
                 summary = gr.Markdown()
-
-        button.click(run, inputs=[box, slider], outputs=[out, summary])
+        selector.change(switch, selector, [slider, note, out, summary], api_name="select_model")
+        button.click(run, [box, selector, slider], [out, summary], api_name="check")
         gr.Markdown(
-            "---\n**Limitations.** Trained on 590 real paragraphs (93 positive) from court exhibits, no generated text and "
-            "evaluated on court exhibits from a different industry. It misses "
-            "confidential paragraphs and flags harmless ones; the measured "
-            "rates are in the project report. It is a prompt to look, not a "
-            "control."
+            "Review the original document before sharing. Cleaning can omit text and predictions can be wrong."
         )
     return app

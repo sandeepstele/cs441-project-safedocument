@@ -11,6 +11,21 @@ on but cheap to change · `OPEN` needs a human.
 
 ## RULED
 
+### R-50. Local model selection and threshold display
+
+2026-12-12, requested by the project contributor. The demo defaults to the
+real-only TF-IDF bundle when installed. Changing the model restores its
+bundle cutoff or the selected R-49 preset. The performance note uses the
+published binary results in `training_mix_results.csv` or
+`minilm_threshold_comparison.csv` at that reference cutoff. Those estimates
+describe the original runs. A local refit can produce slightly different scores.
+
+The demo uses a symmetric review band of ±0.02 (commit `8a856af`), capped
+at 10% of the distance to the nearest endpoint to keep small cutoffs usable.
+These are presentation choices. Revisit them if a measured user study
+supports a different review policy. See `scripts/60_demo.py` and
+`src/safedoc/app/demo.py`.
+
 ### R-49. Retrospective MiniLM thresholds and per-reviewer comparisons
 
 **2026-12-12 · Exploratory.** At the project contributor's request, Codex
