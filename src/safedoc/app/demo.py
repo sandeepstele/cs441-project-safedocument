@@ -6,6 +6,8 @@ predictor and slider value. Test metrics refer to the published binary cutoff.
 
 from __future__ import annotations
 
+from html import escape
+
 import numpy as np
 
 from safedoc.app.models import Choice
@@ -86,10 +88,31 @@ def performance(choice: Choice) -> str:
     row = choice.reference
     if row is None:
         return "No published test results for this model."
-    return (
-        f"**Precision {float(row['precision']):.1%}** · **Recall {float(row['recall']):.1%}**  \n"
-        f"Published binary test at {float(row['threshold']):.6g} on 1,100 LLM-labeled exhibit paragraphs. "
-        "Custom cutoffs and review colors are unmeasured."
+    return f"""
+    <div class="metrics">
+      <div>Precision<strong>{float(row["precision"]):.1%}</strong></div>
+      <div>Recall<strong>{float(row["recall"]):.1%}</strong></div>
+    </div>
+    <div class="basis">Test cutoff {float(row["threshold"]):.6g} · 1,100 paragraphs</div>
+    """
+
+
+EMPTY = """
+<div class="empty-state">
+  <div class="sheet" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <strong>Ready to review</strong>
+  <span>Check a document to see highlighted paragraphs here.</span>
+</div>
+"""
+
+
+def highlights(rows):
+    """Render only escaped document text inside color-coded paragraphs."""
+    return "".join(
+        f'<article class="passage {state.lower()}">'
+        f"<header><b>{state.capitalize()}</b><span>Score {score:.6g}</span></header>"
+        f"<p>{escape(text)}</p></article>"
+        for text, score, state, _ in rows
     )
 
 
@@ -108,51 +131,69 @@ def build_app(choices: dict[str, Choice]):
             1,
             value=cutoff,
             step=0.00001,
-            label=f"Threshold (default {cutoff:.6g})",
-            info="Orange within ±0.02, narrowing near 0 and 1.",
+            label="Flag threshold",
+            elem_id="threshold",
+            info=f"Default {cutoff:.6g} · Review ±0.02, narrower near 0 and 1",
         )
 
     def switch(name):
         """Discard old predictions when changing the active model."""
-        return threshold_control(name), performance(choices[name]), [], ""
+        return threshold_control(name), performance(choices[name]), EMPTY, ""
 
     def run(text: str, name: str, tau: float):
         """Classify text with this user's current controls in document order."""
         choice = choices[name]
         rows = classify_paragraphs(text, choice.model, choice.encoder, tau)
         if not rows:
-            return [], "No paragraphs found. Paste at least one full paragraph."
-        highlighted = [
-            (f"{paragraph}\n[{state}  score {score:.6g}]\n\n", state)
-            for paragraph, score, state, _ in rows
-        ]
-        flagged = sum(state == "FLAGGED" for _, state in highlighted)
-        review = sum(state == "REVIEW" for _, state in highlighted)
-        return highlighted, (
+            return EMPTY, "No paragraphs found. Paste at least one full paragraph."
+        flagged = sum(state == "FLAGGED" for _, _, state, _ in rows)
+        review = sum(state == "REVIEW" for _, _, state, _ in rows)
+        return highlights(rows), (
             f"{flagged} of {len(rows)} paragraphs flagged "
             f"({flagged / len(rows):.0%}), {review} for review."
         )
 
     with gr.Blocks(title="SafeDocument") as app:
-        gr.Markdown("# SafeDocument\nCheck for confidential business information locally.")
-        selector = gr.Dropdown(list(choices), value=default, label="Model", filterable=False)
-        note = gr.Markdown(performance(choices[default]))
-        with gr.Row():
-            with gr.Column():
-                box = gr.Textbox(
-                    lines=18, label="Document text", placeholder="Paste a document here..."
+        gr.HTML("""
+          <div class="mast">
+            <div class="brand"><img alt="" src="/favicon.ico">SafeDocument</div>
+            <span class="local">Running locally</span>
+          </div>""")
+        with gr.Row(elem_id="intro"):
+            gr.HTML("""<h1>Document checker</h1>
+               <p>Find potentially confidential information before sharing.</p>""")
+            button = gr.Button("Check document", variant="primary", elem_id="check", scale=0)
+        with gr.Row(elem_id="settings"):
+            with gr.Column(elem_id="picker", scale=5, min_width=245):
+                selector = gr.Dropdown(
+                    list(choices), value=default, label="Model", filterable=False
                 )
+            with gr.Column(elem_id="reference", scale=4, min_width=225):
+                note = gr.HTML(performance(choices[default]))
+            with gr.Column(elem_id="tuning", scale=6, min_width=265):
                 slider = threshold_control(default)
-                button = gr.Button("Check", variant="primary")
-            with gr.Column():
-                out = gr.HighlightedText(
-                    label="Paragraphs",
-                    color_map={"FLAGGED": "red", "REVIEW": "orange", "clear": "green"},
+        with gr.Row(elem_id="workspace"):
+            with gr.Column(elem_id="source", min_width=290):
+                gr.HTML(
+                    '<div class="panel-title"><span class="paper-icon"></span>Document text</div>'
                 )
-                summary = gr.Markdown()
+                box = gr.Textbox(
+                    lines=15,
+                    max_lines=15,
+                    label="Document text",
+                    show_label=False,
+                    placeholder="Paste your document here…",
+                    elem_id="editor",
+                )
+            with gr.Column(elem_id="output", min_width=290):
+                gr.HTML("""<div class="panel-title">Analysis
+                <div class="legend"><span class="flagged">Flagged</span>
+                <span class="review">Review</span><span class="clear">Clear</span></div></div>""")
+                out = gr.HTML(EMPTY, elem_id="findings")
+                summary = gr.Markdown(elem_id="summary")
         selector.change(switch, selector, [slider, note, out, summary], api_name="select_model")
         button.click(run, [box, selector, slider], [out, summary], api_name="check")
-        gr.Markdown(
-            "Review the original document before sharing. Cleaning can omit text and predictions can be wrong."
-        )
+        gr.HTML("""<div class="foot">Precision and recall use the published binary cutoff on
+         LLM-labeled exhibits. Custom thresholds and review colors are unmeasured.
+         Check the original before sharing, as some text can be omitted or misclassified.</div>""")
     return app

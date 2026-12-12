@@ -5,6 +5,7 @@ safedoc.app.models. Public sharing requires an explicit CLI opt-in.
 """
 
 import argparse
+from importlib.resources import files
 from pathlib import Path
 
 from safedoc.app.demo import build_app
@@ -20,7 +21,12 @@ def main() -> int:
     args = parser.parse_args()
     choices = load_choices(Path("models"), args.encoder)
     print("Available models:", ", ".join(choices))
-    build_app(choices).launch(server_port=args.port, share=args.share, inbrowser=False)
+    build_app(choices).launch(
+        server_port=args.port,
+        share=args.share,
+        inbrowser=False,
+        css=files("safedoc.app").joinpath("demo.css").read_text(encoding="utf-8"),
+    )
     return 0
 
 
