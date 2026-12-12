@@ -11,6 +11,22 @@ on but cheap to change · `OPEN` needs a human.
 
 ## RULED
 
+### R-49. Retrospective MiniLM thresholds and per-reviewer comparisons
+
+**2026-12-12 · Exploratory.** At the project contributor's request, Codex
+compared three calibration candidates against archived scores and evaluated
+each reviewer separately. Results commit `4a4423a`, checkout `0cbb963`.
+The [threshold report](reports/minilm_thresholds.md) and
+[reviewer report](reports/human_model_comparison.md) link the tables and
+run manifests. The manifests identify the local analysis scripts by digest.
+
+The cutoff comparisons reuse the frozen exhibits after the original results
+were known. The human sample also comes from those exhibits. Treat these
+numbers as descriptive. A change to the deployed model or cutoff requires
+a separate decision about missed disclosures versus false alarms, with the
+chosen rule evaluated on fresh documents. O-3 remains closed under R-48.
+Human-model comparisons measure agreement with each reviewer separately.
+
 ### R-48. MEASURED: the humans disagree on items, not on the cut — and that inverts R-7
 **2026-12-11, three team members labelling independently.** Closes O-3.
 Artifacts: `results/tables/human_reliability.csv`,

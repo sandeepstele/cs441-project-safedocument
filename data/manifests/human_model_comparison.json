@@ -20,5 +20,12 @@
   ],
   "sample": "60 test_real_internal IDs, blank answers omitted per person",
   "accuracy_interval": "95% Wilson, paragraph independence approximation, ignores document clustering",
-  "table": "results/tables/human_model_comparison.csv"
+  "table": "results/tables/human_model_comparison.csv",
+  "local_script": "reports/human-comparison/evaluate.py",
+  "local_script_sha256": "a1988a3b34f11131701694bcb2b17c5512fd4cf409780351dc93ed2604d0d528",
+  "results_commit": "4a4423a",
+  "original_training_commit": "593e31d",
+  "archive": "human-label-safe-doc-team-share/safedocument-full.tar.gz.part_a?",
+  "flag": "--include-human-and-frozen",
+  "postprocessing": "Local inline Python added statsmodels proportion_confint(tp + tn, n, alpha=0.05, method=wilson)."
 }

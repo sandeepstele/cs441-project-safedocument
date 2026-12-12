@@ -22,8 +22,8 @@ A cutoff selected from this table needs independent validation.
 ## Why the cutoff changes so sharply
 
 The [sweep](../../results/tables/minilm_threshold_sweep.csv) used a five-seed
-refit of the real-only model from the training-mix experiment at commit
-0cbb963. It trained on 590 paragraphs and scored 283 calibration paragraphs
+refit at `0cbb963` of the real-only model trained by
+`scripts/55_training_mix.py` at `593e31d`. It trained on 590 paragraphs and scored 283 calibration paragraphs
 from 41 separate documents. All five final losses matched the original run
 to four decimal places. The sweep evaluated 2,561 cutoffs including every
 distinct score. A score equal to the cutoff counts as positive.
@@ -35,3 +35,13 @@ The cost of that change differed substantially on the exhibit test set.
 
 [Refit and sweep settings](../../data/manifests/minilm_threshold_sweep.json) ·
 [Archived score comparison](../../data/manifests/minilm_threshold_comparison.json)
+
+## Provenance
+
+Results commit `4a4423a`. The local script `reports/minilm-calibration/sweep.py`
+produced the calibration scores. A separate inline calculation applied the
+grid in the sweep manifest. For each cutoff, count scores at or above it
+among positives and negatives to obtain catches and false alarms.
+The local `reports/minilm-calibration/compare.py --include-frozen-test`
+used archived scores for all four slices. The public tables contain
+aggregate counts. Exact replay requires the private inputs and local scripts.

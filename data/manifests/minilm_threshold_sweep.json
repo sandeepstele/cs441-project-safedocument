@@ -9,5 +9,21 @@
   "cutoffs": 2561,
   "rule": "score >= threshold. All distinct scores and grid 0.0025 to 0.23 by 0.0001 plus published cutoffs. Fewest false alarms at each caught count, ties favor highest threshold.",
   "test_used": false,
-  "table": "results/tables/minilm_threshold_sweep.csv"
+  "table": "results/tables/minilm_threshold_sweep.csv",
+  "local_script": "reports/minilm-calibration/sweep.py",
+  "local_script_sha256": "0e1588f9e95a3552d9dfd61f9f2af9d6791a4a73d6b018b73afc2274f34986ab",
+  "results_commit": "4a4423a",
+  "original_training_commit": "593e31d",
+  "archive": "human-label-safe-doc-team-share/safedocument-full.tar.gz.part_a?",
+  "archive_sha256": "14bf47256db622f27777b7342d2590429e72f0bc625e7a67f2a48c4ff0003c6f",
+  "inputs": [
+    "data/processed/paragraphs_exhibits.parquet",
+    "reports/minilm-calibration/calibration.csv"
+  ],
+  "rows": 2561,
+  "grid_step": 0.0001,
+  "step_budget": 800,
+  "epochs_per_seed": 22,
+  "postprocessing": "Local inline Python sweep over refit scores, distinct cutoffs and published thresholds. F2 weights recall four times as heavily as precision.",
+  "read_frozen_test_slice": false
 }

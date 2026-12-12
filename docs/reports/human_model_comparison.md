@@ -30,3 +30,9 @@ The [run manifest](../../data/manifests/human_model_comparison.json)
 records the archived scores, label inputs and access to frozen data at
 commit 0cbb963. Predictions were matched by paragraph ID and classified
 positive at or above each cutoff.
+
+Results commit `4a4423a`. The local analysis ran
+`reports/human-comparison/evaluate.py --include-human-and-frozen` against
+scores from `scripts/55_training_mix.py` at `593e31d`. The manifest records
+the local script digest and the subsequent accuracy interval calculation.
+Exact replay requires the private score archive and local script.

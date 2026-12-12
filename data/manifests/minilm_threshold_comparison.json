@@ -22,5 +22,11 @@
     "test_real_internal": 1100,
     "ucsf_negatives": 518
   },
-  "table": "results/tables/minilm_threshold_comparison.csv"
+  "table": "results/tables/minilm_threshold_comparison.csv",
+  "local_script": "reports/minilm-calibration/compare.py",
+  "local_script_sha256": "f8d1869337bca8cef7ff2c7ec0a0c619899928d501e616971da397a33c09c90d",
+  "results_commit": "4a4423a",
+  "original_training_commit": "593e31d",
+  "archive": "human-label-safe-doc-team-share/safedocument-full.tar.gz.part_a?",
+  "flag": "--include-frozen-test"
 }
