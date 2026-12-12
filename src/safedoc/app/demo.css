@@ -15,20 +15,21 @@ body, .gradio-container, .dark .gradio-container {
     --input-placeholder-color: #888f9c;
     --color-accent: var(--accent);
     --slider-color: var(--accent);
-    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --document-font: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     color-scheme: light;
     background: #f7f8fa;
     color: var(--ink);
     font-family: var(--font);
 }
+.gradio-container :is(.brand, #intro h1, #picker input, #threshold input, .panel-title, .metrics strong, .empty-state strong, .passage header, #check) { font-family:var(--font) !important; }
 body .gradio-container { max-width: 1232px !important; margin:auto; padding:0 !important; }
 .gradio-container > .main { padding:0 clamp(14px,4vw,32px) 20px !important; }
 .gradio-container .html-container { padding:0 !important; }
 #reference .block {border-width:0 !important;}
-#intro #check {display:flex; align-items:center; justify-content:center; flex-wrap:nowrap; white-space:nowrap;}
-#workspace #findings {overflow-y:auto !important; overflow-x:hidden !important; min-height:0; padding:0;}
+#workspace #check {display:flex; align-items:center; justify-content:center; flex-wrap:nowrap; white-space:nowrap;}
+#workspace #findings {overflow:visible !important; padding:0;}
 #workspace #summary {background:white; z-index:1;}
-#workspace #editor textarea {overflow-y:auto !important;}
+#workspace #editor textarea, #workspace .passage p { font-family:var(--document-font); }
 #workspace .passage header * {color:var(--tone);}
 #settings .metrics strong {color:var(--ink);}
 #settings .metrics > div,#settings .basis,.empty-state span {color:var(--muted);}
@@ -37,7 +38,7 @@ body .gradio-container { max-width: 1232px !important; margin:auto; padding:0 !i
 }
 .mast { height:78px; justify-content:space-between; border-bottom:1px solid var(--line); }
 .brand { gap:8px; font-weight:730; letter-spacing:-.85px; font-size:23px; perspective:200px; }
-.brand img { width:46px; margin-left:-5px; animation:turn 8s ease-in-out infinite; }
+.brand img { width:66px; margin-left:-5px; animation:turn 8s ease-in-out infinite; }
 @keyframes turn {
     0%, 45% {transform:rotateY(0) rotateX(0)}
     72% {transform:rotateY(180deg) rotateX(-22deg)}
@@ -54,7 +55,7 @@ body .gradio-container { max-width: 1232px !important; margin:auto; padding:0 !i
 #intro h1 { font-size:clamp(29px,3vw,38px); line-height:1.2; font-weight:650; letter-spacing:-1.2px; margin:0; }
 #intro p { margin:7px 0 0; font-size:15px; color:var(--muted); }
 #check { background:linear-gradient(#ff762d,#ed550a); border:1px solid #ee5d13; color:white;
-    border-radius:11px; padding:0 18px; min-width:214px; height:48px;
+    border-radius:11px; padding:0 18px; min-width:0; height:44px;
     font-weight:650; font-size:15px; box-shadow:0 3px 6px #bd440a21,inset 0 1px #ffffff40; }
 #check:after { content:"→"; font-size:21px; margin-left:9px; }
 #check:hover { filter:brightness(.95) }
@@ -75,7 +76,11 @@ body .gradio-container { max-width: 1232px !important; margin:auto; padding:0 !i
 .basis { color:var(--muted); font-size:12px; margin-top:5px; }
 #threshold input[type=number] { width:95px; color:var(--ink); font-variant-numeric:tabular-nums; }
 #threshold input[type=range] { accent-color:var(--accent); cursor:pointer; }
-#workspace { gap:18px; margin-top:4px; }
+#workspace { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+    align-items:start; gap:14px; margin-top:4px; --canvas:clamp(260px,35vh,410px); }
+#workspace #check { position:sticky; top:20px; margin-top:calc(var(--canvas) / 2 + 8px);
+    padding:0 14px; min-width:0 !important; }
+#workspace #source,#workspace #output { min-width:0 !important; }
 #source,#output { gap:0; overflow:hidden; }
 .panel-title { height:60px; padding:0 22px; border-bottom:1px solid var(--line); gap:10px;
     font-size:16px; font-weight:650; letter-spacing:-.35px; }
@@ -85,8 +90,10 @@ body .gradio-container { max-width: 1232px !important; margin:auto; padding:0 !i
 .flagged { --dot:#db3a4f; --tone:#a82139; --wash:#fff1f3; }
 .review { --dot:#ec920d; --tone:#8e5004; --wash:#fff7e6; }
 .clear { --dot:#13a478; --tone:#087453; --wash:#effaf5; }
-#workspace { --canvas:clamp(350px,44vh,620px); }
-#editor textarea,#findings { height:var(--canvas) !important; overflow:auto; }
+#editor textarea,#workspace #findings { min-height:var(--canvas) !important; max-height:none !important; }
+@supports (field-sizing:content) {
+    #editor textarea { field-sizing:content; height:auto !important; }
+}
 #editor textarea { padding:22px; border:0; resize:none; box-shadow:none; background:white; color:var(--ink);
     font-size:16px; line-height:1.65; border-radius:0; }
 #editor textarea:focus { box-shadow:inset 0 0 0 2px #fa782e; }
@@ -102,13 +109,16 @@ body .gradio-container { max-width: 1232px !important; margin:auto; padding:0 !i
 .sheet i { display:block; height:4px; margin:0 0 8px; border-radius:3px; background:#ffd2b3; }
 .sheet i:first-child { background:#ff812f; width:60%; }
 .sheet i:last-child {width:74%}
-.passage { margin:14px; border-radius:9px; background:var(--wash); padding:14px 16px;
+.passage { margin:8px 10px; border-radius:7px; background:var(--wash); padding:7px 11px;
     border-left:4px solid var(--dot); overflow-wrap:anywhere; }
 .passage header { justify-content:space-between; font-size:12px; color:var(--tone); font-variant-numeric:tabular-nums; }
-.passage p { white-space:pre-wrap; margin:7px 0 0; font-size:15px; line-height:1.6; color:var(--ink); }
+.passage p { white-space:pre-wrap; margin:3px 0 0; font-size:15px; line-height:1.4; color:var(--ink); }
 #summary p { font-size:13px; margin:0; padding:12px 18px; border-top:1px solid var(--line); }
 .foot { font-size:12px; color:var(--muted); line-height:1.6; }
 @media(max-width:900px){
+    #workspace { grid-template-columns:minmax(0,1fr); --canvas:230px; }
+    #workspace #check { position:static; margin:0; justify-self:center; width:100%; }
+    #check:after { content:"↓"; }
     #reference { border:0; padding:0; }
     #settings { gap:18px; }
 }
@@ -116,13 +126,13 @@ body .gradio-container { max-width: 1232px !important; margin:auto; padding:0 !i
 
     .mast { height:64px; }
     .brand { font-size:19px; gap:4px; }
-    .brand img { width:38px; }
+    .brand img { width:50px; }
     .local { font-size:11px; }
     #intro { padding:6px 0; gap:16px; }
     #intro p { font-size:14px; }
     #check,#settings > *,#workspace > * { flex:1 1 100% !important; min-width:0 !important; }
     #settings { padding:17px; }
-    #workspace { --canvas:300px; }
+
     .panel-title { height:52px; padding:0 13px; }
     .legend { gap:8px; font-size:11px; }
 }

@@ -162,7 +162,6 @@ def build_app(choices: dict[str, Choice]):
         with gr.Row(elem_id="intro"):
             gr.HTML("""<h1>Document checker</h1>
                <p>Find potentially confidential information before sharing.</p>""")
-            button = gr.Button("Check document", variant="primary", elem_id="check", scale=0)
         with gr.Row(elem_id="settings"):
             with gr.Column(elem_id="picker", scale=5, min_width=245):
                 selector = gr.Dropdown(
@@ -178,13 +177,15 @@ def build_app(choices: dict[str, Choice]):
                     '<div class="panel-title"><span class="paper-icon"></span>Document text</div>'
                 )
                 box = gr.Textbox(
-                    lines=15,
-                    max_lines=15,
+                    lines=8,
+                    # why: allow Gradio to grow the editor on browsers without field-sizing.
+                    max_lines=100000,
                     label="Document text",
                     show_label=False,
                     placeholder="Paste your document here…",
                     elem_id="editor",
                 )
+            button = gr.Button("Check document", variant="primary", elem_id="check", scale=0)
             with gr.Column(elem_id="output", min_width=290):
                 gr.HTML("""<div class="panel-title">Analysis
                 <div class="legend"><span class="flagged">Flagged</span>
