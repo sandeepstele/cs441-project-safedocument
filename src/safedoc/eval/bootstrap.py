@@ -465,6 +465,32 @@ def nested_cluster_bootstrap(
     # why: percentile-bootstrap coverage is poor at 12 or 36 clusters whatever
     # the estimator, so this buys the right point of comparison, not
     # precision. Quote it with that caveat attached.
+    #
+    # why: AND THE RATIONALE ABOVE DEFENDS THIS CHOICE ON THE WRONG GROUNDS.
+    # Added 2026-12-11 after an external review simulated the design the
+    # comment describes. The three items are FIXED BY PROTOCOL, not sampled:
+    # the stage-2 sampling fraction is 3 of 3, so resampling sections within a
+    # drawn company injects section-mix variance that no repetition of the
+    # actual data collection would produce, and there is no finite-population
+    # correction to remove it. Under simulation, bootstrap SE over true
+    # sampling SD came out at 1.45 for this two-stage draw (percentile coverage
+    # 0.992) against 0.92 for a one-stage company draw (coverage 0.875). So the
+    # company-level interval is not suspiciously narrow because it reproduces
+    # the section mix -- it is narrow because the section mix is not random.
+    # Rejecting it FOR BEING NARROWER, as the first why-block above does, is
+    # choosing an estimator by the width of its answer.
+    #
+    # why: kept anyway, and deliberately. The intervals this produces are
+    # roughly 1.45x the design-based width and over-cover rather than
+    # under-cover, which is a defensible thing to publish the night before a
+    # deadline; switching would move every EDGAR interval in
+    # false_alarm_public and false_alarm_matched_recall for no gain in
+    # correctness of the point estimates, which are untouched either way. What
+    # changes is the claim: these are conservative two-stage intervals that
+    # treat each filing's three items as a sample from that company's filing,
+    # the design-based company-level interval is about 1.5x narrower, and at 12
+    # clusters NEITHER choice is nominal 95%. Say that rather than that this
+    # one is the conservative answer an audit asked for.
     rng = np.random.default_rng(seed)
     df = df.reset_index(drop=True)
 

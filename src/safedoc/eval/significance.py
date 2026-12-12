@@ -36,15 +36,18 @@ Who calls it
 ``minimum_detectable_difference`` ONLY. ``tests/test_eval_statistics.py``
 covers everything else.
 
-# why: NO PRODUCTION SCRIPT COMPUTES A P-VALUE. The randomization test,
-# McNemar, the Holm correction and the paired difference bootstrap are
-# implemented and tested but have never produced a reported number -- the R-9
-# headline table reports point estimates with intervals and makes no
-# significance claim. Consequence for the write-up: there is no Holm-adjusted
-# p-value for the five pre-declared comparisons, so any sentence of the form
-# "significantly better" is unsupported until one of these functions is
-# actually run. R-9 instead argues from non-overlapping intervals, which is a
-# weaker and differently-shaped claim. Say which one the report is making.
+# why: SUPERSEDED 2026-12-11. This block previously read "NO PRODUCTION
+# SCRIPT COMPUTES A P-VALUE ... there is no Holm-adjusted p-value for the five
+# pre-declared comparisons, so any sentence of the form 'significantly better'
+# is unsupported". That was true when written and is now false in both
+# directions, which is why it is corrected rather than deleted: a report author
+# reading it would either hedge a claim that IS now supported, or fail to
+# notice the support exists. scripts/55_training_mix.py:1140-1227 runs the
+# randomization test, McNemar, the paired-difference bootstrap and the Holm
+# correction, and publishes results/tables/significance_tests.csv,
+# holm_correction.csv and ap_difference_paired.csv. The Holm family is the five
+# pre-declared comparisons, with the two uncomputable ones entered at p = 1.0
+# so m stays 5.
 #
 # why: this is also the reason PRE_DECLARED_COMPARISONS is unreferenced in
 # code -- see its own note.
@@ -586,9 +589,21 @@ def effective_sample_size(n: int, *, mean_cluster_size: float, icc: float) -> fl
     #
     # why: take the design effect from the interval the report publishes
     # instead. Document-bootstrap recall 0.862 [0.806, 0.917] has half-width
-    # 0.0555 against a Wilson half-width of 0.0306 at n = 376: an empirical
-    # design effect of 2.56, effective n 147, required measured recall 0.941
-    # to certify 0.90. That is the figure to quote. R-16.
+    # 0.0555. The DENOMINATOR IS THE HALF-WIDTH AT THE OBSERVED p-hat, 1.96 *
+    # sqrt(0.862 * 0.138 / 376) = 0.0349, giving (0.0555/0.0349)^2 = 2.56,
+    # effective n 147, required measured recall 0.941 to certify 0.90. That is
+    # the figure to quote. R-16.
+    #
+    # why: NOT the 0.0306 in `wilson_half_width_at_target` in the same CSV row.
+    # That is computed at p = 0.90, the target, and dividing by it gives 3.29
+    # and an effective n of 114 -- a different quantity that this comment
+    # previously named as the denominator. Corrected 2026-12-11 after an
+    # external review could not reproduce 2.56 from the stated arithmetic; rule
+    # 6 requires the derivation a reader can follow to be the one that produced
+    # the number. (The implementation at scripts/55_training_mix.py:1287 is also
+    # misnamed `wilson_hw`: the formula there is Wald, which differs from Wilson
+    # by 4e-05 at these values and so is numerically harmless but wrongly
+    # labelled in the one place a reader checks the arithmetic.)
     #
     # why: these figures are RESULTS, so R-47's clause does not apply and they
     # are updated rather than dated-and-kept. They were refreshed from the

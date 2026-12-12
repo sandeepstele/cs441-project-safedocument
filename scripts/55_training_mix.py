@@ -1158,8 +1158,27 @@ def main() -> int:
             "f2_difference": rand["observed_difference"],
             "p_randomization": rand["p_value"],
             "n_permutations": rand["n_permutations"],
-            "p_mcnemar_mid": mc.get("p_value_mid"),
-            "n_discordant": mc.get("n_discordant"),
+            # why: the column is named for its ESTIMAND, not its test. McNemar
+            # here is defined on correctness, so it tests 0/1 ACCURACY -- a
+            # different quantity from the f2_difference two columns to its
+            # left. The embedding-versus-tfidf row is the worked example of why
+            # that matters: f2_difference 6.6e-05 with p_randomization 0.998
+            # beside a McNemar p of 1.3e-34. Both are right. The arms sit at
+            # very different operating points (recall 0.987 at precision 0.377
+            # against 0.862 at 0.484), so accuracy differs by roughly twenty
+            # points on the negatives while F2 ties to five decimals. Under the
+            # old name `p_mcnemar_mid` a reader scanning the row concluded the
+            # F2 difference was significant at 1e-34. Renamed 2026-12-11.
+            "p_mcnemar_mid_accuracy": mc.get("p_value_mid"),
+            "n_discordant_accuracy": mc.get("n_discordant"),
+            # why: mcnemar() returns b, c and note deliberately so the
+            # direction and the caveat travel with the number into the table
+            # rather than staying in the docstring -- significance.py calls
+            # that "part of the contract, not a comment". The caller was
+            # keeping only the p-value and the count, which dropped both.
+            "mcnemar_a_right_b_wrong": mc.get("b"),
+            "mcnemar_b_right_a_wrong": mc.get("c"),
+            "mcnemar_caveat": mc.get("note"),
         })
     for label, why in CUT.items():
         p_values[label] = 1.0

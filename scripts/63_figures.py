@@ -358,7 +358,23 @@ def read_published(name: str) -> pd.DataFrame:
         raise FileNotFoundError(
             f"{path} is missing; run scripts/55_training_mix.py first"
         )
-    return pd.read_csv(path)
+    frame = pd.read_csv(path)
+    # why: script 55 renamed two significance columns on 2026-12-11 to name
+    # their estimand -- McNemar there tests 0/1 ACCURACY, not the F2 difference
+    # printed beside it, and the old name `p_mcnemar_mid` invited a reader to
+    # attach a p of 1e-34 to an F2 difference of 6.6e-05. This script is the
+    # only consumer of those columns, and the committed CSV predates the rename,
+    # so accept either spelling rather than breaking on whichever side of a
+    # re-run the table happens to be. Remove once 55 has been re-run and the
+    # CSV carries the new names.
+    renames = {"p_mcnemar_mid": "p_mcnemar_mid_accuracy",
+               "n_discordant": "n_discordant_accuracy"}
+    for new_name, old_name in ((v, k) for k, v in renames.items()):
+        if old_name in frame.columns and new_name not in frame.columns:
+            frame[new_name] = frame[old_name]
+        elif new_name in frame.columns and old_name not in frame.columns:
+            frame[old_name] = frame[new_name]
+    return frame
 
 
 def parse_interval(cell: str) -> tuple[float, float, float]:
