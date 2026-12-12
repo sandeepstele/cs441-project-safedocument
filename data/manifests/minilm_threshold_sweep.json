@@ -1,0 +1,13 @@
+{
+  "created": "2026-12-12T13:00:54.928798-06:00",
+  "commit": "0cbb963b0797ea0f36d688c4ba9c8e3a1124dd2a",
+  "source": "human-label-safe-doc-team-share, paragraphs_exhibits.parquet, val_real only, group split 441",
+  "model": "real-only MiniLM refit seeds 441-445, 22 epochs each",
+  "training": 590,
+  "calibration": 283,
+  "positives": 32,
+  "cutoffs": 2561,
+  "rule": "score >= threshold. All distinct scores and grid 0.0025 to 0.23 by 0.0001 plus published cutoffs. Fewest false alarms at each caught count, ties favor highest threshold.",
+  "test_used": false,
+  "table": "results/tables/minilm_threshold_sweep.csv"
+}

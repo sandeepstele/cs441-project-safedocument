@@ -1,0 +1,24 @@
+{
+  "read_human_reliability_sample": true,
+  "read_frozen_test_slice": true,
+  "reason": "Requested per-person retrospective comparison",
+  "inputs": [
+    "data/human_labels/RELIABILITY_LABELS_person_1.csv",
+    "data/human_labels/RELIABILITY_LABELS_person_2.csv",
+    "data/human_labels/RELIABILITY_LABELS_person_3.csv"
+  ],
+  "archive_sha256": "14bf47256db622f27777b7342d2590429e72f0bc625e7a67f2a48c4ff0003c6f",
+  "time": "2026-12-12T13:06:56.860413-06:00",
+  "commit": "0cbb963b0797ea0f36d688c4ba9c8e3a1124dd2a",
+  "rows": 81,
+  "source": "cs441-project-safedocument/data/interim/negative_slice_scores.parquet",
+  "thresholds": "data/manifests/training_mix.json",
+  "extra_real_minilm": [
+    0.0042,
+    0.207,
+    0.23
+  ],
+  "sample": "60 test_real_internal IDs, blank answers omitted per person",
+  "accuracy_interval": "95% Wilson, paragraph independence approximation, ignores document clustering",
+  "table": "results/tables/human_model_comparison.csv"
+}

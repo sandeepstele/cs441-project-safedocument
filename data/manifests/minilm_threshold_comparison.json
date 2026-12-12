@@ -1,0 +1,26 @@
+{
+  "archive_sha256": "14bf47256db622f27777b7342d2590429e72f0bc625e7a67f2a48c4ff0003c6f",
+  "model": "finetune+minilm [real-only]",
+  "cutoffs": [
+    0.0042,
+    0.207,
+    0.23
+  ],
+  "read_frozen_test_slice": true,
+  "reason": "User requested retrospective evaluation of three fixed calibration candidates. Previously evaluated test documents.",
+  "time": "2026-12-12T13:03:19.709558-06:00",
+  "status": "complete",
+  "commit": "0cbb963b0797ea0f36d688c4ba9c8e3a1124dd2a",
+  "inputs": [
+    "data/interim/negative_slice_scores.parquet",
+    "data/processed/paragraphs_exhibits.parquet"
+  ],
+  "rows": 12,
+  "sizes": {
+    "calibration": 283,
+    "edgar_test": 3576,
+    "test_real_internal": 1100,
+    "ucsf_negatives": 518
+  },
+  "table": "results/tables/minilm_threshold_comparison.csv"
+}
