@@ -35,4 +35,17 @@ Results commit `4a4423a`. The local analysis ran
 `reports/human-comparison/evaluate.py --include-human-and-frozen` against
 scores from `scripts/55_training_mix.py` at `593e31d`. The manifest records
 the local script digest and the subsequent accuracy interval calculation.
-Exact replay requires the private score archive and local script.
+
+## Reproduction
+
+From the repository root with the project environment, run the following
+command with the original five archive parts in `human-label-safe-doc-team-share/`
+or supply their directory with `--share-dir PATH`.
+
+```sh
+.venv/bin/python scripts/74_human_model_comparison.py --include-frozen-test --include-human-labels
+```
+
+The script joins the archived scores to the tracked exports, computes the
+Wilson intervals and writes CSV, Markdown and a manifest under `reports/`
+in a fresh directory. The manifest records both access flags.

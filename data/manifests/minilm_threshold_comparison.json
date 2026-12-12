@@ -1,4 +1,5 @@
 {
+  "replay_script": "scripts/73_minilm_threshold_comparison.py",
   "archive_sha256": "14bf47256db622f27777b7342d2590429e72f0bc625e7a67f2a48c4ff0003c6f",
   "model": "finetune+minilm [real-only]",
   "cutoffs": [

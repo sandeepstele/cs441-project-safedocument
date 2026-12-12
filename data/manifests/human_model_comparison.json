@@ -1,4 +1,5 @@
 {
+  "replay_script": "scripts/74_human_model_comparison.py",
   "read_human_reliability_sample": true,
   "read_frozen_test_slice": true,
   "reason": "Requested per-person retrospective comparison",

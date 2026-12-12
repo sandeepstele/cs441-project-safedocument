@@ -44,4 +44,22 @@ grid in the sweep manifest. For each cutoff, count scores at or above it
 among positives and negatives to obtain catches and false alarms.
 The local `reports/minilm-calibration/compare.py --include-frozen-test`
 used archived scores for all four slices. The public tables contain
-aggregate counts. Exact replay requires the private inputs and local scripts.
+aggregate counts.
+
+## Reproduction
+
+Run from the repository root with the project environment and the five
+original archive parts in `human-label-safe-doc-team-share/`. Use
+`--share-dir PATH` to select a different directory. Each invocation writes
+CSV, Markdown and a run manifest in a fresh directory under `reports/`.
+
+```sh
+.venv/bin/python scripts/72_minilm_threshold_sweep.py
+.venv/bin/python scripts/73_minilm_threshold_comparison.py --include-frozen-test
+```
+
+Script 72 needs the base MiniLM weights and writes a private calibration.csv.
+To repeat just the sweep, supply `--calibration-csv PATH` to script 72.
+The original refit scores reproduce the published grid exactly. A fresh fit
+can yield small numerical differences, particularly at score boundaries.
+Script 73 uses the archived scores directly.

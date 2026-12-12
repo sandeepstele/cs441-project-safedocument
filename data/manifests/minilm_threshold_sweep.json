@@ -1,4 +1,5 @@
 {
+  "replay_script": "scripts/72_minilm_threshold_sweep.py",
   "created": "2026-12-12T13:00:54.928798-06:00",
   "commit": "0cbb963b0797ea0f36d688c4ba9c8e3a1124dd2a",
   "source": "human-label-safe-doc-team-share, paragraphs_exhibits.parquet, val_real only, group split 441",

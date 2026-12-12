@@ -18,7 +18,8 @@ compared three calibration candidates against archived scores and evaluated
 each reviewer separately. Results commit `4a4423a`, checkout `0cbb963`.
 The [threshold report](reports/minilm_thresholds.md) and
 [reviewer report](reports/human_model_comparison.md) link the tables and
-run manifests. The manifests identify the local analysis scripts by digest.
+run manifests. The manifests identify the original local scripts by digest
+and the tracked replay scripts (72–74). See the reports for commands.
 
 The cutoff comparisons reuse the frozen exhibits after the original results
 were known. The human sample also comes from those exhibits. Treat these
