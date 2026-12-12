@@ -308,8 +308,8 @@ what changes the recommendation.
 | 4.8 | Shortcut diagnostics | Run before the freeze. Length is the one probe that fires. |
 | 4.9 | Per-category recall | Reported per category because pooling hides the weak ones. |
 | 4.10 | Per-source precision | Never pooled across sources; the lift is not uniform. |
-| 4.11 | Inter-annotator agreement | κ 0.508, and what that does and does not license. |
-| 4.11a | A threshold difference, not label noise | 96.3% of disagreements run one direction; κ reaches 93.3% of its attainable maximum. The annotators differ in *where* they draw the line, not in reliability. |
+| 4.11 | Inter-annotator agreement | Human κ 0.067-0.376 across three labellers, reaching only 7-40% of its attainable maximum. Our own pre-measurement prediction of 0.6-0.7 was wrong, and that is the result. |
+| 4.11a | Machines differ on the cut, humans on the items | The two LLM annotators reach 93.3% of attainable κ with 96.3% of disagreements one-directional: a criterion shift. The humans reach 7-40% with directionality at a coin flip. The explanation that fits the machines does not fit the people. |
 | 4.12 | The precision ceiling, tightened | Three method generations on one real corpus show no movement; the prevalence identity bounds what precision can mean here. |
 
 **The two results to read if you read nothing else** are 4.1 (the false-alarm
@@ -1044,14 +1044,58 @@ without the floor printed beside it.
 Reported from the **human-human** sample only. Agreement between two LLM
 annotators at temperature 0 is not a reliability coefficient — two
 deterministic decoders have no sampling variability to measure — and is
-reported separately as a consistency check. Expect human κ of 0.6-0.7;
-trained professionals on a comparable task reached 0.67, and **above 0.75
-would be a red flag** for construct collapse.
+reported separately as a consistency check.
 
-#### 4.11a The annotator disagreement is a threshold difference, not label noise
+> **SUPERSEDED** (measured 2026-12-11, commit `f0bd8da`). This section
+> previously read: *"Expect human κ of 0.6-0.7; trained professionals on a
+> comparable task reached 0.67, and above 0.75 would be a red flag for
+> construct collapse."* That was a prediction made before the sample was
+> labelled. It is wrong, and the measurement below is what replaced it. The
+> prediction is kept here rather than deleted because what it got wrong is
+> itself the result.
 
-This reframes the project's weakest-looking statistic, and it is the single
-most useful thing the audit produced.
+Three team members labelled the blind 60-paragraph sample independently,
+without seeing each other's answers or any model label
+(`scripts/49_human_reliability.py`, `results/tables/human_reliability.csv`).
+Each pair overlaps on 57-59 paragraphs, above the guideline's floor of 50.
+
+| Pair | κ | 95% CI | κ_max | Fraction attained |
+|---|---|---|---|---|
+| 1 vs 2 | **0.376** | [0.098, 0.630] | 0.931 | **40.4%** |
+| 1 vs 3 | **0.180** | [−0.116, 0.474] | 0.893 | **20.1%** |
+| 2 vs 3 | **0.067** | [−0.223, 0.377] | 0.963 | **6.9%** |
+
+Pairs are reported separately and not pooled: averaging over pairs whose base
+rates differ would describe no annotator. One pair, 1 vs 2, falls inside the
+0.33-0.67 band published for comparable judgements; the other two fall below
+every figure we found in the literature.
+
+**Labeller 3 reported being unwell on the day of labelling, in writing and in
+their own words, before their labels were pushed and before any κ was
+computed.** A sensitivity analysis excluding them is in
+`results/tables/human_reliability_excluding_3.csv`, with the reason recorded
+in its manifest. It leaves the conclusion intact: the two remaining
+labellers, both of whom completed the guideline's pilot step, reach κ 0.376 at
+40.4% of attainable. The exclusion changes which figure is foregrounded, not
+what the measurement says, which is why the three-labeller figure above is the
+primary one.
+
+**What this costs the project.** Every precision and recall figure in §4 is
+scored against gold labels that three humans, working from the same frozen
+guideline, could not reproduce among themselves. That does not make the model
+numbers wrong — they are consistent, and the threshold was never fitted on
+test — but it bounds what they mean. We are measuring agreement with one
+particular labelling of a construct, not recovery of a stable ground truth.
+Limitation 28 in §5 carries this.
+
+#### 4.11a The *machine* annotators differ on where to cut; the humans differ on which paragraphs
+
+Read this section as a claim about the two LLM annotators only. The same
+decomposition applied to the human labellers in §4.11 gives the opposite
+answer, and the contrast is set out at the end of this section. The heading
+previously read "The annotator disagreement is a threshold difference, not
+label noise", which the human measurement of 2026-12-11 showed to be true of
+the machines and false of the people.
 
 | | test | val |
 |---|---|---|
@@ -1086,6 +1130,40 @@ achievable precision. No such result exists, and the opposite has been argued
 and simulated (Boguslav & Cohen 2017; Richie, Grover & Tsui 2022, which shows models
 can exceed inter-annotator agreement). The ceiling argument rests on the
 prevalence identity and the flat empirical frontier below, not on kappa.
+
+**The humans invert this, and the inversion is the finding.** The same
+decomposition, same formula, applied to the three human labellers:
+
+| | Two LLM annotators | Three human labellers |
+|---|---|---|
+| κ | 0.508 | 0.067 – 0.376 |
+| κ_max given marginals | 0.544 | 0.893 – 0.963 |
+| **Fraction of attainable κ** | **93.3%** | **6.9% – 40.4%** |
+| Disagreements running one direction | 96.3% | 52% – 57% |
+| Prevalence spread across annotators | 0.10 vs 0.34 | 0.38, 0.41, 0.44 |
+
+The machines have *far apart* base rates and so almost no room to agree —
+κ_max is only 0.544 — and they use nearly all of it. Their shortfall is a
+marginal difference: one is systematically stricter, its positive set nearly a
+subset of the other's, and they agree on the ranking.
+
+The humans are the mirror image. Their base rates are close, so κ_max sits
+near 0.93-0.96 and there is ample room to agree, and they use between 7% and
+40% of it. Their disagreements split roughly evenly in both directions —
+52-57%, which is a coin flip, against the machines' 96.3%. Neither labeller in
+any pair is the stricter one. They are not drawing the same line in different
+places; they are disagreeing about *which paragraphs* are confidential.
+
+This is the project's least comfortable result and probably its most
+informative. The explanation we had for the machine disagreement — a criterion
+shift on a shared underlying judgement — is not available for the humans,
+because the structure that supported it is absent. What the human data is
+consistent with instead is that paragraph-level business confidentiality,
+judged in isolation and without the surrounding document, is a construct that
+trained readers working from an eight-page frozen guideline do not apply
+consistently. We did not design an experiment to establish that, and we do not
+claim it as established; we report that our own reliability sample behaves the
+way it would if that were true.
 
 ### 4.12 The precision ceiling claim, tightened
 
@@ -1480,6 +1558,39 @@ paragraphs were agreed and so bypassed adjudication.
     make 3–4. Low measured seed variance is an empirical result on these runs
     and should not be defended by citing published 3-epoch stability results,
     which do not describe a 22-epoch run.
+
+28. **The gold labels encode a construct our own labellers did not reproduce**
+    (§4.11, `results/tables/human_reliability.csv`). Three team members
+    independently labelled a blind 60-paragraph sample under the frozen
+    guideline. Pairwise Cohen's κ came out at 0.376, 0.180 and 0.067 — between
+    6.9% and 40.4% of the maximum attainable given their own marginals, with
+    disagreements splitting evenly in both directions rather than one. This is
+    the single largest threat to the interpretation of every precision and
+    recall figure in §4, and it is larger than the sample-size and adjudication
+    limitations above, because it concerns what the target variable *is*
+    rather than how well it was estimated.
+
+    What it does and does not do. It does **not** make the model numbers
+    inconsistent: thresholds were fitted on a calibration half, the test slice
+    was frozen before any model was scored on it, and every arm is scored
+    against the same labels, so the comparisons between arms stand. What it
+    removes is the right to read those numbers as recovery of a stable ground
+    truth. They measure agreement with one particular labelling of
+    paragraph-level confidentiality, produced by two LLM annotators and a model
+    tie-break, which three humans given the same written criterion would not
+    have reproduced among themselves.
+
+    Three further consequences we did not have room to resolve. (a) The
+    reliability sample is 57-59 paragraphs per pair, so each κ carries an
+    interval roughly ±0.22 wide; the point estimates should not be compared
+    with one another. (b) One labeller reported being unwell before labelling;
+    the sensitivity analysis excluding them
+    (`results/tables/human_reliability_excluding_3.csv`) gives κ 0.376 at 40.4%
+    of attainable, so the conclusion does not depend on including them. (c) The
+    sample cannot be redrawn — once a labeller has seen it alongside a model
+    label, independence is gone — so this measurement cannot be improved
+    within this project, only replaced by a new sample under a revised
+    guideline.
 
 ## 6. Checklist
 
