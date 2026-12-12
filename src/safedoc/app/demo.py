@@ -45,13 +45,10 @@ from safedoc.config import CONFIDENTIAL_CATEGORIES
 from safedoc.text import clean as C
 from safedoc.text import segment as S
 
-REVIEW_BAND = 0.10
-"""Half-width of the review band around the frozen threshold."""
-# why: UNDOCUMENTED - 0.10 is a presentation choice, not a calibrated one. No
-# measurement behind it appears in docs/DECISIONS.md, and it is not the
-# conformal band from eval.metrics.rcps_threshold. A reader changing it needs
-# to know that it only widens the band shown to the user; it does not touch
-# the frozen threshold any reported number was computed at.
+# why: the old ±0.10 display band required an extra 0.10 to turn red.
+# Reserve two slider steps on either side for borderline scores.
+# This width is a UI choice, not a calibrated uncertainty estimate.
+REVIEW_BAND = 0.02
 
 
 def classify_paragraphs(text: str, model, encoder: str, threshold: float):
@@ -91,7 +88,7 @@ def classify_paragraphs(text: str, model, encoder: str, threshold: float):
 
     rows = []
     for paragraph, score, sd in zip(paragraphs, scores, spread, strict=True):
-        if score >= threshold + REVIEW_BAND:
+        if score > threshold + REVIEW_BAND:
             state = "FLAGGED"
         # why: the `sd > 0.15` arm sends a paragraph to REVIEW even when its
         # mean score is far below the threshold. A large spread across the
@@ -152,7 +149,7 @@ def build_app(model, *, encoder: str = "minilm", threshold: float = 0.5):
         # user and to a black-and-white printout of a slide, so the text label
         # is the accessible channel and the colour is decoration.
         highlighted = [
-            (paragraph + f"\n[{state}  score {score:.2f}]\n\n", state)
+            (paragraph + f"\n[{state}  score {score:.4f}]\n\n", state)
             for paragraph, score, state, _ in rows
         ]
         n_flagged = sum(1 for _, _, s, _ in rows if s == "FLAGGED")
@@ -179,7 +176,8 @@ def build_app(model, *, encoder: str = "minilm", threshold: float = 0.5):
                 box = gr.Textbox(lines=18, label="Document text",
                                  placeholder="Paste a document here...")
                 slider = gr.Slider(0.0, 1.0, value=threshold, step=0.01,
-                                   label=f"Threshold (frozen value {threshold:.2f})")
+                                   label=f"Flag threshold (default {threshold:.4f})",
+                                   info=f"Orange within ±{REVIEW_BAND:.2f} of the threshold. Red above that range, green below.")
                 button = gr.Button("Check", variant="primary")
             with gr.Column():
                 out = gr.HighlightedText(

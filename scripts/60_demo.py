@@ -51,7 +51,7 @@ def load_model(encoder: str):
             # FIRST alphabetical row containing "embed" -- `embed+mlp [mixed]`
             # at tau 0.04624 -- while the served bundle is
             # `tfidf+lr [real-only]` at tau 0.33781. Wrong model family AND
-            # wrong training mix. Because the app's REVIEW_BAND is 0.10, a tau
+            # wrong training mix. With the old ±0.10 review band, a tau
             # of 0.04624 makes the "clear" verdict unreachable (it needs
             # score < -0.054) and tau + 0.10 = 0.146 sits below the observed
             # minimum score, so every paragraph came back FLAGGED. Found by an
