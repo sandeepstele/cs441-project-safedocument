@@ -1,7 +1,16 @@
 {
   "script": "scripts/49_human_reliability.py",
-  "run_at": "2026-12-11T20:54:07-06:00",
-  "git_commit": "244e2ea39a6914ec08ff2beb70c1c7baee833658-dirty",
+  "run_at": "2026-12-11T20:59:12-06:00",
+  "git_commit": "f0bd8da2e1e07edf4d31133756aecc242e7fd013-dirty",
+  "table": "human_reliability",
+  "is_primary_result": true,
+  "labellers_who_filed": [
+    "1",
+    "2",
+    "3"
+  ],
+  "excluded_labellers": [],
+  "exclusion_reason": "",
   "inputs": {
     "1": "data/human_labels/RELIABILITY_LABELS_person_1.csv",
     "2": "data/human_labels/RELIABILITY_LABELS_person_2.csv",

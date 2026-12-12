@@ -273,7 +273,30 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dir", type=Path, default=LABEL_DIR,
                         help="folder holding the exported label files")
+    parser.add_argument("--exclude", action="append", default=[], metavar="PERSON",
+                        help="labeller to leave out; repeatable. Requires --why. "
+                             "Writes to a separate table, never the primary one.")
+    parser.add_argument("--why", default="",
+                        help="the protocol reason for --exclude, recorded in the "
+                             "manifest and printed in the table caption")
     args = parser.parse_args()
+
+    # why: an exclusion is the single most suspect operation this script can
+    # perform -- leaving out the labeller whose numbers you dislike, after
+    # seeing them, is how a reliability figure stops meaning anything. Three
+    # guards make it survivable rather than forbidden: it cannot run without a
+    # stated reason, the reason is stored in the manifest beside the figure,
+    # and the output goes to its own table name so it can never be mistaken
+    # for the primary result. R-44 in docs/DECISIONS.md is this project's own
+    # worked example of what happens without such guards.
+    if args.exclude and not args.why:
+        print("--exclude requires --why: the protocol reason for leaving a "
+              "labeller out, in a few words.")
+        print()
+        print("It is recorded in the manifest and printed in the table caption,")
+        print("because an unexplained exclusion is indistinguishable from")
+        print("dropping the labeller whose result you did not like.")
+        return 2
 
     files = discover(args.dir)
     if len(files) < 2:
@@ -282,6 +305,20 @@ def main() -> int:
         return 1
 
     print(f"labellers found: {', '.join('person ' + p for p in files)}")
+
+    all_found = list(files)
+    excluded = [p for p in args.exclude if p in files]
+    unknown = [p for p in args.exclude if p not in files]
+    if unknown:
+        print(f"--exclude named {unknown}, which did not file. Nothing to exclude.")
+        return 2
+    if excluded:
+        files = {p: path for p, path in files.items() if p not in excluded}
+        if len(files) < 2:
+            print(f"excluding {excluded} leaves {len(files)} labeller(s); need 2.")
+            return 2
+        print(f"EXCLUDED: {', '.join('person ' + p for p in excluded)}")
+        print(f"  reason: {args.why}")
 
     frames = [load_one(path, person) for person, path in files.items()]
     merged = frames[0]
@@ -295,23 +332,38 @@ def main() -> int:
     rows = [pair_row(merged, left, right) for left, right in combinations(files, 2)]
     table = pd.DataFrame(rows)
 
-    save_table(
-        table, "human_reliability",
-        caption=(
-            "Cohen's kappa between human labellers on the blind reliability "
-            "sample, with a document-level bootstrap interval. Each pair is "
-            "reported separately and they are not pooled. This is the only "
-            "inter-annotator reliability figure in the project; the "
-            "machine-machine agreement in annotator_structure is a "
-            "consistency check and is not comparable to it."
-        ),
+    base_caption = (
+        "Cohen's kappa between human labellers on the blind reliability "
+        "sample, with a document-level bootstrap interval. Each pair is "
+        "reported separately and they are not pooled. This is the only "
+        "inter-annotator reliability figure in the project; the "
+        "machine-machine agreement in annotator_structure is a "
+        "consistency check and is not comparable to it."
     )
+    if excluded:
+        name = "human_reliability_excluding_" + "_".join(sorted(excluded))
+        caption = (
+            "SENSITIVITY ANALYSIS, NOT THE PRIMARY RESULT. Excludes "
+            + ", ".join("person " + p for p in sorted(excluded))
+            + f". Stated reason: {args.why}. The primary figure, over all "
+            f"{len(all_found)} labellers who filed, is in human_reliability. "
+            "Quote this table only beside that one, and only with the reason "
+            "above attached. " + base_caption
+        )
+    else:
+        name, caption = "human_reliability", base_caption
+    save_table(table, name, caption=caption)
 
     thin = [r["comparison"] for r in rows if r["below_minimum"]]
     manifest = {
         "script": "scripts/49_human_reliability.py",
         "run_at": datetime.now(UTC).astimezone().isoformat(timespec="seconds"),
         "git_commit": git_commit(),
+        "table": name,
+        "is_primary_result": not excluded,
+        "labellers_who_filed": all_found,
+        "excluded_labellers": sorted(excluded),
+        "exclusion_reason": args.why,
         "inputs": {person: str(path) for person, path in files.items()},
         "n_labellers": len(files),
         "n_pairs": len(rows),
@@ -331,7 +383,7 @@ def main() -> int:
         ),
         "guideline_version": "1.1",
     }
-    out = MANIFESTS / "human_reliability.json"
+    out = MANIFESTS / f"{name}.json"
     out.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
     print()
