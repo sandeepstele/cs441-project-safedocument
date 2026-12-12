@@ -26,29 +26,37 @@ def review_band(threshold: float) -> float:
 
 
 def classify_paragraphs(text: str, model, encoder: str, threshold: float):
-    """Score every paragraph of a pasted document and assign it a state.
+    """Score eligible paragraphs and keep short blocks in display order.
 
     Args:
-        text: Raw pasted document text. Cleaned and segmented here with the
-            same ``clean``/``segment`` pipeline the training corpus was built
-            with, so the model sees the representation it was fitted on.
+        text: Raw pasted text, split on blank lines before cleaning for scoring.
         model: A fitted classifier. ``SeedAveragedMLP`` additionally yields a
             per-paragraph seed spread; anything else exposing
             ``predict_proba`` is scored with a zero spread.
         encoder: Sentence-encoder key (``"minilm"``, ``"bge-small"``), used
             only on the ``SeedAveragedMLP`` path.
-        threshold: The frozen decision threshold, from
-            ``results/tables/threshold_calibration.csv``.
+        threshold: The selected model cutoff or a manual slider value.
 
     Returns:
-        One ``(paragraph, score, state, spread)`` tuple per paragraph, in
-        document order, where ``state`` is ``"FLAGGED"``, ``"REVIEW"`` or
-        ``"clear"``. An empty list if nothing segmented into a paragraph.
+        One (text, score, state, spread) tuple per block. Unscored blocks
+        have no score or spread and never enter the prediction batch.
     """
-    cleaned = C.clean(text)
-    paragraphs = S.segment(cleaned.text)
+    # why: document cleaning and orphan merging can discard short headers or
+    # attach them to a neighbour before the UI has a chance to show them.
+    blocks = S.split_blocks(text, unwrap=False)
+    rows = [(block, None, "short", None) for block in blocks]
+    positions = []
+    paragraphs = []
+    for i, block in enumerate(blocks):
+        if len(block.split()) < S.MIN_PARAGRAPH_WORDS:
+            continue
+        cleaned = " ".join(C.clean_block(block).text.split())
+        if len(cleaned.split()) < S.MIN_PARAGRAPH_WORDS:
+            continue
+        positions.append(i)
+        paragraphs.append(cleaned)
     if not paragraphs:
-        return []
+        return rows
 
     from safedoc.models.embed_mlp import SeedAveragedMLP, encode
 
@@ -61,8 +69,7 @@ def classify_paragraphs(text: str, model, encoder: str, threshold: float):
         spread = np.zeros(len(paragraphs))
 
     band = review_band(threshold)
-    rows = []
-    for paragraph, score, sd in zip(paragraphs, scores, spread, strict=True):
+    for i, score, sd in zip(positions, scores, spread, strict=True):
         if score > threshold + band:
             state = "FLAGGED"
         # why: the `sd > 0.15` arm sends a paragraph to REVIEW even when its
@@ -79,7 +86,7 @@ def classify_paragraphs(text: str, model, encoder: str, threshold: float):
             state = "REVIEW"
         else:
             state = "clear"
-        rows.append((paragraph, float(score), state, float(sd)))
+        rows[i] = (blocks[i], float(score), state, float(sd))
     return rows
 
 
@@ -88,12 +95,13 @@ def performance(choice: Choice) -> str:
     row = choice.reference
     if row is None:
         return "No published test results for this model."
+    count = int(row.get("n_paragraphs") or row["n"])
     return f"""
     <div class="metrics">
       <div>Precision<strong>{float(row["precision"]):.1%}</strong></div>
       <div>Recall<strong>{float(row["recall"]):.1%}</strong></div>
     </div>
-    <div class="basis">Test cutoff {float(row["threshold"]):.6g} · 1,100 paragraphs</div>
+    <div class="basis">Test results · {count:,} paragraphs · cutoff {float(row["threshold"]):.6g}</div>
     """
 
 
@@ -108,12 +116,31 @@ EMPTY = """
 
 def highlights(rows):
     """Render only escaped document text inside color-coded paragraphs."""
-    return "".join(
-        f'<article class="passage {state.lower()}">'
-        f"<header><b>{state.capitalize()}</b><span>Score {score:.6g}</span></header>"
-        f"<p>{escape(text)}</p></article>"
-        for text, score, state, _ in rows
-    )
+    cards = []
+    for text, score, state, _ in rows:
+        header = (
+            "<b>Too short for review</b>"
+            if score is None
+            else f"<b>{state.capitalize()}</b><span>Score {score:.6g}</span>"
+        )
+        cards.append(
+            f'<article class="passage {state.lower()}">'
+            f"<header>{header}</header><p>{escape(text)}</p></article>"
+        )
+    return "".join(cards)
+
+
+def summarize(rows):
+    """Report flag rates over scored paragraphs only."""
+    short = sum(row[1] is None for row in rows)
+    scored = len(rows) - short
+    if not scored:
+        return f"No paragraphs scored. Each needs at least {S.MIN_PARAGRAPH_WORDS} words."
+    flagged = sum(row[2] == "FLAGGED" for row in rows)
+    review = sum(row[2] == "REVIEW" for row in rows)
+    noun = "paragraph" if scored == 1 else "paragraphs"
+    summary = f"{flagged} of {scored} {noun} flagged ({flagged / scored:.0%}), {review} for review."
+    return summary + (f" {short} too short for review." if short else "")
 
 
 def build_app(choices: dict[str, Choice]):
@@ -131,9 +158,10 @@ def build_app(choices: dict[str, Choice]):
             1,
             value=cutoff,
             step=0.00001,
+            buttons=[],
             label="Flag threshold",
             elem_id="threshold",
-            info=f"Default {cutoff:.6g} · Review ±0.02, narrower near 0 and 1",
+            info=f"Default {cutoff:.6g}",
         )
 
     def switch(name):
@@ -146,12 +174,7 @@ def build_app(choices: dict[str, Choice]):
         rows = classify_paragraphs(text, choice.model, choice.encoder, tau)
         if not rows:
             return EMPTY, "No paragraphs found. Paste at least one full paragraph."
-        flagged = sum(state == "FLAGGED" for _, _, state, _ in rows)
-        review = sum(state == "REVIEW" for _, _, state, _ in rows)
-        return highlights(rows), (
-            f"{flagged} of {len(rows)} paragraphs flagged "
-            f"({flagged / len(rows):.0%}), {review} for review."
-        )
+        return highlights(rows), summarize(rows)
 
     with gr.Blocks(title="SafeDocument") as app:
         gr.HTML("""
@@ -171,6 +194,8 @@ def build_app(choices: dict[str, Choice]):
                 note = gr.HTML(performance(choices[default]))
             with gr.Column(elem_id="tuning", scale=6, min_width=265):
                 slider = threshold_control(default)
+                # why: Gradio's built-in reset remembers the page-load value.
+                reset = gr.Button("↺ Reset", elem_id="reset-threshold", size="sm", scale=0)
         with gr.Row(elem_id="workspace"):
             with gr.Column(elem_id="source", min_width=290):
                 gr.HTML(
@@ -193,8 +218,10 @@ def build_app(choices: dict[str, Choice]):
                 out = gr.HTML(EMPTY, elem_id="findings")
                 summary = gr.Markdown(elem_id="summary")
         selector.change(switch, selector, [slider, note, out, summary], api_name="select_model")
+        reset.click(threshold_control, selector, slider, api_name="reset_threshold")
         button.click(run, [box, selector, slider], [out, summary], api_name="check")
-        gr.HTML("""<div class="foot">Precision and recall use the published binary cutoff on
-         LLM-labeled exhibits. Custom thresholds and review colors are unmeasured.
-         Check the original before sharing, as some text can be omitted or misclassified.</div>""")
+        gr.HTML("""<div class="foot">Precision and recall come from archived tests on
+         LLM-labeled exhibits at the listed cutoff. Local refits may differ.
+         Moving the slider does not update these metrics. The review band is ±0.02,
+         narrower near 0 and 1. Check the original before sharing.</div>""")
     return app

@@ -26,6 +26,18 @@ These are presentation choices. Revisit them if a measured user study
 supports a different review policy. See `scripts/60_demo.py` and
 `src/safedoc/app/demo.py`.
 
+The contributor requested that the demo call the R-49 high-recall preset
+**MiniLM**, call the original bundle cutoff **MiniLM HighRecall**, and
+remove Balanced from the menu. Fewer alerts stays available. Reset reads
+the current selection. The displayed metrics always come from the archived
+`test_real_internal` rows, including the exploratory comparisons in R-49.
+
+For pasted text, the demo splits paragraphs on blank lines before cleaning
+individual blocks. This preserves short headers and signatures in the display.
+Blocks below the training word minimum before or after cleaning appear in
+grey and are excluded from predictions and the flag rate. This display
+policy does not change training or evaluation.
+
 ### R-49. Retrospective MiniLM thresholds and per-reviewer comparisons
 
 **2026-12-12 · Exploratory.** At the project contributor's request, Codex

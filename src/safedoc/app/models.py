@@ -19,12 +19,12 @@ MINILM = "finetune+minilm [real-only]"
 KEYWORD = "keyword-rule"
 NAMES = {
     LEXICAL: "TF-IDF + Logistic Regression",
-    MINILM: "MiniLM · Original",
+    MINILM: "MiniLM HighRecall",
     "embed+mlp [real-only]": "Embeddings + MLP",
     KEYWORD: "Keyword rule",
 }
-# why: names distinguish R-49's three operating points in the selector.
-PRESETS = {0.0042: "High recall", 0.207: "Balanced", 0.230: "Fewer alerts"}
+# why: R-50 keeps the original bundle cutoff under HighRecall.
+PRESETS = {0.0042: "MiniLM", 0.230: "MiniLM · Fewer alerts"}
 
 
 @dataclass(frozen=True)
@@ -70,15 +70,11 @@ def load_choices(folder: Path, encoder: str) -> dict[str, Choice]:
             for row in results("minilm_threshold_comparison.csv", "dataset"):
                 tau = float(row["threshold"])
                 if tau in PRESETS:
-                    choices[f"MiniLM · {PRESETS[tau]}"] = Choice(
-                        choice.model, choice.encoder, tau, row
-                    )
+                    choices[PRESETS[tau]] = Choice(choice.model, choice.encoder, tau, row)
     # why: use the rule's actual any-marker cutoff, independent of installed bundles.
     rule = tests.get(KEYWORD)
     choices[NAMES[KEYWORD]] = Choice(
         KeywordRule().fit([]), encoder, float(rule["threshold"]) if rule else 0.5, rule
     )
-    if NAMES[LEXICAL] in choices:
-        first = choices.pop(NAMES[LEXICAL])
-        choices = {NAMES[LEXICAL]: first, **choices}
-    return choices
+    priority = (NAMES[LEXICAL], "MiniLM", NAMES[MINILM])
+    return {**{name: choices[name] for name in priority if name in choices}, **choices}
