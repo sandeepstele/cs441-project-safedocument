@@ -1,7 +1,7 @@
 {
   "script": "scripts/49_human_reliability.py",
-  "run_at": "2026-12-11T20:59:16-06:00",
-  "git_commit": "f0bd8da2e1e07edf4d31133756aecc242e7fd013-dirty",
+  "run_at": "2026-12-11T21:01:27-06:00",
+  "git_commit": "76c91a5a288175e90e9ee6e0ff0ac39c16244c8a-dirty",
   "table": "human_reliability_excluding_3",
   "is_primary_result": false,
   "labellers_who_filed": [
@@ -12,7 +12,7 @@
   "excluded_labellers": [
     "3"
   ],
-  "exclusion_reason": "person 3 did not complete the guideline section 4 step 1 pilot-and-discuss step; persons 1 and 2 each pushed a pilot pass first, visible in commit history predating the kappa",
+  "exclusion_reason": "labeller reported being unwell on the day of labelling, in their own words and in writing at 18:54 and 20:52 local time, either side of their 20:50 push; the first statement predates their labels and both predate the kappa computation, so the reason is independent of the result. They also did not complete the guideline section 4 step 1 pilot pass, consistent with working while unwell.",
   "inputs": {
     "1": "data/human_labels/RELIABILITY_LABELS_person_1.csv",
     "2": "data/human_labels/RELIABILITY_LABELS_person_2.csv"
