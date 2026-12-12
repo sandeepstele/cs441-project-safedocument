@@ -1,0 +1,26 @@
+{
+  "script": "76_verify_minilm_calibration.py",
+  "commit": "7ae8383c2efa4641d43f9fda810ed8278514543d",
+  "script_sha256": "dd70821897d212f837546c488013f7f204c1079ac694a01205a4e92be384bf84",
+  "created": "2026-12-12T22:07:11.907049+00:00",
+  "original_commit": "593e31d57348020a7b0f5d1302fb6977aafe82b4",
+  "model": "finetune+minilm [real-only]",
+  "inputs": [
+    "data/interim/negative_slice_scores.parquet",
+    "data/processed/paragraphs_exhibits.parquet",
+    "data/manifests/training_mix.json",
+    "models/minilm_real.joblib"
+  ],
+  "archive_sha256": "14bf47256db622f27777b7342d2590429e72f0bc625e7a67f2a48c4ff0003c6f",
+  "bundle_sha256": "7f0c1f86cb6a0577c81054a2a08a0b9713f3623a8d23fa908c62ea2e7c2e2d35",
+  "read_frozen_test_slice": false,
+  "calibration_paragraphs": 283,
+  "mean_absolute_difference": 4.884885630626412e-08,
+  "max_absolute_difference": 2.753734588578638e-06,
+  "changed_binary_decisions": {
+    "0.0025334317120723425": 0,
+    "0.0042": 0,
+    "0.207": 0,
+    "0.23": 0
+  }
+}

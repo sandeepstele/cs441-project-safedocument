@@ -50,6 +50,15 @@ The cost of that change differed substantially on the exhibit test set.
 [Refit and sweep settings](../../data/manifests/minilm_threshold_sweep.json) ·
 [Archived score comparison](../../data/manifests/minilm_threshold_comparison.json)
 
+## Reproducibility of the website model
+
+We [compared the website’s MiniLM refit](../../scripts/76_verify_minilm_calibration.py)
+at checkout `7ae8383` with the original scores from `593e31d` on all 283
+calibration paragraphs. The [largest absolute score difference](../../data/manifests/minilm_calibration_agreement.json)
+was 2.75 × 10⁻⁶. Both models made identical binary decisions at the original
+cutoff and all three cutoffs above, so calibration precision, recall and F1
+were unchanged at each cutoff. This check used no frozen test examples.
+
 ## Provenance
 
 Results commit `4a4423a`. The local script `reports/minilm-calibration/sweep.py`
