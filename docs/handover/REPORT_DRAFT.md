@@ -1139,8 +1139,17 @@ decomposition, same formula, applied to the three human labellers:
 | κ | 0.508 | 0.067 – 0.376 |
 | κ_max given marginals | 0.544 | 0.893 – 0.963 |
 | **Fraction of attainable κ** | **93.3%** | **6.9% – 40.4%** |
-| Disagreements running one direction | 96.3% | 52% – 57% |
+| Directional asymmetry of disagreements | 0.925 | **0.040 – 0.130** |
+| McNemar, marginal homogeneity | χ² 229.5 | **p = 0.68, 0.82, 1.00** |
 | Prevalence spread across annotators | 0.10 vs 0.34 | 0.38, 0.41, 0.44 |
+
+Directional asymmetry is |a−b| / (a+b) over the two discordant cells: 0 is
+perfectly symmetric disagreement, 1 is entirely one-directional. We report it
+in this form deliberately. The more common max(a,b)/(a+b) **cannot fall below
+0.5**, so quoting the humans at "52-57% one-directional" beside the machines'
+96.3% would invite the reader to hear a modest majority where there is in fact
+no directional structure at all. An earlier draft of this section made that
+error.
 
 The machines have *far apart* base rates and so almost no room to agree —
 κ_max is only 0.544 — and they use nearly all of it. Their shortfall is a
@@ -1149,10 +1158,21 @@ subset of the other's, and they agree on the ranking.
 
 The humans are the mirror image. Their base rates are close, so κ_max sits
 near 0.93-0.96 and there is ample room to agree, and they use between 7% and
-40% of it. Their disagreements split roughly evenly in both directions —
-52-57%, which is a coin flip, against the machines' 96.3%. Neither labeller in
-any pair is the stricter one. They are not drawing the same line in different
-places; they are disagreeing about *which paragraphs* are confidential.
+40% of it. McNemar's exact test cannot reject marginal homogeneity for any
+pair (p = 0.68, 0.82, 1.00), and the directional asymmetry of their
+disagreements is 0.040 to 0.130 — that is, approximately zero. Neither
+labeller in any pair is the stricter one. They are not drawing the same line
+in different places; they are disagreeing about *which paragraphs* are
+confidential.
+
+One pair is distinguishable from chance and two are not: the κ interval
+excludes zero for 1 vs 2 ([0.098, 0.630]) and contains it for 1 vs 3
+([−0.116, 0.474]) and 2 vs 3 ([−0.223, 0.377]). We do not attach a verbal
+band such as "moderate" to any of them, for the reason given in
+`src/safedoc/labeling/agreement.py`: the Landis-Koch labels have no
+calibration behind them. Note also that the three κ are computed on heavily
+overlapping paragraph sets with a shared bootstrap seed, so they are not
+independent and must not be differenced or tested against one another.
 
 This is the project's least comfortable result and probably its most
 informative. The explanation we had for the machine disagreement — a criterion

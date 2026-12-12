@@ -212,8 +212,35 @@ def marginal_structure(merged: pd.DataFrame, left: str, right: str) -> dict:
     discordant = a_only + b_only
     stricter_only = min(a_only, b_only)
     stricter_total = min(a_pos, b_pos)
+
+    # why: McNemar's EXACT test, not the chi-square script 58 uses for the
+    # machines. 58 justifies the asymptotic form by having 268 discordant
+    # pairs; these pairs have 18 to 25, which is squarely in the regime the
+    # exact test exists for. It answers the question the decomposition is
+    # really asking -- do the two labellers differ in base rate at all -- with
+    # a p-value instead of an eyeballed ratio.
+    from statsmodels.stats.contingency_tables import mcnemar
+    mcnemar_p = (float(mcnemar([[both_pos, a_only], [b_only, both_neg]],
+                               exact=True).pvalue)
+                 if discordant else float("nan"))
+
     return {
         "kappa_max_given_marginals": kappa_max,
+        # why: PABAK = 2*po - 1, prevalence-adjusted bias-adjusted kappa. Added
+        # so the human row carries the same columns script 58 reports for the
+        # machines; without it the two cannot actually be set side by side,
+        # which the module docstring promises they can.
+        "pabak": 2 * po - 1,
+        "mcnemar_exact_p_marginal_homogeneity": mcnemar_p,
+        # why: |a_only - b_only| / discordant, NOT max(...)/discordant. The max
+        # form cannot go below 0.5 by construction, so reporting 0.52 beside
+        # the machines' 0.963 reads as "a modest majority runs one way" when it
+        # actually means "there is no directional structure at all". This form
+        # has a floor of 0 and says what it looks like it says: 0 is perfectly
+        # symmetric disagreement, 1 is entirely one-directional. Caught in
+        # review 2026-12-11 after the misleading form had reached the report.
+        "directional_asymmetry": (
+            abs(a_only - b_only) / discordant if discordant else float("nan")),
         # why: the ratio, not the difference. A kappa of 0.07 against a
         # kappa_max of 0.98 is a different finding from 0.07 against 0.09:
         # the first is item-level noise, the second is a marginal difference

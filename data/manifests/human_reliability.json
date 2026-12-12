@@ -1,7 +1,7 @@
 {
   "script": "scripts/49_human_reliability.py",
-  "run_at": "2026-12-11T20:59:12-06:00",
-  "git_commit": "f0bd8da2e1e07edf4d31133756aecc242e7fd013-dirty",
+  "run_at": "2026-12-11T21:09:55-06:00",
+  "git_commit": "b0d30f9a579c428f86894a91918c68eabaf36e3f-dirty",
   "table": "human_reliability",
   "is_primary_result": true,
   "labellers_who_filed": [
