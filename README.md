@@ -113,13 +113,22 @@ adversarial audit of the evaluation and the labelling pipeline, run on
 supersedes several claims made earlier in that document and in
 `docs/DECISIONS.md`. Two things a reader should know before any number here:
 
-- **No human has adjudicated or audited any label.** The gold labels on the
-  real slices are LLM-produced end to end and are 91.6% identical to what one
-  annotator alone would have produced. See `docs/DATA_STATEMENT.md` section 2.
-- **The annotator disagreement is a threshold difference, not noise.** Cohen's
-  kappa of 0.508 is 93.3% of the maximum attainable given the annotators'
-  marginals, and 96.3% of disagreements run one direction.
-  (`scripts/58_annotator_structure.py`.)
+- **No human has adjudicated or audited any gold label.** The gold labels on
+  the real slices are LLM-produced end to end and are 91.6% identical to what
+  one annotator alone would have produced. See `docs/DATA_STATEMENT.md`
+  section 2. Humans have independently labelled a separate blind 60-paragraph
+  reliability sample (below), which measures the construct rather than
+  correcting the labels.
+- **The two LLM annotators differ on where to cut; three humans differ on which
+  paragraphs.** The machines' Cohen's kappa of 0.508 reaches 93.3% of the
+  maximum attainable given their marginals, which is a criterion shift
+  (`scripts/58_annotator_structure.py`). The three human labellers reach kappa
+  0.376, 0.180 and 0.067 — only 6.9% to 40.4% of attainable, with McNemar
+  unable to reject equal base rates for any pair
+  (`scripts/49_human_reliability.py`). Only the human figure is an
+  inter-annotator reliability coefficient; the machine figure is a consistency
+  check and `docs/labelling_guideline.md` section 5 forbids reporting it as
+  reliability. See report section 4.11 and limitation 28.
 
 ## Evaluation
 
@@ -153,10 +162,10 @@ to measure 0.947. Paragraphs cluster inside documents, which only makes it
 harder: at an intra-document correlation of 0.3 the effective sample size
 falls to about 68 and the requirement rises to 0.971. Those are the planning
 figures for an expected ~150 positives. **Measured on the frozen slice with
-376 positives**, the document bootstrap gives recall 0.894 [0.846, 0.939], a
-half-width of 0.0465 against a Wilson 0.0311 — an empirical design effect of
-2.23, effective n 168, and a required measured recall of **0.938** to certify
-0.90. Quote that, not the planning numbers.
+376 positives**, the document bootstrap gives recall 0.862 [0.806, 0.917], a
+half-width of 0.0555 against 0.0349 at the observed rate — an empirical design
+effect of 2.557, effective n 147, and a required measured recall of **0.941**
+to certify 0.90. Quote that, not the planning numbers.
 
 So the headline is reported as a **measurement, not a certification**: a point
 estimate with a document-level interval, and an explicit statement that the

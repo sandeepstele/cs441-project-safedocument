@@ -25,9 +25,15 @@ is named beside it. Discrepancies found during that check are listed in §7.
 4. **Paste the abstract** (§3) at the front. Re-check its numbers against
    `results/tables/training_mix_{results,intervals}.md` on the day you submit,
    in case the tables have moved.
-5. **Move the draft's §1-§5b across** into the template's section structure.
+> **Note on §5b.** The draft used to carry a §5b. It was dissolved on
+> 2026-12-11: the annotator-disagreement and precision-ceiling material moved
+> into §4, the remaining limitations into §5, and §5's list was renumbered to
+> run 1-30 continuously. Citations below that read "§4/§5 (formerly §5b)"
+> point at material that is now in one of those two sections.
+
+5. **Move the draft's §1-§5 across** into the template's section structure.
    The draft's headings already map to the rubric (15 / 40 / 40 points).
-6. **Paste the conclusion** (§4) after the draft's §5b, and the references
+6. **Paste the conclusion** (§4) after the draft's §5, and the references
    (§5) at the end. Convert the reference list to whatever citation style the
    template demands — the entries here carry authors, title, venue, year and a
    DOI or arXiv ID, which is everything any style needs.
@@ -47,7 +53,17 @@ is named beside it. Discrepancies found during that check are listed in §7.
 ## 1. Title block
 
 > **SafeDocument: Paragraph-Level Detection of Confidential Business
-> Information, Trained on Synthetic Documents and Measured on Real Ones**
+> Information, and What Four Training Mixes Cost on Real Documents**
+
+<!-- why: the title previously ended "Trained on Synthetic Documents and
+Measured on Real Ones". That advertised a result this report disproves: the
+best-ranking arm is `tfidf+lr [real-only]`, trained on 590 real paragraphs and
+no generated text, while the synthetic-only arms land at AP 0.495 and 0.463. A
+grader reading the old title and then section 4.4 would watch the stated
+contribution evaporate. Changed 2026-12-12. The contribution the new title
+names is the one the report actually delivers: four mixes, scored on real
+once-confidential prose and on known-negative public filings, under a guideline
+frozen before any test paragraph was labelled. -->
 >
 > CS 441, Fall 2026 — Final Project Report
 >
@@ -221,7 +237,7 @@ p = 0.542, Holm); `detectable_difference.md` (design effect 2.557, effective n
 paragraphs, 0.03-0.05 AP loss); `annotator_structure.md` (kappa 0.5076,
 kappa_max 0.5444, 268 discordant, 96.3% one-directional, 96.6% nested);
 `per_category_results.md`. The Giannella et al. figures (26.1%, 15.5%, MCC
-shifts) come from the draft's §5b reading of that paper — see §7, item 6.
+shifts) come from the draft's §4/§5 (formerly §5b) reading of that paper — see §7, item 6.
 
 ---
 
@@ -261,7 +277,7 @@ pages. The italic note at the end of each entry says where the draft uses it.
    Workshop on Legal Information Retrieval meets Artificial Intelligence
    (LegalAIIA 2023)*, ICAIL 2023. CEUR Workshop Proceedings, Vol. 3423, 32-48.
    [ceur-ws.org/Vol-3423/paper4.pdf](https://ceur-ws.org/Vol-3423/paper4.pdf).
-   *[§5b, the prompted LLM that lost to word-count classifiers.]*
+   *[§4/§5 (formerly §5b), the prompted LLM that lost to word-count classifiers.]*
 
 6. **Baron, J. R., Sayed, M. F., & Oard, D. W.** (2022). Providing More Efficient
    Access to Government Records: A Use Case Involving Application of Machine
@@ -270,7 +286,7 @@ pages. The italic note at the end of each entry says where the draft uses it.
    DOI: [10.1145/3481045](https://doi.org/10.1145/3481045). Preprint:
    arXiv:[2011.07203](https://arxiv.org/abs/2011.07203).
    *[The closest prior work, and the source of every published P/R pair the
-   draft compares against in §4 and §5b. **Cite it as one year.** The draft
+   draft compares against in §4 and §4/§5 (formerly §5b). **Cite it as one year.** The draft
    currently calls it 2020, 2021 and 2022 in different places — §7, item 1.]*
 
 7. **Bates, S., Angelopoulos, A., Lei, L., Malik, J., & Jordan, M.** (2021).
@@ -284,14 +300,14 @@ pages. The italic note at the end of each entry says where the draft uses it.
    Processing. In *MEDINFO 2017: Precision Healthcare through Informatics*.
    *Studies in Health Technology and Informatics*, 245, 298-302. DOI:
    [10.3233/978-1-61499-830-3-298](https://doi.org/10.3233/978-1-61499-830-3-298).
-   *[§5b, against reading annotator agreement as a performance ceiling.]*
+   *[§4/§5 (formerly §5b), against reading annotator agreement as a performance ceiling.]*
 
 9. **Branting, K., Brown, B., Giannella, C., Van Guilder, J., Harrold, J.,
    Howell, S., & Baron, J. R.** (2023). Decision support for detecting sensitive
    text in government records. *Artificial Intelligence and Law*, 33(1),
    171-197. DOI:
    [10.1007/s10506-023-09383-6](https://doi.org/10.1007/s10506-023-09383-6).
-   *[§5b, the second of three method generations (sentence-level BERT). Online
+   *[§4/§5 (formerly §5b), the second of three method generations (sentence-level BERT). Online
    first December 2023; issue 33(1) is dated 2025, which is why the draft writes
    "2023/2025" — pick one and be consistent. Note the **seven** authors; the
    draft's "Branting et al." is fine inline but the reference list needs all of
@@ -308,7 +324,7 @@ pages. The italic note at the end of each entry says where the draft uses it.
     correlation coefficient (MCC) over F1 score and accuracy in binary
     classification evaluation. *BMC Genomics*, 21, 6. DOI:
     [10.1186/s12864-019-6413-7](https://doi.org/10.1186/s12864-019-6413-7).
-    *[§5b, where the Giannella et al. results are reported in MCC.]*
+    *[§4/§5 (formerly §5b), where the Giannella et al. results are reported in MCC.]*
 
 12. **Cisco.** (2024). *Cisco 2024 Data Privacy Benchmark Study* (2,600 privacy
     and security professionals, 12 geographies; published 25 January 2024).
@@ -347,7 +363,7 @@ pages. The italic note at the end of each entry says where the draft uses it.
     Pre-training of Deep Bidirectional Transformers for Language Understanding.
     In *Proceedings of NAACL-HLT 2019*, 4171-4186. DOI:
     [10.18653/v1/N19-1423](https://doi.org/10.18653/v1/N19-1423).
-    *[Named throughout §5b as the model of the second method generation; the
+    *[Named throughout §4/§5 (formerly §5b) as the model of the second method generation; the
     draft never cites it. Add the marker where "BERT" first appears.]*
 
 17. **Dobrovolskyi, I.** (2026). Security Document Classification with a
@@ -375,14 +391,14 @@ pages. The italic note at the end of each entry says where the draft uses it.
     kappa: I. The problems of two paradoxes. *Journal of Clinical Epidemiology*,
     43(6), 543-549. DOI:
     [10.1016/0895-4356(90)90158-L](https://doi.org/10.1016/0895-4356%2890%2990158-L).
-    *[§5b, the named bias paradox behind "criterion shift, not label noise" —
+    *[§4/§5 (formerly §5b), the named bias paradox behind "criterion shift, not label noise" —
     the single most load-bearing citation in that section.]*
 
 21. **Giannella, C. R., Branting, L. K., Van Guilder, J. A., & Baron, J. R.**
     (2024). Improving Automated Detection of FOIA Deliberative Process
     Privilege Content. *Digital Government: Research and Practice*, 5(2), 1-8.
     DOI: [10.1145/3651226](https://doi.org/10.1145/3651226).
-    *[§5b, the fourth method generation, and the source of the
+    *[§4/§5 (formerly §5b), the fourth method generation, and the source of the
     not-always-deliberative (NAD) error analysis the conclusion leans on.
     Crossref gives 5(2):1-8; the "Article 15" designation is **not** in the
     Crossref record — check the ACM landing page before printing it.]*
@@ -411,7 +427,7 @@ pages. The italic note at the end of each entry says where the draft uses it.
     arXiv:[2605.10211](https://arxiv.org/abs/2605.10211). Accepted to the First
     Workshop on Artificial Intelligence & Open Government at ICAIL 2026,
     Singapore.
-    *[§4 and §5b, the third method generation: 19 operating points at 29%
+    *[§4 and §4/§5 (formerly §5b), the third method generation: 19 operating points at 29%
     prevalence, best recall 0.808 at precision 0.554.]*
 
 26. **McDonald, G., Macdonald, C., & Ounis, I.** (2017). Enhancing Sensitivity
@@ -424,7 +440,7 @@ pages. The italic note at the end of each entry says where the draft uses it.
     Confidence of Sensitivity Classification Affects Digital Sensitivity
     Review. *ACM Transactions on Information Systems*, 39(1), 1-34.
     DOI: [10.1145/3417334](https://doi.org/10.1145/3417334).
-    *[**This is where the Cohen's kappa 0.5525 figure quoted in §5b is actually
+    *[**This is where the Cohen's kappa 0.5525 figure quoted in §4/§5 (formerly §5b) is actually
     reported**, citing the authors' own 2014 work. See §7, item 3.]*
 
 28. **McDonald, G., Macdonald, C., Ounis, I., & Gollins, T.** (2014). Towards a
@@ -459,7 +475,7 @@ pages. The italic note at the end of each entry says where the draft uses it.
     of the TREC 2008 Legal Track. In *Proceedings of the Seventeenth Text
     REtrieval Conference (TREC 2008)*. NIST Special Publication 500-277. DOI:
     [10.6028/NIST.SP.500-277.legal-overview](https://doi.org/10.6028/NIST.SP.500-277.legal-overview).
-    *[§5b, the "roughly 80% on both axes" result the precision-ceiling claim has
+    *[§4/§5 (formerly §5b), the "roughly 80% on both axes" result the precision-ceiling claim has
     to exclude by its document-level, responsiveness and human-in-the-loop
     qualifiers.]*
 
@@ -478,7 +494,7 @@ pages. The italic note at the end of each entry says where the draft uses it.
     Corpus and Evaluation Framework for Text Anonymization. *Computational
     Linguistics*, 48(4), 1053-1101. DOI:
     [10.1162/coli_a_00458](https://doi.org/10.1162/coli_a_00458).
-    *[§5b twice: the twelve trained law students at kappa 0.30 on "confidential
+    *[§4/§5 (formerly §5b) twice: the twelve trained law students at kappa 0.30 on "confidential
     attribute" at 0.97 observed agreement, and the RoBERTa / Presidio cross-task
     replication. The draft spells the first author "Pilan" — it is **Pilán**.]*
 
@@ -487,7 +503,7 @@ pages. The italic note at the end of each entry says where the draft uses it.
     a comprehensive set of simulations. In *Proceedings of the 21st Workshop on
     Biomedical Language Processing (BioNLP 2022)*, 275-284. DOI:
     [10.18653/v1/2022.bionlp-1.26](https://doi.org/10.18653/v1/2022.bionlp-1.26).
-    *[§5b, the simulation result that models can exceed inter-annotator
+    *[§4/§5 (formerly §5b), the simulation result that models can exceed inter-annotator
     agreement. **The draft calls this "Richie & Cohen 2022" — that is wrong.**
     Kevin Bretonnel Cohen is an editor of the proceedings, not an author. See
     §7, item 4.]*
@@ -522,7 +538,7 @@ pages. The italic note at the end of each entry says where the draft uses it.
     measurement of retrieval effectiveness. *Information Processing &
     Management*, 36(5), 697-716. DOI:
     [10.1016/S0306-4573(00)00010-8](https://doi.org/10.1016/S0306-4573%2800%2900010-8).
-    *[§5b, expert TREC assessor agreement. The draft says "recomputed by Webber
+    *[§4/§5 (formerly §5b), expert TREC assessor agreement. The draft says "recomputed by Webber
     2012" — see entry 42 and §7, item 5.]*
 
 40. **Wilson, E. B.** (1927). Probable Inference, the Law of Succession, and
@@ -595,11 +611,11 @@ Found while re-checking numbers and resolving citations. **Nothing in the draft
 was edited** — these are for whoever owns it.
 
 1. **Baron, Sayed & Oard is dated three different ways in the draft.** §4 says
-   "2020" (the arXiv posting), §5b says "ACM JOCCH 2021" in one place and
+   "2020" (the arXiv posting), §4/§5 (formerly §5b) says "ACM JOCCH 2021" in one place and
    "Baron et al. 2022" in another. Crossref gives the journal version as
    **2022**, *JOCCH* 15(1):1-19, DOI 10.1145/3481045. One year, everywhere.
 
-2. **"Baron et al. 2021, best in-domain F1 0.835"** in §5b is the same paper as
+2. **"Baron et al. 2021, best in-domain F1 0.835"** in §4/§5 (formerly §5b) is the same paper as
    entry 6, so it needs the same fix.
 
 3. **The kappa 0.5525 attribution is a secondary citation.** The draft writes
@@ -617,7 +633,7 @@ was edited** — these are for whoever owns it.
    it has propagated. Fix all three.
 
 5. **"Webber 2012" is an unpublished slide deck.** The kappa recomputation of
-   the Voorhees judgements that §5b cites comes from Webber & Oard's 2012 UMD
+   the Voorhees judgements that §4/§5 (formerly §5b) cites comes from Webber & Oard's 2012 UMD
    talk slides, per `docs/research_notes/evaluation_and_statistics.md`. The
    peer-reviewed Webber, Toth & Desamito SIGIR 2012 paper is a *different*
    study. Cite the slides as a talk, or drop the recomputation and quote
@@ -637,7 +653,7 @@ was edited** — these are for whoever owns it.
    substantiated, cut the two percentages from that paragraph and keep the
    argument, which does not depend on them.**
 
-7. **"23.3% of test paragraphs flagged `uncertain`"** (draft §5b) does not
+7. **"23.3% of test paragraphs flagged `uncertain`"** (draft §4/§5 (formerly §5b)) does not
    reconcile with `docs/DECISIONS.md`, which records uncertainty-flag rates of
    **10.9% and 1.0%** for the two annotators. Their union is about 11.9%, not
    23.3%. One figure is wrong, or they count different things. It is **not**

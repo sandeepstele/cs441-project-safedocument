@@ -1,5 +1,16 @@
 # Morning brief — 9 December 2026
 
+> **DO NOT QUOTE ANY FIGURE FROM THIS FILE.** Written 2026-12-09 16:17, nine
+> hours before the authoritative run of 2026-12-10 02:05 (commit `593e31d`).
+> Every headline number in it is from the superseded pre-R-39 run: recall
+> 0.894 (now 0.862), precision 0.475 (now 0.484), EDGAR 0.408 (now 0.349),
+> design effect 2.23 (now 2.557), effective n 168 (now 147), required recall
+> 0.938 (now 0.941). Several passages offer themselves as copy-paste report
+> prose, which is exactly how a stale figure reaches a deliverable. Take every
+> number from `results/tables/` at the commit in
+> `data/manifests/training_mix.json`. Kept for its narrative and its task
+> ordering, which are still accurate. Banner added 2026-12-12.
+
 Written overnight. Deadline is **Sunday 13 December, 11:59pm, no late days.**
 
 ## Do these four things first. Nothing else needs you.

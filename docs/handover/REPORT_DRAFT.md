@@ -46,8 +46,15 @@ because one external corpus finally became available — measured that same
 configuration on 3,576 paragraphs of public company filings that are
 known-negative by construction. It flagged 34.9% of them. A second
 configuration, ranked *worse* by every number in our frozen internal table,
-flagged 4.3%. **A reader with only the internal evaluation picks the system
-that is ten times worse at the task the system exists for.**
+flagged 4.3%. **A reader with only the internal evaluation cannot see an
+eight-fold difference in the false-alarm rate on public prose.**
+
+That second configuration is *not* the fix, and §4.1a withdraws the
+prescription: training on public negatives relocates the false alarms onto
+ordinary internal prose, where the same arm flags 0.809 against the selected
+arm's 0.137 — nearly six times worse on the surface the system would actually
+run on. The point of this report is the blindness of the evaluation design,
+not the superiority of either arm.
 
 So the report is organised around two claims. The first is ordinary: a
 paragraph-level confidentiality detector reaches recall 0.862 [0.806, 0.917]
@@ -363,7 +370,7 @@ an experiment but a coincidence, as the following paragraphs explain:
 known-negative populations are under each arm's scores, and it is the
 weights-level evidence for the register reading rather than a flag rate.)
 
-**Training on public negatives cuts the public-filing flag rate tenfold and
+**Training on public negatives cuts the public-filing flag rate eight-fold and
 more than doubles the false-alarm rate on ordinary internal business prose** —
 the text the tool is actually pointed at. It has not learned confidentiality
 better; it has learned where SEC filing prose sits on the score axis, and the
@@ -403,7 +410,7 @@ where before the fix it was clearly worse (0.259 against 0.141) — the leak was
 what made the proposed model look worse than counting words.
 
 So the accurate summary of the fix is this: **the EDGAR flag rate falls
-tenfold while the flag rate on the actual deployment surface more than
+eight-fold while the flag rate on the actual deployment surface more than
 triples.** Training on public negatives is a *register relocation* — it moves
 false alarms off a corpus nobody would point the tool at and onto the one it
 would actually read.
@@ -695,10 +702,10 @@ has more chances to contain something confidential. Re-segmenting would
 invalidate every label and the frozen digest.
 
 **On average precision, the primary metric, `tfidf+lr real-only` leads at
-0.720 — and it is not distinguishable from `embed+mlp real-only` at 0.696.**
-Their intervals overlap almost entirely ([0.638, 0.801] against
-[0.599, 0.801]) and the pre-declared test puts the model-family difference at
-p = 0.43. Reporting the higher point estimate is not a claim that it won, and
+0.720 — and it is not distinguishable from `embed+mlp real-only` at 0.698.**
+Their intervals overlap almost entirely ([0.636, 0.804] against
+[0.600, 0.802]) and the pre-declared test puts the model-family difference at
+p = 0.998. Reporting the higher point estimate is not a claim that it won, and
 the report should not make one.
 
 **Two operating points, because they answer different questions.** For the
@@ -724,8 +731,8 @@ validation paragraphs (coverage 0.034), so under the declared RCPS procedure
 its recall target is unreachable, the documented fall-back selects the
 smallest candidate threshold, and it flags everything — becoming
 indistinguishable from the all-positive floor at F2 0.722. The pre-declared
-comparison that survives Holm would then be +0.037 F2 rather than +0.491, the
-same order as the two comparisons that returned p = 0.43 and p = 0.49. The
+comparison that survives Holm would then be +0.024 F2 rather than +0.477, the
+same order as the two comparisons that returned p = 0.998 and p = 0.542. The
 `tfidf+lr` versus all-positive contrast on **AP** (0.720 against the 0.342
 floor) is the claim that does not depend on this, and is the one to lead with.
 The keyword rule's 0.731 precision is reached by flagging almost nothing
@@ -755,7 +762,7 @@ table ranks the fix below the problem**:
 
 Lower average precision, lower precision, higher recall, the best F2 of any
 arm, and **a tenth of the false alarms**. A reader with only the internal
-table picks the arm that is ten times worse at the task the system exists to
+table cannot see the eight-fold gap in the false-alarm rate at the task the system exists to
 do. That is a result about evaluation design, not about these two models.
 
 Three things stated precisely rather than glossed. The `real+edgar` arm
@@ -904,10 +911,10 @@ resample, both models scored on it.
 
 | Comparison | AP difference | 95% CI | Excludes zero |
 |---|---|---|---|
-| tfidf+lr real-only vs keyword rule | **+0.281** | [0.215, 0.352] | **Yes** |
-| mixed vs synthetic-only training | **+0.212** | [0.145, 0.275] | **Yes** |
-| tfidf+lr real-only vs length-only | +0.188 | [0.064, 0.278] | Yes (exploratory) |
-| embed+mlp vs tfidf+lr (real-only) | -0.024 | [-0.104, 0.052] | No |
+| tfidf+lr real-only vs keyword rule | **+0.281** | [0.216, 0.352] | **Yes** |
+| mixed vs synthetic-only training | **+0.208** | [0.143, 0.270] | **Yes** |
+| tfidf+lr real-only vs length-only | +0.189 | [0.065, 0.278] | Yes (exploratory) |
+| embed+mlp vs tfidf+lr (real-only) | -0.023 | [-0.101, 0.052] | No |
 
 The pairing is what makes these readable. Marginal AP intervals that overlap
 heavily are routinely consistent with a difference that excludes zero, and the
@@ -920,9 +927,9 @@ and is deliberately outside the Holm family.
 
 | Comparison | F2 difference | p (randomization) | Holm-adjusted | Significant |
 |---|---|---|---|---|
-| tfidf+lr real-only vs keyword rule | +0.491 | 0.0001 | **0.0005** | **Yes** |
-| embed+mlp vs tfidf+lr (real-only) | +0.0001 | 0.998 | 1.000 | No |
-| mixed vs synthetic-only | +0.011 | 0.488 | 1.000 | No |
+| tfidf+lr real-only vs keyword rule | +0.477 | < 0.0001 | **< 0.0005** | **Yes** |
+| embed+mlp vs tfidf+lr (real-only) | +0.00007 | 0.998 | 1.000 | No |
+| mixed vs synthetic-only | +0.009 | 0.542 | 1.000 | No |
 | fusion vs best single | not run (cut) | 1.0 | 1.000 | No |
 | bge-small vs MiniLM | not run (cut) | 1.0 | 1.000 | No |
 
@@ -944,14 +951,26 @@ statement is that the training mix buys a better **ordering** of paragraphs —
 which is what a human-review queue actually consumes — and does not measurably
 change F2 at one operating point.
 
-**The secondary test demonstrates why the primary one is clustered.** On the
-embedding-vs-TF-IDF comparison McNemar's mid-p returns **p = 2.8e-36** where
-the randomization test returns **0.43**. McNemar treats 313 discordant
-paragraphs as independent trials when they sit inside 242 documents at
-ICC 0.278, so it manufactures overwhelming significance for a 0.015 F2
-difference. The protocol predicted this from simulation before the data
-existed; this is the same failure on real data, and it belongs in the report
-as a figure.
+**The secondary test measures a different thing, and the gap between them is
+the point.** On the embedding-vs-TF-IDF comparison McNemar's mid-p returns
+**p = 1.3e-34** where the randomization test returns **0.998**. Both are
+correct. They disagree because they are not testing the same quantity:
+McNemar's discordance is defined on *correctness*, so it tests **0/1
+accuracy**, while the randomization test is run on the F2 difference. Those two
+arms sit at very different operating points — recall 0.987 at precision 0.377
+against 0.862 at 0.484 — so accuracy differs substantially on the 724
+negatives while F2 ties to five decimals (difference 0.00007). A reader who
+takes the 1.3e-34 as evidence about the F2 difference has read an answer to a
+question nobody asked; the column is now named `p_mcnemar_mid_accuracy` for
+that reason.
+
+Clustering compounds it rather than causing it. McNemar treats 349 discordant
+paragraphs as independent trials when they sit inside 242 documents whose Kish
+mean cluster size is 7.53, and the protocol's own simulation put its rejection
+rate at 11-27% under a true null with document-level structure. So the exponent
+should not be read to three significant figures in any case. We report the
+randomization test as primary for exactly this reason, which was declared
+before the data existed.
 
 ### 4.8 Shortcut diagnostics — run before the freeze
 
@@ -995,45 +1014,77 @@ Best arm, frozen slice, document-bootstrap intervals, raw counts beside every
 rate. Descriptive and deliberately **not** Holm-corrected.
 (`results/tables/per_category_{results,intervals}.md`.)
 
-| Category | Positives | Recall | 95% interval | Share |
-|---|---|---|---|---|
-| deal_terms | 66 | 0.970 | [0.921, 1.000] | 17.6% |
-| unreleased_financials | 53 | 0.925 | [0.833, 0.984] | 14.1% |
-| legal | 26 | 0.923 | [0.800, 1.000] | 6.9% |
-| strategy_ma | 120 | 0.900 | [0.839, 0.960] | 31.9% |
-| product_ip | 104 | 0.808 | [0.712, 0.900] | 27.7% |
-| personnel | 7 | 1.000 | [1.000, 1.000] | 1.9% |
+| Category | Positives | Recalled | Recall | 95% interval | Share |
+|---|---|---|---|---|---|
+| unreleased_financials | 53 | 49 | 0.925 | [0.833, 0.984] | 14.1% |
+| legal | 26 | 24 | 0.923 | [0.800, 1.000] | 6.9% |
+| deal_terms | 66 | 60 | 0.909 | [0.840, 0.970] | 17.6% |
+| strategy_ma | 120 | 106 | 0.883 | [0.814, 0.952] | 31.9% |
+| personnel | 7 | 6 | 0.857 | [0.571, 1.000] | 1.9% |
+| product_ip | 104 | 79 | 0.760 | [0.653, 0.866] | 27.7% |
+
+> **SUPERSEDED** (2026-12-12). Four of these six rows and both conclusions
+> drawn from them were from the pre-R-39 run. The previous table gave
+> `deal_terms` 0.970 [0.921, 1.000], `strategy_ma` 0.900 [0.839, 0.960],
+> `product_ip` 0.808 [0.712, 0.900] and `personnel` 1.000 [1.000, 1.000], and
+> the prose built a hypothesis on a non-overlap and an argument on a zero-width
+> interval. Neither survives the current artifact. Recorded rather than
+> silently replaced, because the shape of the error is instructive: both
+> conclusions were the kind that a stale figure makes *more* interesting, not
+> less, which is why nobody re-checked them.
 
 `product_ip` is the weakest category and the second largest — 104 of 376
-positives — and its interval does not overlap `deal_terms`, making it the one
-per-category gap that is not obviously noise. Offered as a hypothesis, not a
-finding: unreleased product and roadmap language reads most like ordinary
-technical discussion, while deal terms and financials carry numbers and named
-counterparties.
+positives, recall 0.760. **No per-category gap here is distinguishable from
+noise.** Its interval, [0.653, 0.866], overlaps `deal_terms` at [0.840, 0.970],
+and every other pair overlaps too. An earlier draft claimed the
+`product_ip`/`deal_terms` pair did not overlap and offered an explanation for
+it; that claim came from a superseded figure, and it was additionally the one
+non-overlapping pair out of fifteen, selected after seeing the table and
+uncorrected. The ordering above is worth reporting; the gaps are not worth
+interpreting.
 
-`personnel` must not be read as a result. Seven positives, and a
-document-resampling bootstrap returns a zero-width interval at 1.000 because
-all seven are caught in every resample. That is a degenerate interval, not a
-perfect classifier. The row stays because dropping a category for being
-inconvenient is worse than showing why it is uninformative.
+`personnel` must not be read as a result either way. Seven positives, six
+recalled, and an interval 0.43 wide — from 0.571 to 1.000 — which is what seven
+positives clustered in seven documents can support and no more. The row stays
+because dropping a category for being uninformative hides that the project
+cannot say anything about it.
 
 ### 4.10 Per-source precision, and why slices are never pooled
 
-| Source | Prevalence | Precision | Recall | Precision / own floor |
-|---|---|---|---|---|
-| doj_google_2020 | 0.344 | 0.464 | 0.875 | 1.35x |
-| doj_google_2023 | 0.463 | 0.568 | 0.915 | 1.23x |
-| ftc_microsoft | 0.063 | 0.096 | 0.625 | **1.54x** |
+| Source | Paragraphs | Positives | Prevalence | Precision | Recall | Precision / own floor |
+|---|---|---|---|---|---|---|
+| doj_google_2020 | 256 | 88 | 0.344 | 0.490 | 0.852 | 1.43x |
+| doj_google_2023 | 588 | 272 | 0.463 | 0.572 | 0.886 | 1.24x |
+| ftc_microsoft | 256 | 16 | 0.063 | 0.084 | 0.500 | 1.35x |
+
+> **SUPERSEDED** (2026-12-12). Every precision and recall in this table was
+> from the pre-R-39 run (0.464/0.875, 0.568/0.915, 0.096/0.625), and the
+> conclusion the section drew **reversed**: the previous text asserted that FTC
+> Microsoft had "the *highest* precision relative to its own all-positive
+> floor, 1.54x". On the current artifact its lift is 1.35x, which is the
+> middle of the three, and the highest is DOJ 2020 at 1.43x. The argument
+> below is rebuilt on what the artifact actually shows rather than patched.
 
 This tests a specific alternative explanation for the precision miss: FTC
 Microsoft exhibits have much worse text layers (the per-document usability
 gate rejected 88 of 124 of them, against 14 of 220 for DOJ 2020), and a bad
 text layer could manufacture false positives.
 
-**It does not.** FTC Microsoft has the lowest absolute precision, 0.096, and
-the *highest* precision relative to its own all-positive floor, 1.54x. Its
-prevalence is 0.063 against 0.463 — a factor of seven — and precision moves
-mechanically with prevalence. The apparent collapse is a base-rate effect.
+**The base-rate explanation holds, but on different evidence than we first
+claimed.** Absolute precision varies almost sevenfold across the three sources,
+0.084 to 0.572, and tracks prevalence closely: 0.063, 0.344, 0.463. The lift
+over each source's own all-positive floor is far more stable — 1.24x, 1.35x,
+1.43x — with no monotone relation to prevalence and no outlier. So what moves
+between sources is overwhelmingly the floor, not the model's performance
+relative to it, and FTC Microsoft's 0.084 is what a prevalence of 0.063 implies
+rather than a text-layer artifact. The invariance of the lift is the evidence;
+FTC having the largest lift never was, and was not true.
+
+**Recall is the place where the bad text layer may show.** FTC Microsoft's
+recall is 0.500 against 0.852 and 0.886 for the two DOJ sources. That is the
+one number in this table consistent with degraded text costing the model
+positives rather than manufacturing false ones. It rests on 16 positives, so we
+report it and draw nothing from it.
 
 The methodological point generalises and is worth stating: a precision
 compared across slices of different prevalence is not a comparison at all
@@ -1611,6 +1662,74 @@ paragraphs were agreed and so bypassed adjudication.
     label, independence is gone — so this measurement cannot be improved
     within this project, only replaced by a new sample under a revised
     guideline.
+
+29. **The best arm is selected on frozen-test average precision** (external
+    audit, 2026-12-12). `scripts/55_training_mix.py:531` is
+    `max(metrics, key=average_precision)`, and every element of `metrics` was
+    scored on the test slice. The pre-declared-family guard narrows the
+    candidate pool to six arms but does not change the criterion, so the
+    selected arm is the argmax over six candidates on the slice its figures are
+    then reported on. This is the same defect class as the withdrawn R-44, and
+    we did not catch it ourselves.
+
+    What it contaminates, precisely. The per-category table (section 4.9), the
+    per-source table (4.10), the design-effect block (4.5) and the persisted
+    demo model are all conditioned on an arm that won here, so their intervals
+    carry a winner's-curse bias over six candidates and they describe "the arm
+    that won on this slice" rather than "the arm you would have deployed". What
+    it does NOT touch: `training_mix_results` and `training_mix_intervals`
+    report every arm regardless, and the five Holm comparisons are hard-coded
+    by name at `55:1113-1118` rather than chosen from the results, so **the
+    p-values, the randomization tests and the Holm correction are
+    uncontaminated**. The selected arm is also the one named in two of the three
+    runnable pre-declared comparisons, so the choice coincides with the
+    pre-declaration rather than departing from it.
+
+    Why it is disclosed rather than fixed. The fix is one line — select on
+    calibration AP, whose scores already exist — but it re-runs everything and
+    moves every figure in this report, the README and the submission front
+    matter with a day to the deadline. Publishing a disclosed winner's curse is
+    defensible; publishing a rushed re-run whose figures disagree with the prose
+    is not. Sections 4.9 and 4.10 are to be read as descriptive, and are now
+    labelled that way.
+
+30. **Document-family linking is dead code, and two exhibit pairs straddle the
+    split** (external audit, 2026-12-12). `scripts/30_build_paragraphs.py:245`
+    calls `deduplicate` BEFORE `assign_groups`, so by the time grouping runs
+    every normalised paragraph is unique, the merge branch at `:216-217` can
+    never execute, and `group_id` degrades to `company||doc_id`. The claim in
+    `src/safedoc/models/splits.py:15-25` — that the family "links any two
+    documents sharing a normalised paragraph" — is false in the code and in the
+    data: `paragraph_corpus.csv` records 323 documents and 323 groups for the
+    exhibits, which is what no merging looks like.
+
+    Measured exposure. Two pairs among the 373 kept exhibits share an identical
+    five-word dated `index_title` and are re-filings of the same material
+    (PTX0858/PTX0860 and PTX1092/PTX1093); both straddle the boundary, with the
+    training-side copies landing in `real_train`. That puts **at most 28 of the
+    1,100 test rows (2.5%)** in documents whose counterpart is in training, and
+    only for the `real-only` and `mixed` arms — `synthetic-only` never sees real
+    training text. Exactly-repeated paragraphs were already deleted by the
+    global dedup, so what survives on both sides is near-duplicate rather than
+    identical content.
+
+    What we did about it. Nothing to the data, deliberately: fixing the
+    ordering would re-split and re-freeze the test set the night before
+    submission, which is a far larger risk than a 2.5% bound. The split IS
+    document-disjoint — verified at zero `doc_id` and zero group overlap, with
+    calibration and test sharing no document — it simply holds because
+    family-linking silently became document identity, not because the
+    documented mechanism works.
+
+    One thing we could not bound. `src/safedoc/models/splits.py:204`
+    `near_duplicate_audit`, the only fuzzy TF-IDF-cosine check in the
+    repository, has no caller anywhere. Both dedup paths are hash-exact after
+    normalisation, which catches a re-typed paragraph but not an OCR variant, a
+    different paragraph boundary, or an excerpt of a longer thread — and
+    `paragraph_corpus.csv` records only 15 of 3,558 exhibit paragraphs (0.4%)
+    removed as duplicates, implausibly low for a litigation production full of
+    drafts and forwards. The near-duplicate rate across the boundary is
+    therefore unmeasured, and that is the honest statement.
 
 ## 6. Checklist
 

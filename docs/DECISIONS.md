@@ -11,6 +11,64 @@ on but cheap to change · `OPEN` needs a human.
 
 ## RULED
 
+### R-48. MEASURED: the humans disagree on items, not on the cut — and that inverts R-7
+**2026-12-11, three team members labelling independently.** Closes O-3.
+Artifacts: `results/tables/human_reliability.csv`,
+`human_reliability_excluding_3.csv`, `data/manifests/human_reliability.json`,
+`scripts/49_human_reliability.py`. Commits `f0bd8da`, `f1b2a8e`, `b0d30f9`.
+
+| pair | kappa | 95% CI | kappa_max | fraction attained | McNemar p |
+|---|---|---|---|---|---|
+| 1 vs 2 | 0.376 | [0.098, 0.630] | 0.931 | 40.4% | 0.815 |
+| 1 vs 3 | 0.180 | [-0.116, 0.474] | 0.893 | 20.1% | 0.678 |
+| 2 vs 3 | 0.067 | [-0.223, 0.377] | 0.963 | 6.9% | 1.000 |
+
+57-59 paragraphs of overlap per pair, all above the guideline's floor of 50.
+
+**What it overturns.** Report section 4.11 predicted human kappa of 0.6-0.7 and
+called anything above 0.75 a red flag for construct collapse. Measured, the
+best pair reaches 0.376 and the worst 0.067. The prediction is kept in the
+report and marked SUPERSEDED rather than deleted, because what it got wrong is
+the result.
+
+**What it inverts.** R-7 established that the two LLM annotators' disagreement
+is a criterion shift: kappa 0.508 against a kappa_max of only 0.544, so 93.3%
+of what was attainable, with the stricter annotator's positives 96.6% nested in
+the looser's. The humans are the mirror image. Their base rates are close
+(0.38, 0.41, 0.44), so kappa_max sits at 0.893-0.963 and there is ample room to
+agree — and they use 6.9% to 40.4% of it, with McNemar unable to reject equal
+base rates for any pair and directional asymmetry of 0.040-0.130. Section 4.11a
+is now scoped to the machines by its heading; the explanation that fits them
+does not fit the people.
+
+**What it does not overturn.** The arm-to-arm comparisons stand: the test slice
+was frozen before any model scored on it, thresholds were fitted on a
+calibration half, and every arm is scored against the same labels. What is
+removed is the right to read those figures as recovery of a stable ground
+truth. Limitation 28 carries this.
+
+**Exclusion of labeller 3.** They reported being unwell in writing at 18:54 and
+20:52, either side of their 20:50 push — so the reason predates their labels
+and both predate the kappa. `--exclude 3 --why ...` writes a separate table,
+`is_primary_result: false`, with the reason in the manifest and a caption that
+names itself a sensitivity analysis. It changes nothing material: pair 1 vs 2
+alone is 0.376 at 40.4% of attainable. **The three-labeller table is the
+primary figure.** Recorded here rather than only in a manifest because a reader
+who finds a table that drops a labeller should find the reason in the log.
+
+**What would reverse it.** Nothing available within this project. The sample
+cannot be redrawn once a labeller has seen it beside a model label. A new
+sample under a revised guideline, judging paragraphs in document context, is
+the experiment this result argues for.
+
+**A statistic we got wrong first.** The initial write-up reported
+`max(a,b)/(a+b)` one-directional share, which cannot fall below 0.5, and put
+the humans' 52-57% beside the machines' 96.3%. That invited exactly the
+misreading the section exists to prevent. Replaced with |a-b|/(a+b) and
+McNemar's exact test. Published in `b0d30f9`, corrected in `f1b2a8e` the same
+night.
+
+
 ### R-47. CLOSED (my half): rule 7 applies to `# why:` comments, and both sessions had been exempting them
 *2026-12-09. Named by session 13 after auditing its own comment blocks;
 I then audited mine and found four more. **Deliberately NOT fixed yet — see
@@ -2208,15 +2266,16 @@ the EDGAR-trained arm flags 149 (0.042). The cheapest measurement in the
 project overturned its recommendation.
 <!-- traceable: scripts/12_fetch_edgar.py, scripts/55_training_mix.py, commit bcb15c1 -->
 
-### O-3. Human-human double-labelled sample `TIME-SENSITIVE`
-Two human team members must independently label a random sample of at least 50
-paragraphs from the real-internal test slice, blind to each other and to the
-model labels. This is the source of the Cohen's kappa the report quotes.
+### O-3. Human-human double-labelled sample `CLOSED 2026-12-11` -> R-48
+Done. Three team members labelled the blind sample independently on
+2026-12-11. The measurement is R-48 below; `results/tables/human_reliability.csv`
+and `data/manifests/human_reliability.json` hold it. The estimate of "roughly
+one hour per person" was accurate.
 
-It **cannot be reconstructed afterwards**: once anyone has seen the model
-labels, independence is gone. Roughly one hour per person. See
-`labelling_guideline.md` §5 for why an LLM-LLM agreement number cannot stand in
-for it.
+The answer was not the one this entry anticipated. It assumed the sample would
+*calibrate* the threshold. It cannot: the labellers disagreed about which
+paragraphs are confidential rather than about where to cut, so there is no
+shared ranking for a cut to sit on.
 
 ### O-4. Group contributions
 The rubric subtracts 10 points if group attribution and contributions are not
@@ -3014,11 +3073,17 @@ Still open and needing a decision or a re-run, in priority order:
   the all-positive floor is the claim that does not depend on this.
 - The design effect is wrong, and both analytic routes to fixing it are also
   wrong. Use the empirical figure from the published interval: design effect
-  **2.23**, effective n **168**, required recall **0.938**. *(An earlier
-  version of this bullet said 134 and 0.948. That combined the Kish mean with
-  an ICC measured on a different unit, correcting one mismatch and keeping
-  another; on the matching unit the ICC is 0.026, which would make the penalty
-  milder instead. Superseded.)*
+  **2.557**, effective n **147**, required recall **0.941**, read from
+  `results/tables/detectable_difference.csv`. The denominator is the half-width
+  at the OBSERVED rate (0.0349), not `wilson_half_width_at_target` (0.0306) in
+  the same row, which is computed at p = 0.90 and gives 3.29 instead.
+  *(SUPERSEDED twice. This bullet previously prescribed design effect 2.23,
+  effective n 168, required recall 0.938 and an ICC of 0.026 on the matching
+  unit; before that, 134 and 0.948. The 2.23 chain is the pre-R-39 run and the
+  ICC on the matching unit now measures 0.000. A prescriptive bullet carrying
+  superseded arithmetic is the worst artifact in this repository, because the
+  next session regenerates the error from it rather than from a table —
+  corrected 2026-12-12 after an external audit found it still standing.)*
 - No pre-declared test covers average precision, and
   `paired_document_bootstrap_difference` is implemented but never called, so
   every AP claim rests on marginal-interval overlap.

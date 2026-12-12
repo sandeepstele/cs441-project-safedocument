@@ -274,6 +274,23 @@ def main() -> int:
         "caveat": ("Machine-machine agreement between two LLM annotators. Not an "
                    "inter-annotator reliability coefficient and not comparable to a "
                    "human-human figure."),
+        # why: CLAUDE.md requires any script that touches the frozen test slice
+        # to record the fact in its manifest. THIS KEY DID NOT EXIST until
+        # 2026-12-12, although --include-frozen-test's help text and the stderr
+        # warning both claimed "the manifest records it". The committed
+        # annotator_structure.json carried the key because a human added it by
+        # hand, so the next --include-frozen-test run would have overwritten the
+        # manifest and silently dropped the disclosure. Found by an external
+        # audit. The comment block at the top of this file records a previous
+        # breach of the same rule by this same script, which is the reason the
+        # flag was promised in the first place.
+        "read_frozen_test_slice": bool(args.include_frozen_test),
+        "read_frozen_test_slice_reason": (
+            "--include-frozen-test was passed, so the annotator JSONLs and the "
+            "n_positive/prevalence aggregate for test_real_internal were read"
+            if args.include_frozen_test else
+            "not read; only the non-frozen slices were processed"
+        ),
         "slices": verdicts,
     }, indent=2) + "\n", encoding="utf-8")
 

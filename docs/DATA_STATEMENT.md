@@ -305,7 +305,7 @@ This is a practical reading by students, not legal advice.
 5. The people who wrote the labelling guideline also built the system, which
    inflates agreement relative to independent coders.
 6. The test slice can measure the 0.90 recall target but cannot certify it:
-   certification needs a measured **0.938**, and the best arm measures 0.894.
+   certification needs a measured **0.941**, and the best arm measures 0.862.
    *(Corrected: 0.947 was planning arithmetic for an expected ~150 positives,
    not a measurement on the delivered 376. The 0.938 is the empirical design
    effect of 2.23 taken from the published bootstrap interval.)*
