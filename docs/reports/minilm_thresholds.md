@@ -19,6 +19,20 @@ UCSF includes only negatives agreed on by both annotators. The project
 had already evaluated these documents, so these comparisons are exploratory.
 A cutoff selected from this table needs independent validation.
 
+## How the demo uses these results
+
+The three candidates were fixed for the archived comparison. All three
+remain in the table above. The demo menu was simplified after the comparison
+(commit `b708404`). It retains 0.0042 and 0.230 alongside the original
+calibrated MiniLM cutoff. These are user choices, with no claim that the
+retained settings are optimal.
+
+The archived metrics count a score at or above the cutoff as positive.
+The demo marks paragraphs with scores close to the cutoff for human review
+([R-50](../DECISIONS.md#r-50-local-model-selection-and-threshold-display)).
+The table does not measure how often that happens, how many disclosures
+are marked Clear, or how accurately a person resolves those cases.
+
 ## Why the cutoff changes so sharply
 
 The [sweep](../../results/tables/minilm_threshold_sweep.csv) used a five-seed

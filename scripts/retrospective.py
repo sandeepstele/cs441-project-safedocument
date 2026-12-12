@@ -1,6 +1,6 @@
-"""Write local R-49 tables and run manifests for scripts 72–74.
+"""Support R-49 replays (scripts 72–74) and demo training (script 75).
 
-Read only named parquet members of the original split team archive. Each CLI
+Read only named parquet members of the original split team archive. Each replay
 creates a fresh output directory so a replay cannot replace published results.
 """
 
@@ -17,12 +17,26 @@ from pathlib import Path
 import pandas as pd
 
 MODEL = "finetune+minilm [real-only]"
+# why: reproduce the five-seed R-49 recipe for both calibration and the demo.
+FIT = dict(encoder="minilm", seed=441, n_seeds=5, step_budget=800)
 # why: R-49 fixed these rounded candidates before the archived comparison.
 CUTS = (0.0042, 0.207, 0.230)
 SCORES = "data/interim/negative_slice_scores.parquet"
 EXHIBITS = "data/processed/paragraphs_exhibits.parquet"
 SHARE = Path("human-label-safe-doc-team-share")
 DIGEST = "14bf47256db622f27777b7342d2590429e72f0bc625e7a67f2a48c4ff0003c6f"
+
+
+def fit_minilm(train):
+    """Fit the real-only ensemble on the training partition supplied by scripts 72 and 75."""
+    from safedoc.models.embed_mlp import class_weights
+    from safedoc.models.finetune import FineTunedEncoder
+
+    y = train.label.astype(int).to_numpy()
+    weights = class_weights(y, real_mask=train.source.ne("synthetic").to_numpy())
+    model = FineTunedEncoder(**FIT, verbose=True)
+    model.fit(train.text.tolist(), y, sample_weight=weights)
+    return model
 
 
 def archive_frame(folder, member, **options):

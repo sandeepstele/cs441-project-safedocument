@@ -10,22 +10,18 @@ from tempfile import NamedTemporaryFile
 import joblib
 import numpy as np
 import pandas as pd
-from retrospective import EXHIBITS, MODEL, archive_frame, run
+from retrospective import EXHIBITS, FIT, MODEL, archive_frame, fit_minilm, run
 
 from safedoc.models.splits import group_holdout
 
 # why: reproduce the original refit and inline grid, including the exact
 # published frozen and matched cutoffs, as recorded in R-49.
-FIT = dict(encoder="minilm", seed=441, n_seeds=5, step_budget=800)
 GRID = (0.0025, 0.23, 2276)
 PUBLISHED = (0.0025334317120723425, 0.20746305137872695)
 
 
 def refit(folder, *, save_demo=False):
     """Fit only on training documents and return held-out labels and scores."""
-    from safedoc.models.embed_mlp import class_weights
-    from safedoc.models.finetune import FineTunedEncoder
-
     val = archive_frame(
         folder,
         EXHIBITS,
@@ -35,10 +31,7 @@ def refit(folder, *, save_demo=False):
     train, cal = group_holdout(val, test_size=0.5, seed=FIT["seed"])
     if len(train) != 590 or train.label.sum() != 93 or set(train.doc_id).intersection(cal.doc_id):
         raise ValueError("Unexpected R-49 training split")
-    y = train.label.astype(int).to_numpy()
-    weights = class_weights(y, real_mask=train.source.ne("synthetic").to_numpy())
-    model = FineTunedEncoder(**FIT, verbose=True)
-    model.fit(train.text.tolist(), y, sample_weight=weights)
+    model = fit_minilm(train)
     scores = model.predict_proba(cal.text.tolist())[:, 1]
     if save_demo:
         # why: make weights portable across machines with different acceleration.

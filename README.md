@@ -209,6 +209,42 @@ cp .env.example .env    # then fill in SEC_IDENTITY and keys
 `SEC_IDENTITY` must be a real name and working email: the SEC requires a
 contact on every EDGAR request.
 
+## Run the demo locally
+
+After installing the pinned environment, run from the repository root.
+The built-in keyword rule works without downloads or model bundles.
+
+```bash
+.venv/bin/python scripts/60_demo.py
+```
+
+To enable TF-IDF and the three MiniLM presets, stop the demo and build the
+missing bundles once. Choose one source of exhibit text.
+
+- **Team archive.** Place the four original R-49 archive parts in
+  `human-label-safe-doc-team-share/` and run
+  `.venv/bin/python scripts/75_build_demo_models.py`.
+- **Local exhibits.** With a matching exhibit parquet from script 30, run
+  `.venv/bin/python scripts/75_build_demo_models.py --exhibits data/processed/paragraphs_exhibits.parquet`.
+  The builder joins the published development labels by paragraph ID and
+  checks document IDs and word counts. It needs no new annotations.
+
+Add `--model tfidf` for a quick lexical build or `--model minilm` for the
+five-seed ensemble. MiniLM needs the [base checkpoint](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2)
+from Hugging Face on first use unless already cached. Existing files stay
+in place. Restart script 60 after building.
+
+Script 75 selects training IDs from `val_real_labels.jsonl` using the
+[recorded split](data/manifests/training_mix.json). It reuses the published
+thresholds without running test evaluation or rewriting results. The model
+menu displays archived binary metrics. The demo's additional Review state
+and manual slider settings have no separate performance estimates.
+
+Keep the team archives and `models/` local. The lexical bundle includes
+vocabulary learned from the exhibits. The [data statement](docs/DATA_STATEMENT.md#6-redistribution)
+explains why the text is excluded. Only load trusted local bundles.
+[Joblib deserialization can execute code](https://scikit-learn.org/stable/model_persistence.html).
+
 ## Reproducing
 
 Scripts are numbered and run in order. Each is idempotent: re-running one
@@ -249,10 +285,8 @@ skips work already on disk.
 .venv/bin/python scripts/59_synthetic_diagnostics.py  # text quality, synthetic ablation
 
 # --- demo ---------------------------------------------------------------
-# Script 60 loads local models/*.joblib bundles and the built-in keyword rule.
-# Script 55 saves the selected classifier. To also install the five-seed
-# MiniLM refit from the private R-49 archive, run this once before launching:
-# .venv/bin/python scripts/72_minilm_threshold_sweep.py --save-demo-model
+# For demo-only setup, see "Run the demo locally" above.
+.venv/bin/python scripts/75_build_demo_models.py --exhibits data/processed/paragraphs_exhibits.parquet
 .venv/bin/python scripts/60_demo.py
 ```
 

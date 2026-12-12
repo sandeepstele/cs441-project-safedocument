@@ -29,6 +29,11 @@ data/processed/**
 *.parquet
 !data/manifests/*.parquet
 
+# Local handoffs contain document text and model bundles.
+/human-label-safe-doc-team-share/
+/old-safe-doc-team-share/
+/safe-doc-team-share/
+
 # --- Models / caches ---------------------------------------------------------
 # why: anchored to the repo root. A bare `models/` matches a directory of that
 # name at ANY depth, and it was silently excluding src/safedoc/models/ — the
