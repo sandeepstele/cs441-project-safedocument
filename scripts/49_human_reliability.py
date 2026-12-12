@@ -157,6 +157,76 @@ def load_one(path: Path, person: str) -> pd.DataFrame:
     return out
 
 
+def marginal_structure(merged: pd.DataFrame, left: str, right: str) -> dict:
+    """Separate a kappa shortfall into marginal difference and item-level noise.
+
+    Args:
+        merged: Frame carrying both labellers' label columns.
+        left: First labeller's number.
+        right: Second labeller's number.
+
+    Returns:
+        `kappa_max_given_marginals`, `fraction_of_attainable_kappa`,
+        `one_directional_share` and `stricter_nested_in_looser`. Every value
+        is NaN when the pair has no usable overlap.
+
+    # why: the formula is copied from scripts/58_annotator_structure.py rather
+    # than re-derived, so the human figures and the machine figures are
+    # computed identically and can be set side by side. 58 covers the two LLM
+    # annotators; this covers the humans. If they diverge, the divergence is in
+    # the data and not in two different definitions of kappa_max.
+    #
+    # why: this matters more than it looks. The report argues the machine
+    # disagreement is a CRITERION SHIFT (same ranking, different cut) rather
+    # than label noise, and that argument rests entirely on kappa reaching a
+    # high fraction of kappa_max. Reporting a human kappa without the same
+    # decomposition would invite the reader to assume the same explanation
+    # holds for humans, which is a claim the number itself has to support.
+    """
+    pair = merged[[f"label_{left}", f"label_{right}"]].dropna()
+    n = len(pair)
+    if n == 0:
+        return dict.fromkeys(
+            ("kappa_max_given_marginals", "fraction_of_attainable_kappa",
+             "one_directional_share", "stricter_nested_in_looser"), float("nan"))
+
+    a = pair[f"label_{left}"].astype(int).to_numpy()
+    b = pair[f"label_{right}"].astype(int).to_numpy()
+    both_pos = int(((a == 1) & (b == 1)).sum())
+    a_only = int(((a == 1) & (b == 0)).sum())
+    b_only = int(((a == 0) & (b == 1)).sum())
+    both_neg = int(((a == 0) & (b == 0)).sum())
+
+    a_pos, b_pos = both_pos + a_only, both_pos + b_only
+    po = (both_pos + both_neg) / n
+    pe = (a_pos / n) * (b_pos / n) + ((n - a_pos) / n) * ((n - b_pos) / n)
+    if pe >= 1.0:
+        return dict.fromkeys(
+            ("kappa_max_given_marginals", "fraction_of_attainable_kappa",
+             "one_directional_share", "stricter_nested_in_looser"), float("nan"))
+
+    kappa = (po - pe) / (1 - pe)
+    max_agree = (min(a_pos, b_pos) + min(n - a_pos, n - b_pos)) / n
+    kappa_max = (max_agree - pe) / (1 - pe)
+
+    discordant = a_only + b_only
+    stricter_only = min(a_only, b_only)
+    stricter_total = min(a_pos, b_pos)
+    return {
+        "kappa_max_given_marginals": kappa_max,
+        # why: the ratio, not the difference. A kappa of 0.07 against a
+        # kappa_max of 0.98 is a different finding from 0.07 against 0.09:
+        # the first is item-level noise, the second is a marginal difference
+        # that leaves almost no room for agreement in the first place.
+        "fraction_of_attainable_kappa": (
+            kappa / kappa_max if kappa_max > 0 else float("nan")),
+        "one_directional_share": (
+            max(a_only, b_only) / discordant if discordant else float("nan")),
+        "stricter_nested_in_looser": (
+            1 - stricter_only / stricter_total if stricter_total else float("nan")),
+    }
+
+
 def pair_row(merged: pd.DataFrame, left: str, right: str) -> dict:
     """Score one pair of labellers.
 
@@ -166,8 +236,8 @@ def pair_row(merged: pd.DataFrame, left: str, right: str) -> dict:
         right: Second labeller's number.
 
     Returns:
-        The dict `agreement_report` returns, with `below_minimum` added so a
-        thin overlap is visible in the table itself.
+        The dict `agreement_report` returns, plus the marginal decomposition
+        and `below_minimum`, so a thin overlap is visible in the table itself.
     """
     row = agreement_report(
         merged,
@@ -188,6 +258,7 @@ def pair_row(merged: pd.DataFrame, left: str, right: str) -> dict:
             f"person {left} and person {right} have no paragraph both answered. "
             "Check that both exports came from the same sample file."
         )
+    row.update(marginal_structure(merged, left, right))
     row["below_minimum"] = bool(row["n_paragraphs"] < MINIMUM_OVERLAP)
     return row
 

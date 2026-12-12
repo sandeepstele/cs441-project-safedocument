@@ -1,0 +1,20 @@
+{
+  "script": "scripts/49_human_reliability.py",
+  "run_at": "2026-12-11T20:54:07-06:00",
+  "git_commit": "244e2ea39a6914ec08ff2beb70c1c7baee833658-dirty",
+  "inputs": {
+    "1": "data/human_labels/RELIABILITY_LABELS_person_1.csv",
+    "2": "data/human_labels/RELIABILITY_LABELS_person_2.csv",
+    "3": "data/human_labels/RELIABILITY_LABELS_person_3.csv"
+  },
+  "n_labellers": 3,
+  "n_pairs": 3,
+  "is_reliability_coefficient": true,
+  "minimum_overlap": 50,
+  "pairs_below_minimum": [],
+  "seed": 441,
+  "n_bootstrap": 10000,
+  "read_human_reliability_sample": true,
+  "read_human_reliability_sample_reason": "These labels are the input this script exists to consume; the kappa it writes is the figure docs/labelling_guideline.md v1.1 section 5 requires the report to quote.",
+  "guideline_version": "1.1"
+}
