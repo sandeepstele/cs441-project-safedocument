@@ -106,20 +106,24 @@ Suggested filling convention, if it helps: `L` for led, `C` for contributed,
 > classify whole files inside a vendor cloud or look only for personal data and
 > credentials. SafeDocument detects, at paragraph level and entirely locally,
 > business information an organisation had not released at the time of writing.
-> We train mostly on LLM-generated documents whose labels follow from a
-> checkable fact-sheet rule, and evaluate on 1,100 paragraphs from 242 real
+> We build a mostly LLM-generated training corpus whose labels follow from a
+> checkable fact-sheet rule, and evaluate four training mixes on 1,100
+> paragraphs from 242 real
 > antitrust trial exhibits — formerly confidential business documents — at
 > 34.2% prevalence, under a labelling guideline frozen before any test paragraph
 > was labelled. Thresholds are fixed on real validation paragraphs by
 > risk-controlling prediction sets; every interval is a document-level
-> bootstrap. The best-ranking configuration, an untuned TF-IDF plus logistic
-> regression, reaches average precision 0.720 [0.638, 0.801] and recall 0.894
-> [0.846, 0.939] at precision 0.475 [0.388, 0.571]. No configuration meets the
+> bootstrap. The best-ranking configuration is an untuned TF-IDF plus
+> logistic regression trained on 590 real paragraphs and no generated text at
+> all; it reaches average precision 0.720 [0.636, 0.804] and recall 0.862
+> [0.806, 0.917] at precision 0.484 [0.396, 0.585]. The synthetic-only arms
+> transfer poorly by comparison (AP 0.495 and 0.463), which is itself a result. No configuration meets the
 > project's target of recall 0.90 at precision 0.75: at recall near 0.90 roughly
 > one flag in two is a false alarm, so the system is a review aid and not a
-> filter. The contribution is the measurement itself — a synthetic-trained
-> confidentiality classifier scored on real once-confidential documents, which
-> the literature does not contain.
+> filter. The contribution is the measurement itself: four training mixes,
+> synthetic through real, scored on real once-confidential documents under a
+> pre-frozen guideline. Published work measures this on synthetic data, on a
+> single custodian, or not at all.
 
 Sources for every figure: `results/tables/training_mix_results.md` and
 `training_mix_intervals.md` (recall, precision, AP, prevalence, counts);
@@ -135,9 +139,9 @@ positives).
 > ### What this project established
 >
 > The measurement exists, and it is the deliverable. On 1,100 paragraphs from
-> 242 real formerly-confidential business documents, a classifier trained
-> mostly on generated text reaches recall 0.894 [0.846, 0.939] at precision
-> 0.475 [0.388, 0.571], and average precision 0.720 [0.638, 0.801] against a
+> 242 real antitrust trial exhibits, the best-ranking arm — trained on 590
+> real paragraphs — reaches recall 0.862 [0.806, 0.917] at precision
+> 0.484 [0.396, 0.585], and average precision 0.720 [0.636, 0.804] against a
 > prevalence floor of 0.342. Three narrower claims hold. The trained model beats
 > the keyword rule: paired average-precision difference +0.281 [0.215, 0.352],
 > the only one of five pre-declared comparisons to survive Holm correction.
@@ -151,15 +155,18 @@ positives).
 > ### What this project did not establish
 >
 > No configuration met the target of recall >= 0.90 at precision >= 0.75; the
-> best precision near recall 0.90 is 0.475. The slice cannot even certify the
+> best precision near recall 0.90 is 0.484. The slice cannot even certify the
 > recall floor it brackets: positives cluster inside documents hard enough to
-> give an empirical design effect of 2.23 and an effective n of 168 of 376, so
-> certification would need a measured 0.938. Model family is not
-> distinguishable (AP difference -0.024 [-0.104, 0.052], p = 0.43), as the power
-> arithmetic predicted. Two planned slices were never collected, so the
-> false-alarm rate outside the exhibit corpus is unmeasured. And the labels are
-> LLM-adjudicated; the human-human blind sample that would calibrate them is
-> outstanding.
+> give an empirical design effect of 2.557 and an effective n of 147 of 376, so
+> certification would need a measured 0.941. Model family is not
+> distinguishable (AP difference -0.023 [-0.101, 0.052], p = 0.998), as the power
+> arithmetic predicted. The false-alarm rate outside the exhibit corpus is now
+> measured and is the headline (section 4.1): 34.9% of 3,576 known-negative
+> public filing paragraphs. What remains unmeasured is the rate in the internal
+> register at scale — the 518-paragraph UCSF probe is a floor, not a corpus.
+> And the labels are LLM-adjudicated: the human-human blind sample has now been
+> collected and does NOT calibrate them, because the three labellers reached
+> only kappa 0.067-0.376 among themselves (section 4.11).
 >
 > ### The two findings worth carrying forward
 >
@@ -175,16 +182,21 @@ positives).
 > Second, **the paragraph is probably the wrong unit.** Giannella et al. measure
 > that 26.1% of BERT's errors fall on paragraphs privileged only when read in
 > the context of the whole document, though such paragraphs are 15.5% of their
-> corpus; removing them raises median MCC on four of five splits. Relatedly, our
-> annotator disagreement is a criterion shift, not noise: kappa 0.508 against a
-> maximum attainable 0.544, 96.3% of 268 disagreements running one direction,
-> the stricter annotator's positives 96.6% nested in the looser's. The two agree
-> on what is more confidential and differ on where to cut.
+> corpus; removing them raises median MCC on four of five splits. Relatedly, the
+> two LLM annotators' disagreement is a criterion shift rather than noise: kappa
+> 0.508 against a maximum attainable 0.544, with the stricter annotator's
+> positives 96.6% nested in the looser's. They agree on what is more
+> confidential and differ on where to cut. Our three HUMAN labellers do not show
+> that structure — kappa 0.067-0.376, only 6.9-40.4% of attainable, and McNemar
+> cannot reject equal base rates for any pair — so the construct itself, judged
+> on an isolated paragraph, is one trained readers do not apply consistently.
 >
 > ### Future work, in the order it should be done
 >
-> 1. **A blind human-human double-labelled sample.** Only it can say where the
->    cut belongs; every label-quality claim here is provisional without it.
+> 1. **Re-specify the unit and the guideline so human labellers can reproduce
+>    one another.** The blind human-human sample has been collected (section
+>    4.11) and says they currently cannot; that, not the threshold, is the
+>    binding problem.
 > 2. **Judge the paragraph in document context,** the intervention the
 >    literature points at. The cost is honest: re-segmenting invalidates every
 >    label and the frozen digest, so this is a new corpus, not an ablation.
@@ -203,9 +215,9 @@ positives).
 >    of ours.
 
 Sources: `results/tables/ap_difference_paired.md` (+0.281, +0.212, -0.024 and
-their intervals); `significance_tests.md` and `holm_correction.md` (p = 0.43,
-p = 0.49, Holm); `detectable_difference.md` (design effect 2.237, effective n
-168.1, required recall 0.938); `leakage_sensitivity.md` (1,048 clean
+their intervals); `significance_tests.md` and `holm_correction.md` (p = 0.998,
+p = 0.542, Holm); `detectable_difference.md` (design effect 2.557, effective n
+147.1, required recall 0.941); `leakage_sensitivity.md` (1,048 clean
 paragraphs, 0.03-0.05 AP loss); `annotator_structure.md` (kappa 0.5076,
 kappa_max 0.5444, 268 discordant, 96.3% one-directional, 96.6% nested);
 `per_category_results.md`. The Giannella et al. figures (26.1%, 15.5%, MCC
@@ -518,7 +530,7 @@ pages. The italic note at the end of each entry says where the draft uses it.
     22(158), 209-212. DOI:
     [10.1080/01621459.1927.10502953](https://doi.org/10.1080/01621459.1927.10502953).
     *[§4 and limitation 14, the independence reference against which the
-    document-bootstrap interval's design effect of 2.23 is computed.]*
+    document-bootstrap interval's design effect of 2.557 is computed.]*
 
 ### Resolved but not currently cited in the draft
 
@@ -636,20 +648,27 @@ was edited** — these are for whoever owns it.
    `results/tables/detectable_difference.csv` has
    `wilson_half_width_at_target = 0.0329`. They differ because the published
    column is computed at p = 0.90 (the target) while the design-effect
-   arithmetic uses p = 0.894 (the measurement): Wilson at n = 376, p = 0.894 is
-   0.03121, and (0.0465 / 0.03121)^2 = 2.23, matching
-   `design_effect_from_bootstrap = 2.237`. Not an error, but worth a
+   arithmetic uses p = 0.862 (the measurement): Wilson at n = 376, p = 0.862 is
+   0.03490, and (0.05550 / 0.03490)^2 = 2.53. The stored
+   `design_effect_from_bootstrap = 2.557` is computed from unrounded bounds, so
+   a reader reproducing it from the published three-decimal interval gets 2.53
+   rather than 2.557. Quote the stored value and expect that gap. Not an error, but worth a
    half-sentence so a reader can reproduce it.
 
 9. **`fraction_of_attainable_kappa` is 0.9325**, which the markdown table rounds
    to 0.932 and the draft reports as 93.3%. Both are defensible roundings of one
    number; pick one.
 
-Everything else checked out exactly against `results/tables/`: recall 0.894
-[0.846, 0.939], precision 0.475 [0.388, 0.571], AP 0.720 [0.638, 0.801], 1,100
-paragraphs, 242 documents, 376 positives, prevalence 0.342, design effect 2.237,
-effective n 168.1, required recall 0.938, Kish cluster mean 7.527 against
-arithmetic 2.173, kappa 0.5076 against kappa_max 0.5444, 268 discordant pairs at
-96.3% one-directional, 96.6% nested, 65.7% resolved toward the stricter
-annotator, the full per-category recall table, the paired-AP table, and the
-leakage-sensitivity table.
+**SUPERSEDED, and the reason matters more than the figures** (2026-12-11).
+This paragraph previously asserted that "everything else checked out exactly
+against `results/tables/`" and listed recall 0.894 [0.846, 0.939], precision
+0.475 [0.388, 0.571], AP 0.720 [0.638, 0.801], effective n 168.1 and required
+recall 0.938. That check was real when it was made, on 2026-12-09. It was not
+repeated after the authoritative run of 2026-12-10 02:05 (commit `593e31d`),
+which moved every one of those figures, so the ASSERTION OF VERIFICATION
+outlived the verification itself. Live values: recall 0.862 [0.806, 0.917],
+precision 0.484 [0.396, 0.585], AP 0.720 [0.636, 0.804], design effect 2.557,
+effective n 147.1, required recall 0.941. Before submitting, re-derive every
+figure in this file from `results/tables/` at the commit named in
+`data/manifests/training_mix.json`. Do not trust this sentence in place of
+doing it -- that is precisely the failure this note records.
