@@ -31,7 +31,7 @@ holds the paragraph text, and that text contains real people's names and
 contact details, so it stays out of the repository. `data/interim/` is
 gitignored precisely so nobody commits it by accident.
 
-Ask Sandeep. It is probably already in the project Drive folder you have, at
+Ask the project owner. It is probably already in the project Drive folder you have, at
 `data/interim/`. Put it at that path in your own checkout.
 
 Do not post it in a group chat, do not attach it to anything, and delete your

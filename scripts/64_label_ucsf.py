@@ -38,7 +38,7 @@ The gated run, which does:
 WHY THIS SCRIPT IS GATED, AND WHAT THE GATE IS
 =============================================================================
 Sending real internal paragraphs to a hosted API is governed by the first hard
-constraint in ``CLAUDE.md``, ruled by Sandeep on 2026-12-09 and recorded as
+constraint in ``CLAUDE.md``, ruled by the project owner on 2026-12-09 and recorded as
 **R-20**: hosted models may be used as ANNOTATORS, never as BASELINES on test
 data, and corpus text never goes into an agent conversation. This script is
 named in that constraint as one of the two permitted annotation pipelines.
@@ -443,7 +443,7 @@ def main() -> int:
                 "CLAUDE.md permits hosted models as ANNOTATORS on it, but the "
                 "authorising decision has to be named explicitly:\n"
                 f"  {SCRIPT} --corpus {args.corpus} --ruling <decision-id>\n"
-                "For this corpus that is R-20 (Sandeep, 2026-12-09).",
+                "For this corpus that is R-20 (the project owner, 2026-12-09).",
                 file=sys.stderr)
             return 1
         if not ruling_is_recorded(args.ruling):

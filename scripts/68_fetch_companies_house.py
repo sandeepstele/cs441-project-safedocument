@@ -20,7 +20,7 @@ and projects to ~247,000 prose paragraphs.
 # primary data, not as a cache.
 
 # why: a generic User-Agent, not a contact address. The SEC requires an
-# identifying email and Sandeep authorised `ss348@illinois.edu` for EDGAR
+# identifying email and the project owner authorised `<SEC_IDENTITY from .env>` for EDGAR
 # specifically. Companies House requires no identification, so none is sent --
 # a personal address goes to a third party only where it is actually required.
 

@@ -271,7 +271,7 @@ the pipeline drifts.
 
 | Member | GitHub |
 |---|---|
-| Sandeep Satheesh | [@sandeepstele](https://github.com/sandeepstele) |
+| the project owner Satheesh | [@sandeepstele](https://github.com/sandeepstele) |
 | — | [@jrats](https://github.com/jrats) |
 | — | [@Panda-d3v](https://github.com/Panda-d3v) |
 | — | [@geethu26](https://github.com/geethu26) |

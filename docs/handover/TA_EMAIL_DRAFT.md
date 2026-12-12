@@ -1,6 +1,6 @@
 # Draft email to the CS 441 instructor / TA
 
-**OPTIONAL as of 2026-12-09 — read this before sending.** Sandeep supplied
+**OPTIONAL as of 2026-12-09 — read this before sending.** the project owner supplied
 the assignment text and it answers two of the three questions below outright
 (see `DECISIONS.md` O-1). "You may use any resource for training" settles Q1.
 Q2's permitted case is described almost verbatim: "online sources of data,

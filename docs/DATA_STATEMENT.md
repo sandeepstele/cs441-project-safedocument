@@ -240,7 +240,7 @@ way), which is itself the proof that UCSF never contributed anything. The
 caption now reads "trained on synthetic only". Recorded as O-7.
 
 *And the underlying assumption is now being tested rather than assumed.*
-Sandeep ruled on 2026-12-09 (R-20) that hosted models may annotate real
+The project owner ruled on 2026-12-09 (R-20) that hosted models may annotate real
 internal paragraphs, which unblocks labelling these 648 with the same two
 annotators and the same frozen guideline as every other real slice. Until that
 run lands, this document describes them as unlabelled, because they are.

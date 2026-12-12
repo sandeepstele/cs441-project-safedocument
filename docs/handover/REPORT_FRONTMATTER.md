@@ -74,7 +74,7 @@ frozen before any test paragraph was labelled. -->
 > | **`FILL IN REAL NAME`** | [@geethu26](https://github.com/geethu26) |
 > | **`FILL IN REAL NAME`** | [@jrats](https://github.com/jrats) |
 > | **`FILL IN REAL NAME`** | [@Panda-d3v](https://github.com/Panda-d3v) |
-> | Sandeep Satheesh | [@sandeepstele](https://github.com/sandeepstele) |
+> | the project owner Satheesh | [@sandeepstele](https://github.com/sandeepstele) |
 >
 > Code and data-download scripts:
 > `github.com/sandeepstele/cs441-project-safedocument`
@@ -102,7 +102,7 @@ report that no script can produce. **Every cell below is a placeholder.**
 | `FILL IN REAL NAME` (@geethu26) | TO BE FILLED BY THE TEAM | TO BE FILLED BY THE TEAM | TO BE FILLED BY THE TEAM | TO BE FILLED BY THE TEAM | TO BE FILLED BY THE TEAM | TO BE FILLED BY THE TEAM |
 | `FILL IN REAL NAME` (@jrats) | TO BE FILLED BY THE TEAM | TO BE FILLED BY THE TEAM | TO BE FILLED BY THE TEAM | TO BE FILLED BY THE TEAM | TO BE FILLED BY THE TEAM | TO BE FILLED BY THE TEAM |
 | `FILL IN REAL NAME` (@Panda-d3v) | TO BE FILLED BY THE TEAM | TO BE FILLED BY THE TEAM | TO BE FILLED BY THE TEAM | TO BE FILLED BY THE TEAM | TO BE FILLED BY THE TEAM | TO BE FILLED BY THE TEAM |
-| Sandeep Satheesh (@sandeepstele) | TO BE FILLED BY THE TEAM | TO BE FILLED BY THE TEAM | TO BE FILLED BY THE TEAM | TO BE FILLED BY THE TEAM | TO BE FILLED BY THE TEAM | TO BE FILLED BY THE TEAM |
+| the project owner Satheesh (@sandeepstele) | TO BE FILLED BY THE TEAM | TO BE FILLED BY THE TEAM | TO BE FILLED BY THE TEAM | TO BE FILLED BY THE TEAM | TO BE FILLED BY THE TEAM | TO BE FILLED BY THE TEAM |
 
 **Why it is empty.** The git history shows all 82 commits under a single author.
 That is an artifact of how the work was pushed, not a division of labour, and

@@ -73,7 +73,7 @@ figure that a later session quotes as current*. Prioritise accordingly.
   made. Test paragraphs never go to a hosted API to be *scored* — not for the
   zero-shot baseline, not for any other. And no corpus text is ever pasted
   into a Claude Code or agent prompt, including a subagent's.
-  # why: ruled by Sandeep 2026-12-09, unblocking the 648 unlabelled UCSF
+  # why: ruled by the project owner 2026-12-09, unblocking the 648 unlabelled UCSF
   # paragraphs. The earlier wording ("real internal paragraphs never go into a
   # third-party or hosted API prompt") was stricter than the project's own
   # practice and would have retroactively condemned the headline test labels:

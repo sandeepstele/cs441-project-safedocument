@@ -151,7 +151,7 @@ post-R-39 values, because replacing them would imply the estimator was chosen
 on evidence that did not exist when it was chosen.
 
 **This clause is not in `CLAUDE.md`.** Rule 7 there says only that superseded
-figures are struck or marked. Adding the boundary is Sandeep's call, not
+figures are struck or marked. Adding the boundary is the project owner's call, not
 ours; flagged rather than edited.
 
 **Three classes of figure in comments are NOT stale and should be left**, so
@@ -169,7 +169,7 @@ the line is clear for whoever does the sweep:
    re-derived by hand.
 
 **AN AGGREGATE CLAIM WE BOTH REACHED FOR AND THEN DROPPED, recorded because
-the reason it fails is instructive.** 13 proposed, and I repeated to Sandeep,
+the reason it fails is instructive.** 13 proposed, and I repeated to the project owner,
 that **"every protocol correction today moved a number against us"** — weak
 evidence that the corrections were protocol-driven rather than motivated.
 **It is not true, and neither is the narrowed version.**
@@ -574,14 +574,14 @@ is the native lockfile for the uv workflow the project actually uses, so
 `uv sync` is not reproducible from a fresh clone. Not added here, because
 choosing between two lockfiles as the authority is a project decision rather
 than a cleanup, and `requirements-lock.txt` is the one the README documents.
-**Open for Sandeep:** track `uv.lock` as well, or delete it and stay on
+**Open for the project owner:** track `uv.lock` as well, or delete it and stay on
 `requirements-lock.txt` alone. Leaving it untracked is the only option with
 no argument for it.
 
 ---
 
 ### R-42. REMOVED: the late-fusion module, which was built and never wired
-*2026-12-09. Dead-code sweep requested by Sandeep.*
+*2026-12-09. Dead-code sweep requested by the project owner.*
 
 `src/safedoc/models/fusion.py` (275 lines) had **zero importers** in `src/`,
 `scripts/` or `tests/`. It was the only module in the package in that state;
@@ -829,7 +829,7 @@ dropped `test_real_internal` from its table, which would have orphaned the
 report's κ 0.5076 / κ_max 0.5444 / 93.3%. The row is **restored from the
 committed artifact**, with the manifest recording that it came from the
 earlier undisclosed read and that recomputing it would repeat that read.
-`--include-frozen-test` regenerates it as a disclosed act; that is Sandeep's
+`--include-frozen-test` regenerates it as a disclosed act; that is the project owner's
 call, not mine.
 
 **Four stale ICC figures struck**, standing as current in three modules:
@@ -844,7 +844,7 @@ walked past it.
 ---
 
 ### R-39. FIXED: the redaction placeholder no longer reaches feature extraction
-*2026-12-09. Authorised by Sandeep and implemented the same day. Measured,
+*2026-12-09. Authorised by the project owner and implemented the same day. Measured,
 not estimated; the pre-fix baseline reproduced the published threshold
 0.33780954 and the EDGAR count 1458/3576 bit-exactly, and the post-fix code
 reproduces the predicted fix numbers bit-exactly (verification below).*
@@ -888,7 +888,7 @@ false-alarm rate. So:
 
 Describing the UCSF gain as "+12 points against the project's single failing
 target" conflates the two slices, because the 0.75 precision target is scored
-on `test_real_internal`. I stated it that way to Sandeep; it is corrected
+on `test_real_internal`. I stated it that way to the project owner; it is corrected
 here. The fix is still right -- it is the module's own documented contract,
 and it improves the one published number it directly touches -- but the
 precision claim is a proxy result until the re-run lands.
@@ -1028,7 +1028,7 @@ reader cannot repeat the mistake of editing the losing one.
 inspection.*
 
 - `requirements-lock.txt:97` contained
-  `-e file:///Users/sandeep/Sandeep/Projects/...`. The README's **only**
+  `-e file:///path/to/the project owner/Projects/...`. The README's **only**
   install command is `uv pip install -r requirements-lock.txt`, and it
   actively steers readers away from the alternative ("will not reproduce the
   published tables"). On any other machine that path does not exist and the
@@ -1474,7 +1474,7 @@ that makes 0.259 a floor: the paragraphs both annotators found clearly
 innocuous are the ones a filter should most obviously leave alone, and it
 flags a quarter of them.
 ### R-29. MEASURED: UCSF labelled. The criterion shift replicates in a third domain
-*2026-12-09. `scripts/64_label_ucsf.py` (session d3), run by Sandeep after
+*2026-12-09. `scripts/64_label_ucsf.py` (session d3), run by the project owner after
 R-20 authorised it; agreement from `scripts/45_agreement.py --slice ucsf`.
 648 paragraphs, 247 documents, both annotators, 0 errors, `--redact` on,
 184 spans redacted.*
@@ -1626,8 +1626,8 @@ impose no rules or requirements on how the information on the public register
 is used."* That is a disclaimer of conditions, not an affirmative grant.
 Quote the sentence; do not claim OGL.
 
-**Not sent:** any contact address. The SEC requires one and Sandeep
-authorised `ss348@illinois.edu` for EDGAR specifically; Companies House
+**Not sent:** any contact address. The SEC requires one and the project owner
+authorised `<SEC_IDENTITY from .env>` for EDGAR specifically; Companies House
 requires none, so a generic User-Agent is used.
 
 ---
@@ -2120,7 +2120,7 @@ paragraph-level.
 
 
 ### R-20. Hosted models annotate; they do not score. UCSF labelling unblocked
-*Ruled by Sandeep, 2026-12-09.* The hard constraint in `CLAUDE.md` read "Real
+*Ruled by the project owner, 2026-12-09.* The hard constraint in `CLAUDE.md` read "Real
 internal paragraphs never go into a third-party or hosted API prompt." Taken
 literally that forbade labelling the 648 UCSF paragraphs, which
 `DATA_STATEMENT.md` classifies "Real internal: training only".
@@ -2196,12 +2196,12 @@ is to label them. `scripts/64_label_ucsf.py` is in progress.
 
 ---
 
-## OPEN — needs Sandeep or the course staff
+## OPEN — needs the project owner or the course staff
 
 ### O-1. MOSTLY CLOSED — the actual rule text was read on 2026-12-09
 **The rule had never been quoted in this repo.** Every statement of it,
 including the version this entry used to carry, traced to our own
-`docs/SafeDocument build plan.md`. Sandeep supplied the assignment text on
+`docs/SafeDocument build plan.md`. The project owner supplied the assignment text on
 2026-12-09. Verbatim:
 
 > "The main restriction in topics/data is that, for final evaluation, you must
@@ -2254,7 +2254,7 @@ not the corpus.
 email is optional and, if sent, should ask one question rather than three.
 
 ### O-2. CLOSED `SEC_IDENTITY` — set, and the pull changed the conclusion
-*Closed 2026-12-09.* Sandeep supplied `ss348@illinois.edu` for the EDGAR
+*Closed 2026-12-09.* the project owner supplied `<SEC_IDENTITY from .env>` for the EDGAR
 User-Agent and the pull ran. `.env` is gitignored and verified so; the address
 is used for nothing else.
 

@@ -1,6 +1,6 @@
 # SafeDocument triage — Dec 9, 01:00 CST
 
-Written by the planning/testing session (cs441-proj-cf) for Sandeep and the
+Written by the planning/testing session (cs441-proj-cf) for the project owner and the
 other three sessions. Supersedes the schedule in `SafeDocument project plan.md`,
 which was written for a nine-day run starting Dec 4.
 
@@ -37,7 +37,7 @@ things on this project cannot be produced by an agent at all:
 | TA confirmation on exhibit test set + LLM training data | −20 if wrong | 0.25 | No |
 | Report assembly, group contributions | −10 if missing | 2–3 | Partly |
 
-That is **9–12 hours of irreducible human time** inside a window where Sandeep
+That is **9–12 hours of irreducible human time** inside a window where the project owner
 also sleeps. Everything below is organised around protecting it.
 
 **Consequence for every agent: produce artifacts that paste directly into the
@@ -153,7 +153,7 @@ the same conclusion from the research side. Act on it.
 acceptable as the test set and (b) LLM-generated training data is acceptable.
 If (a) comes back no, the headline slice evaporates and the fallback must start
 immediately, not on Dec 11. This is the single largest unretired risk and it
-costs 15 minutes. *Owner: Sandeep. Deadline: first thing Dec 9.*
+costs 15 minutes. *Owner: project owner. Deadline: first thing Dec 9.*
 
 **B2 — Schedule the human–human labelling subsample, today.** Cohen's kappa
 between two LLM annotators at temperature 0 is not a reliability coefficient —
@@ -188,7 +188,7 @@ helps — the project plan conflates the two. Then
 the report leads with human–human agreement as the reliability claim, and
 LLM–human agreement separately as evidence the annotators track the guideline.
 It cannot be reconstructed after the labelling round closes.
-*Owner: Sandeep + one teammate. Deadline: before the labelling round, Dec 10.*
+*Owner: project owner + one teammate. Deadline: before the labelling round, Dec 10.*
 
 **B3 — Confounds must be measured before the freeze, not after.** Three
 confounds are currently aligned with the train/test boundary at once: text
@@ -232,7 +232,7 @@ cross-custodian precision collapses to **37.9–47.0**.
 
 Recommended: adopt **R ≥ 0.85 at P ≥ 0.60** as the working target, report the
 original 90/75 as the proposal's stated requirement, and analyse the gap.
-*This changes a stated requirement, so it is Sandeep's call (project plan
+*This changes a stated requirement, so it is the project owner's call (project plan
 Decision 5). The evidence says keep-and-miss is the only honest option.*
 
 **B4 — report the trivial all-positive baseline. Blocking.** In one of Baron et
