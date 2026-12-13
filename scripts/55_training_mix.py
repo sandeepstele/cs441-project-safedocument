@@ -130,6 +130,12 @@ def matched_recall_threshold(scores, labels, target: float) -> float | None:
     # reader could lift "the trivial length baseline produces fewer false
     # alarms than the proposed model". At matched recall the comparison is
     # apples to apples.
+    # why: DATED 2026-12-10, pre-R-39, and kept because it is what motivated
+    # this table. The example has since INVERTED: live values are length-only
+    # 0.141 and the selected arm 0.137 (`false_alarm_register_controlled.csv`
+    # at 593e31d), so the trivial baseline now flags slightly MORE, not less.
+    # The rationale for matching on recall is unaffected -- it never depended
+    # on the direction of the gap -- but do not quote "0.259" as current.
     # why: an arm that CANNOT reach the target at any threshold still gets a
     # number here rather than a blank -- its scores bottom out, the threshold
     # falls to the floor, and it flags nearly everything. That is the honest
@@ -672,7 +678,10 @@ def main() -> int:
             # an audit asking for a more conservative one.
             # why: the variance lives at the SECTION level. Section type drives
             # the flag rate -- the served arm flags 0.512 of Item 7 (MD&A),
-            # 0.391 of Item 1A and 0.214 of Item 1 -- so between-section
+            # 0.391 of Item 1A and 0.214 of Item 1 (DATED 2026-12-10,
+            # pre-R-39; kept as the motivating measurement, not as current --
+            # see the matching note in `eval/bootstrap.py`) -- so
+            # between-section
             # variance is 0.097 of the total against 0.021 between companies.
             # Only the two-stage draw lets a resample be mostly MD&A while
             # still treating companies as the independent units. Measured at
@@ -801,7 +810,12 @@ def main() -> int:
     # staying overwhelmingly negative, and it put the served arm at 0.259
     # [0.222, 0.295] against EDGAR's 0.408 [0.354, 0.454] -- non-overlapping,
     # so roughly 15 of those 40.8 points are a genre artifact. Measured by
-    # session 05; this block extends the same measurement to EVERY arm,
+    # session 05 and DATED 2026-12-10, pre-R-39: kept as the measurement that
+    # motivated building this slice at all. The live figures STRENGTHEN the
+    # conclusion rather than weakening it -- 0.137 [0.109, 0.167] against
+    # 0.349 [0.284, 0.405], so about 21 of the 34.9 points are genre, not 15
+    # of 40.8. Quote the live pair; this one explains why the block exists.
+    # This block extends the same measurement to EVERY arm,
     # including the fine-tuned family, because the question it answers for the
     # fine-tune is the one that matters: is a stronger model's higher false
     # alarm rate genre-driven, or real?
@@ -1284,15 +1298,26 @@ def main() -> int:
     # of two, and the analytic one is the optimistic one, so taking it would
     # overstate what this slice can show.
     #
-    # The analytic route gives VIF 1.17 (Kish mean 7.5, ICC 0.026 on positives
-    # caught/missed). But the reported recall interval is [0.846, 0.939], a
-    # half-width of 0.047 against a Wilson half-width of 0.031 at the same n
-    # and p -- a ratio of 1.49, so an empirical design effect of 2.23 and an
-    # effective n of 168 rather than 321. The bootstrap resamples whole
+    # The analytic route gives VIF 1.00 (Kish mean 7.53, ICC 0.0 on positives
+    # caught/missed). But the reported recall interval is [0.806, 0.917], a
+    # half-width of 0.0555 against a Wilson half-width of 0.0349 at the same n
+    # and p -- a ratio of 1.59, so an empirical design effect of 2.557 and an
+    # effective n of 147 rather than 376. The bootstrap resamples whole
     # documents and carries every dependence in the data, including the ones a
     # single ICC cannot express; the ANOVA estimate is a summary that here
     # happens to miss most of them. Where they disagree, trust the one the
     # intervals come from.
+    #
+    # why: the figures in the paragraph above were refreshed 2026-12-12 from
+    # `detectable_difference.csv` at 593e31d. They previously read VIF 1.17 /
+    # ICC 0.026 / [0.846, 0.939] / design effect 2.23 / effective n 168 of 321,
+    # all pre-R-39. Unlike the dated figures elsewhere in this file, these
+    # ILLUSTRATE the argument rather than motivating it, so they are corrected
+    # rather than dated. The argument -- trust the interval the report quotes
+    # over the ANOVA summary -- is unchanged and in fact strengthened: the
+    # analytic route now reports NO clustering at all (ICC 0.0) where the
+    # bootstrap finds a design effect of 2.56, so the gap this comment warns
+    # about is wider than when it was written.
     #
     # This is the third value this figure has taken, and the first two were
     # both wrong for different reasons: 0.631 came from measuring a trivial

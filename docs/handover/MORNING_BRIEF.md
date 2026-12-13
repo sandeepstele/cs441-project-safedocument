@@ -10,6 +10,14 @@
 > number from `results/tables/` at the commit in
 > `data/manifests/training_mix.json`. Kept for its narrative and its task
 > ordering, which are still accurate. Banner added 2026-12-12.
+>
+> **Task-list status, updated 2026-12-12.** Task 3 (human-human reliability
+> sample) is **DONE** — three labellers, R-48, `results/tables/human_reliability.csv`.
+> Do not re-run it: the sample is unreconstructable once model labels have been
+> seen, and re-running it would destroy the only reliability figure the report
+> has. Task 2 was already done. Tasks **1 (TA email)** and **4 (video)** remain
+> open, and task 4 is still 30 of 165 points. The API-key rotation at the foot
+> of the table is also still open.
 
 Written overnight. Deadline is **Sunday 13 December, 11:59pm, no late days.**
 
@@ -19,7 +27,7 @@ Written overnight. Deadline is **Sunday 13 December, 11:59pm, no late days.**
 |---|---|---|---|
 | 1 | **Send the TA email** — draft ready at `docs/handover/TA_EMAIL_DRAFT.md` | 15 min | If trial exhibits are rejected as a test set, the headline slice changes. Every day makes that more expensive. Largest unretired risk in the project. |
 | 2 | ~~Set `SEC_IDENTITY`~~ **DONE — and it produced R-19, the project's best finding** | — | The SEC requires a real contact on every EDGAR request. A privacy guard correctly refused to let me write your address, and routing around it would be wrong — the address goes to a third party, so it is your call. Unblocks the public-negative slice. |
-| 3 | **Human-human labelling sample, 2 people × 1 hour** | 2 hr | Now the most important of the four. The two LLM annotators disagree on the *base rate* — 10.2% vs 33.7% positive — so no model-model number can settle what the right answer is. This sample is the ONLY source of the kappa the report quotes and it **cannot be reconstructed afterwards**. File is ready: `data/interim/RELIABILITY_SAMPLE_val_real.csv`, 60 paragraphs, no model labels in it. Two of you fill the `label_person_1` and `label_person_2` columns independently, without conferring. |
+| 3 | ~~**Human-human labelling sample, 2 people × 1 hour**~~ **DONE 2026-12-11 — three labellers, and it became limitation 28 (R-48). DO NOT RE-RUN.** | — | Now the most important of the four. The two LLM annotators disagree on the *base rate* — 10.2% vs 33.7% positive — so no model-model number can settle what the right answer is. This sample is the ONLY source of the kappa the report quotes and it **cannot be reconstructed afterwards**. File is ready: `data/interim/RELIABILITY_SAMPLE_val_real.csv`, 60 paragraphs, no model labels in it. Two of you fill the `label_person_1` and `label_person_2` columns independently, without conferring. |
 | 3b | **Audit ~50 tie-breaker rulings** | 45 min | Finished overnight: a stronger model ruled on all 477 disagreements across both slices, zero errors. You check a sample rather than grinding the whole queue: `data/interim/AUDIT_tiebreak_val_real.csv`, low-confidence rulings first. It sided with the conservative annotator 82.8% of the time on validation and 65.7% on test, so this sample is checking a systematic lean, not scattered noise. |
 | 4 | **Start the video** | 4-6 hr | 30 of 165 points. Cannot be AI-generated. Worth more than Problem Description plus half of ML Approach combined. Nobody has started it. |
 

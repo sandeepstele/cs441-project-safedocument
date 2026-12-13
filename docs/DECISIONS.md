@@ -11,6 +11,63 @@ on but cheap to change · `OPEN` needs a human.
 
 ## RULED
 
+### R-51. What R-49 does to the report's central claim, and three new limitations
+
+**2026-12-12, documentation pass after merging the demo and R-49 work.**
+No measurement was run for this entry; it reads published tables.
+
+**1. Limitation 27's headline figure is threshold-dependent, and the report now
+says so.** It read "the EDGAR false-alarm rate rises from 0.349 to 0.949",
+which is true at the RCPS cutoff 0.0025334 calibration chose. R-49 re-scored
+the *same archived weights* at 0.230 and got **0.092** on EDGAR and 0.141 on
+UCSF, against 0.349 and 0.137 for the selected linear arm — comparable or
+better transfer, bought with recall 0.766 instead of 0.995
+(`results/tables/minilm_threshold_comparison.csv`, commit `4a4423a`). The
+0.949 is **not struck**: it is correct at the published operating point and it
+is the figure the limitation was built on. It is qualified. The claim
+"fine-tuning does not fix precision" now carries the scope it always needed —
+*at the operating point our calibration procedure chose*.
+
+**2. New limitation 31 — the cutoff is resolved only to within one calibration
+paragraph.** 283 calibration paragraphs, 32 positive, so achievable recalls
+step by 1/32 = 3.1 points and the 0.906 target is met exactly at 29/32. The
+binding constraint is a single paragraph, and for the fine-tuned arm the third
+and fourth lowest positive scores sit at ~0.00422 and ~0.20746 — a factor of 49
+apart. RCPS gives a distribution-free recall guarantee but no *resolution*, and
+has no term for what the gap between adjacent candidates costs out of register.
+**More calibration positives, not a better estimator, is the fix**, which makes
+this a data-collection recommendation. Traceable to
+`results/tables/minilm_threshold_sweep.csv`.
+
+**3. New limitation 32 — paragraphs under eight words are never scored.**
+`segment.MIN_PARAGRAPH_WORDS = 8` is applied during segmentation, before
+labelling, the split and the freeze, so short blocks never entered the corpus
+and appear in no denominator; the frozen slice cannot hold a shorter paragraph
+*by construction, not by measurement*. Every reported recall is therefore recall
+over paragraphs of eight words or more, not recall over a document. The
+excluded blocks are disproportionately headers, recipient lists and signature
+lines — where a distribution list or deal codename sits. Surfaced by a
+teammate reading the demo, not by any test. **The constant was deliberately
+left alone**: moving it would invalidate every label, the split and the freeze
+digest to fix a disclosure problem. The disclosure is the fix.
+
+**4. New limitation 33 — the demo's three-state output has no measured
+performance.** Published tables score "flag if score >= cutoff"; the demo adds
+a ±0.02 Review band and routes those paragraphs to a human. Nothing in
+`results/` measures how often it fires, what share of disclosures land in it,
+or how well a person resolves one, and the model menu shows archived *binary*
+metrics beside a rule that is not the binary rule. Stated as a presentation
+choice per R-50.
+
+**Stale figures struck in the same pass**, all pre-R-39, all corrected against
+`results/tables/` at `593e31d`: O-2 above read 1,458 (0.408) and 149 (0.042),
+now 1,247 (0.349) and 154 (0.043); `REPORT_FRONTMATTER.md` §4 future-work
+item 3 read 40.8% and 4.2%; `README.md` rounded length-only AP to 0.532 where
+the published value is 0.53138. `MORNING_BRIEF.md` still listed the human
+reliability sample as a pending task after R-48 closed it — the dangerous
+case, since re-running it would destroy the only reliability figure the report
+has, so it is now struck in the table itself.
+
 ### R-50. Local model selection and threshold display
 
 2026-12-12, requested by the project contributor. The demo defaults to the
@@ -2305,9 +2362,14 @@ is used for nothing else.
 It was described above as "not on the critical path". That was wrong, and the
 error is worth keeping visible: the ~10-minute pull it unblocked produced
 R-19, the finding the report now leads with. The arm selected on internal
-average precision flags 1,458 of 3,576 known-negative SEC paragraphs (0.408);
-the EDGAR-trained arm flags 149 (0.042). The cheapest measurement in the
-project overturned its recommendation.
+average precision flags **1,247** of 3,576 known-negative SEC paragraphs
+(**0.349**); the EDGAR-trained arm flags **154** (**0.043**). The cheapest
+measurement in the project overturned its recommendation.
+
+*SUPERSEDED figures corrected 2026-12-12.* This entry read "1,458 (0.408)"
+and "149 (0.042)" — the pre-R-39 run. Live values from
+`results/tables/false_alarm_public.csv` at `593e31d`. The conclusion is
+unchanged; only the magnitudes moved.
 <!-- traceable: scripts/12_fetch_edgar.py, scripts/55_training_mix.py, commit bcb15c1 -->
 
 ### O-3. Human-human double-labelled sample `CLOSED 2026-12-11` -> R-48
@@ -2325,6 +2387,16 @@ shared ranking for a cut to sit on.
 The rubric subtracts 10 points if group attribution and contributions are not
 listed. Four collaborators are on the repo (`sandeepstele`, `jrats`,
 `Panda-d3v`, `geethu26`); who did what is not recorded anywhere.
+
+**Partial evidence, from git rather than from anyone's say-so (2026-12-12).**
+`git shortlog -sne` is the only record that exists. As of `d193c59`,
+`Panda-d3v` owns the demo application and the R-49 retrospective
+(`src/safedoc/app/`, `scripts/72`–`76`, `docs/reports/`), and `geethu26`
+added `docs/DATA_CARD.md`. This is **not** a contributions table: commit
+authorship misses labelling, reading and review, and three of the four
+labellers of the R-48 reliability sample are invisible in it. It is a
+starting point for the table a human still has to write, and it does not
+close this item.
 
 ---
 

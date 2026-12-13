@@ -219,16 +219,27 @@ positives).
 > 3. ~~**Collect the missing all-negative public slice** (SEC EDGAR), blocked
 >    only on setting a contact address.~~ **DONE 2026-12-09 — and it became the
 >    headline rather than future work.** The slice exists (3,576 paragraphs,
->    frozen) and showed the selected arm flagging 40.8% of known-negative
->    public filings against 4.2% for an arm the internal table ranks lower
+>    frozen) and showed the selected arm flagging **34.9%** of known-negative
+>    public filings against **4.3%** for an arm the internal table ranks lower
 >    (R-19). The remaining future work is narrower: a false-alarm slice in the
 >    **internal** register, since EDGAR confounds "public" with "formal filing
 >    prose".
+>    *(Corrected 2026-12-12: this item read 40.8% and 4.2% — pre-R-39 figures
+>    superseded by the authoritative run at `593e31d`. Live values from
+>    `results/tables/false_alarm_public.csv`: 0.34871 and 0.043065.)*
 > 4. **Make the text cleaner OCR-tolerant and add an under-cleaning check.**
 >    Nothing in the pipeline ever asked whether cleaning removed too *little*.
 > 5. **Report average precision.** No published work on this task does, so our
 >    0.720 has no comparator — a gap in the literature as much as a limitation
 >    of ours.
+> 6. **Collect enough calibration positives to resolve the operating point.**
+>    The calibration half holds 32 positives, so RCPS can satisfy its recall
+>    guarantee only at a handful of candidate cutoffs and the binding
+>    constraint is a single paragraph. For the fine-tuned arm the two adjacent
+>    candidates sit at 0.0042 and 0.207, and that gap is worth the difference
+>    between flagging 9.2% and 94.9% of public filing paragraphs (R-49,
+>    `docs/reports/minilm_thresholds.md`). The guarantee is distribution-free;
+>    the *resolution* is not, and no better estimator fixes it.
 
 Sources: `results/tables/ap_difference_paired.md` (+0.281, +0.212, -0.024 and
 their intervals); `significance_tests.md` and `holm_correction.md` (p = 0.998,
@@ -598,10 +609,26 @@ numbers checkable:
   `significance.PRE_DECLARED_COMPARISONS` at commit `eee8051`.
 - `docs/DATA_STATEMENT.md` — provenance, redistribution, and the corrected
   strip-audit figures.
+- `docs/DATA_CARD.md` — the per-slice data card (added 2026-12-12).
 - `data/manifests/test_freeze.json` — the frozen test digest, confirmed to begin
   `c7aa27d9b906`.
 - `results/tables/` — every table quoted in the draft, with its producing script
   named beside it.
+- `docs/reports/minilm_thresholds.md` and
+  `docs/reports/human_model_comparison.md` — the two retrospective reports
+  (R-49, 2026-12-12). **Both are explicitly exploratory**: they re-score
+  archived predictions on documents whose results were already known. Their
+  manifests (`data/manifests/minilm_threshold_comparison.json`,
+  `human_model_comparison.json`) carry `read_frozen_test_slice: true` with a
+  stated reason, and the second also carries
+  `read_human_reliability_sample: true` — the disclosure `CLAUDE.md` requires
+  of any script that touches those rows. A grader checking whether the project
+  honoured its own access rule should start there.
+- `data/manifests/minilm_calibration_agreement.json` — the check that the demo's
+  locally rebuilt MiniLM reproduces the archived model: largest absolute score
+  difference 2.75e-06 across 283 calibration paragraphs, zero changed binary
+  decisions at any of the four cutoffs. Written by
+  `scripts/76_verify_minilm_calibration.py`, and it reads no frozen test rows.
 
 ---
 
@@ -662,7 +689,8 @@ was edited** — these are for whoever owns it.
 8. **Two Wilson half-widths are in play, and both are right.** The draft quotes
    0.031 (§4) and 0.0311 (limitation 14);
    `results/tables/detectable_difference.csv` has
-   `wilson_half_width_at_target = 0.0329`. They differ because the published
+   `wilson_half_width_at_target = 0.030579` (**corrected 2026-12-12: this item
+   read 0.0329, which is in no current table**). They differ because the published
    column is computed at p = 0.90 (the target) while the design-effect
    arithmetic uses p = 0.862 (the measurement): Wilson at n = 376, p = 0.862 is
    0.03490, and (0.05550 / 0.03490)^2 = 2.53. The stored

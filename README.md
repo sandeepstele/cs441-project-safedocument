@@ -148,7 +148,7 @@ supersedes several claims made earlier in that document and in
   ablation, label-shuffle control. Designed to run before the freeze; the
   published tables were regenerated after it, on the same design.
   **One probe under-measured its own shortcut**: ranking by word count alone
-  reaches AUC 0.730 / AP 0.532 on the frozen slice, against the probe's
+  reaches AUC 0.730 / AP 0.531 on the frozen slice, against the probe's
   reported 0.610 on validation. See section 5b of the report draft — a
   shortcut we report ourselves is a finding; one a reader finds is a defect.
 - Trivial all-positive and all-negative rows in every results table. On the
@@ -170,6 +170,29 @@ to certify 0.90. Quote that, not the planning numbers.
 So the headline is reported as a **measurement, not a certification**: a point
 estimate with a document-level interval, and an explicit statement that the
 slice is too small to establish the 0.90 floor at conventional confidence.
+
+Two further scope limits belong next to any recall figure quoted from this
+repository.
+
+**Recall is measured over paragraphs of eight words or more.**
+`segment.MIN_PARAGRAPH_WORDS = 8` is applied during segmentation — before
+labelling, before the split, before the freeze — so shorter blocks never
+entered the corpus and appear in no denominator. The frozen slice cannot hold
+a shorter paragraph by construction rather than by measurement. In a real
+document the excluded blocks are mostly headers, recipient lists and signature
+lines, which is where a distribution list or a deal codename sits, so the
+quantity reported is narrower than "recall on a document". The demo makes this
+visible by greying those blocks out (R-50). The constant was deliberately not
+changed: it is baked into every label and the freeze digest.
+
+**The calibrated cutoff is resolved only to within one calibration paragraph.**
+The calibration half holds 283 paragraphs of which 32 are positive, so RCPS can
+satisfy its recall guarantee at only a few candidate cutoffs. For the
+fine-tuned arm two adjacent candidates sit at 0.0042 and 0.207, and moving
+between them is the difference between flagging 9.2% and 94.9% of public filing
+paragraphs (R-49, `docs/reports/minilm_thresholds.md` — retrospective, and
+labelled exploratory). The guarantee is distribution-free; the resolution is
+not.
 
 ## Layout
 

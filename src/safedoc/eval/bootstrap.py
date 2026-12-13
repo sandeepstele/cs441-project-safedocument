@@ -462,6 +462,13 @@ def nested_cluster_bootstrap(
     # total against 0.021 between companies. Only a two-stage draw lets a
     # resample be mostly MD&A while still treating companies as the
     # independent units. Measured at 1.18x the section-level width.
+    # why: those three rates are DATED 2026-12-10, pre-R-39, and are kept at
+    # their measured values on purpose -- they are the evidence that MOTIVATED
+    # the two-stage draw, not a description of the current run. A figure that
+    # motivated a change is not superseded by it. The served arm's live EDGAR
+    # flag rate is 0.349 (`false_alarm_public.csv` at 593e31d); the section
+    # ordering it rests on has not been re-measured, so do not quote these
+    # three as current, and re-measure before using them for anything new.
     # why: percentile-bootstrap coverage is poor at 12 or 36 clusters whatever
     # the estimator, so this buys the right point of comparison, not
     # precision. Quote it with that caveat attached.

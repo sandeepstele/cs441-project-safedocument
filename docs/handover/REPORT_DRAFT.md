@@ -1610,6 +1610,19 @@ paragraphs were agreed and so bypassed adjudication.
     alarms move in *opposite* directions as capacity grows, which is why no
     in-corpus model improvement can be read as progress toward deployability.
 
+    **That 0.949 is a property of the cutoff, not of the encoder** (R-49,
+    2026-12-12, exploratory). The figure above is measured at the RCPS cutoff
+    0.00253 that calibration selected. Re-scoring the *same archived weights*
+    at 0.230 puts the EDGAR flag rate at **0.092** and the UCSF rate at 0.141,
+    against 0.349 and 0.137 for the selected linear arm — comparable or better
+    transfer, bought with recall 0.766 instead of 0.995
+    (`results/tables/minilm_threshold_comparison.csv`,
+    `docs/reports/minilm_thresholds.md`). The sentence this limitation should
+    be read as making is therefore narrower than it first appears: fine-tuning
+    did not fix precision *at the operating point our calibration procedure
+    chose*. Whether a better cutoff exists is a separate question, answered
+    retrospectively here and so not claimable — see limitation 31.
+
     Four caveats, all of which cut against over-reading this family.
     (a) **TRACEABLE.** The figures come from
     `results/tables/finetune_seed_variance.csv`, written by the final run of
@@ -1730,6 +1743,67 @@ paragraphs were agreed and so bypassed adjudication.
     removed as duplicates, implausibly low for a litigation production full of
     drafts and forwards. The near-duplicate rate across the boundary is
     therefore unmeasured, and that is the honest statement.
+
+31. **The calibrated threshold is determined to within one calibration
+    paragraph, and one paragraph spans two orders of magnitude in score**
+    (R-49, `results/tables/minilm_threshold_sweep.csv`). The calibration half
+    holds 283 paragraphs of which **32 are positive**, so the achievable
+    recalls form a grid in steps of 1/32 = 3.1 points and the 0.906 target is
+    met exactly at 29/32 = 0.906. The binding constraint is therefore a single
+    paragraph. For `finetune+minilm real-only` the positive scores are sparse
+    in precisely that region: the third and fourth lowest sit at about
+    **0.00422 and 0.20746**, so catching one more calibration positive moves
+    the cutoff by a factor of 49 and costs eight calibration false alarms. On
+    the frozen slice that same move is not marginal — it is the difference
+    between flagging 94.9% and 9.2% of public filing paragraphs
+    (limitation 27).
+
+    This generalises past the one arm. RCPS gives a distribution-free recall
+    guarantee, and this report leans on it; what it does not give is
+    *resolution*. With 32 calibration positives the guarantee can only be
+    satisfied at a handful of candidate cutoffs, their spacing is set by where
+    the positive scores happen to fall, and the procedure has no term for what
+    the gap between two adjacent candidates costs on text it has never seen.
+    The honest reading of §"Threshold selection" is that calibration fixed the
+    operating point to the precision the calibration set could support, which
+    is about one paragraph. **More calibration positives, not a better
+    estimator, is what would narrow this** — and that is a data-collection
+    recommendation, not a modelling one.
+
+32. **Paragraphs shorter than eight words are never scored, so every recall
+    figure in this report is recall over paragraphs of eight words or more.**
+    `src/safedoc/text/segment.py:102` sets `MIN_PARAGRAPH_WORDS = 8` and the
+    floor is applied during segmentation — before labelling, before the
+    split, before the freeze. Short blocks therefore never entered the corpus,
+    were never annotated, and cannot appear in any denominator: the frozen
+    slice cannot contain a shorter paragraph by construction, not by
+    measurement. Nothing in §4 is wrong because of this, but the quantity
+    being reported is narrower than "recall on a document", and a reader
+    entitled to a deployment estimate needs the difference spelled out.
+
+    It is visible in the demo, which is how it surfaced (R-50): a header line
+    such as a seven-word `To:` recipient list is displayed but greyed out and
+    excluded from both the predictions and the flag rate. In a real document
+    the excluded blocks are disproportionately headers, recipient lists,
+    signature blocks and subject lines — exactly the fields a reader would
+    expect a confidentiality checker to read, and in some cases
+    (a distribution list, a deal codename) the most directly identifying text
+    on the page. **We did not change the constant**, deliberately: it is baked
+    into every label, the split, and the freeze digest, so moving it the night
+    before submission would invalidate all 24 arms to fix a disclosure
+    problem. The disclosure is the fix.
+
+33. **The demo's three-state output has no measured performance** (R-50). The
+    published tables score a two-state rule: flag if score ≥ cutoff. The demo
+    adds a Review band of ±0.02 around the cutoff and routes those paragraphs
+    to a human instead of deciding. No table in `results/` measures how often
+    that band fires, what share of true disclosures land in it, or how
+    accurately a person resolves one — and the model menu reports the archived
+    *binary* metrics beside a rule that is not the binary rule. The band is a
+    presentation choice made for the demo, it is stated as one in
+    `docs/reports/minilm_thresholds.md`, and no number in §4 should be read as
+    describing it. The same applies to the manual slider: any cutoff a user
+    drags to has no interval attached.
 
 ## 6. Checklist
 

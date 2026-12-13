@@ -173,7 +173,7 @@ footer{margin-top:64px;padding-top:20px;border-top:1px solid var(--rule);font-si
   <div class="link">
     <span class="pill ready">Ready</span>
     <span class="what">Data</span>
-    <span class="where"><code>docs/DATA_STATEMENT.md</code> and the numbered fetch scripts. The corpus itself is not redistributed.</span>
+    <span class="where"><code>docs/DATA_STATEMENT.md</code>, <code>docs/DATA_CARD.md</code> and the numbered fetch scripts. The corpus itself is not redistributed.</span>
   </div>
 </div>
 <p><small>The corpus contains real employees' names and contact details, so no bulk text is published. What ships is document IDs, paragraph offsets, labels and the download scripts, which is enough to rebuild it.</small></p>
@@ -212,6 +212,7 @@ footer{margin-top:64px;padding-top:20px;border-top:1px solid var(--rule);font-si
   </tbody>
 </table>
 </div>
+<p>One caveat a grader should have before reading the first table against the second. The fine-tuned MiniLM row above has the best average precision of anything fitted and, at the threshold calibration chose for it, flags <strong>94.9%</strong> of those 3,576 filing paragraphs &mdash; the worst transfer in the project. Re-scoring the same archived weights at a cutoff of 0.230 drops that to <strong>9.2%</strong>, at the cost of recall falling from 0.995 to 0.766. The collapse is a property of where the calibration procedure put the cutoff, not of the encoder, and the reason is that the calibration half holds only 32 positives &mdash; so the guarantee can be met at just a few candidate cutoffs, two of which sit two orders of magnitude apart. That analysis is retrospective and is labelled exploratory throughout (<code>docs/reports/minilm_thresholds.md</code>, decision R-49); it is reported because it bounds how much of the headline finding is about model capacity, which is limitations 27 and 31 in the report.</p>
 <p>The headline model flags about a third of public company filings that disclose nothing confidential. That is the project's central negative finding, and the report leads with it rather than defending it. The second column holds register constant &mdash; those 518 paragraphs are internal memos that two independent annotators both called negative &mdash; and the gap between the two columns separates "flags public prose" from "flags formal filing prose."</p>
 
 <h2>4. Reproducing it</h2>
@@ -225,8 +226,9 @@ uv pip install -r requirements-lock.txt
 <div class="cmd"><button type="button" data-copy="exp">Copy</button><pre id="exp">.venv/bin/python scripts/55_training_mix.py       # headline arms, significance, sensitivity
 .venv/bin/python scripts/56_shortcut_battery.py   # source probe and crippled baselines
 .venv/bin/python scripts/58_annotator_structure.py # annotator agreement against its ceiling
+.venv/bin/python scripts/75_build_demo_models.py  # rebuild demo bundles from training data
 .venv/bin/python scripts/60_demo.py              # local scoring UI</pre></div>
-<p><small>A fresh clone cannot demo without training first: fitted weights are deliberately not committed. Rebuilding the corpus from scratch needs API credentials for the annotation pipeline and an SEC identity string for the filings; both are documented in the data statement. <code>scripts/50_train_evaluate.py</code> is superseded and should not be run &mdash; every reported number comes from script 55.</small></p>
+<p><small>The demo runs on a fresh clone with the built-in keyword rule and says so; the TF-IDF and MiniLM bundles need script 75 first, because fitted weights are deliberately not committed. Script 75 reuses the published thresholds and runs no test evaluation. Paragraphs under eight words are displayed in grey and not scored at all &mdash; see limitation 32. Rebuilding the corpus from scratch needs API credentials for the annotation pipeline and an SEC identity string for the filings; both are documented in the data statement. <code>scripts/50_train_evaluate.py</code> is superseded and should not be run &mdash; every reported number comes from script 55.</small></p>
 
 <h2>5. Grading checklist</h2>
 <p>Ticks are saved in this browser only, so you can close the page and come back.</p>
@@ -235,7 +237,7 @@ uv pip install -r requirements-lock.txt
   <li><input type="checkbox" id="c2"><label for="c2">ML formulation<span class="note">Report &sect;2. Binary classification under heavy class imbalance, with the threshold treated as a separate calibration problem.</span></label></li>
   <li><input type="checkbox" id="c3"><label for="c3">Data design and labelling<span class="note">Report &sect;3 and <code>docs/DATA_STATEMENT.md</code>. Four sources, grouped splits by document, synthetic data generated under two labelling rules.</span></label></li>
   <li><input type="checkbox" id="c4"><label for="c4">Experiments and results<span class="note">Report &sect;4, subsections 4.1&ndash;4.12, each with its conclusion stated in the roadmap table at the top.</span></label></li>
-  <li><input type="checkbox" id="c5"><label for="c5">Limitations<span class="note">Report &sect;5, thirty numbered limitations.</span></label></li>
+  <li><input type="checkbox" id="c5"><label for="c5">Limitations<span class="note">Report &sect;5, thirty-three numbered limitations.</span></label></li>
   <li><input type="checkbox" id="c6"><label for="c6">Conclusions<span class="note">Report &sect;6.</span></label></li>
   <li><input type="checkbox" id="c7"><label for="c7">Code link reachable<span class="note">Section 1 of this page.</span></label></li>
   <li><input type="checkbox" id="c8"><label for="c8">Video watched<span class="note">5&ndash;6 minutes, made by the team.</span></label></li>
@@ -251,13 +253,15 @@ uv pip install -r requirements-lock.txt
   <li><b>The real training data is concentrated.</b> Three exhibits contribute 512 of the 590 real training paragraphs, and 22 exhibits identified as email contribute 31 between them. Document count, not paragraph count, is the binding constraint.</li>
   <li><b>One comparison was withdrawn after it was published.</b> A precision comparison between training arms had its threshold fitted on frozen test labels, which pinned the recall of all eight arms to the same value by construction. The finding was retracted rather than repaired, and the decision log keeps the withdrawal.</li>
   <li><b>Nothing is claimed about an achievable precision ceiling from annotator agreement.</b> No such result exists, and the opposite has been argued in the literature. The ceiling argument in &sect;4.12 rests on the prevalence identity instead.</li>
+  <li><b>Paragraphs shorter than eight words are never scored.</b> <code>MIN_PARAGRAPH_WORDS = 8</code> is applied during segmentation, before labelling and before the freeze, so short blocks never entered the corpus and cannot appear in any denominator. Every recall figure on this page is therefore recall over paragraphs of eight words or more, not recall over a document. In a real memo the excluded blocks are mostly headers, recipient lists and signature lines &mdash; which is where a distribution list or a deal codename would sit. The constant was left alone deliberately: changing it would invalidate every label and the freeze digest. Limitation 32.</li>
+  <li><b>The demo&rsquo;s three-state output has no measured performance.</b> The published tables score a two-state rule &mdash; flag if the score clears the cutoff. The demo adds a Review band of &plusmn;0.02 around the cutoff and hands those paragraphs to a person instead of deciding. Nothing in <code>results/</code> measures how often that band fires, what share of real disclosures land in it, or how well a person resolves one. It is a presentation choice, labelled as one in decision R-50, and no number here describes it. Limitation 33.</li>
 </ul>
 
 <h2>7. Who did what</h2>
 <p class="where missing">Member names, NetIDs and the contributions table are in the report front matter and still to be filled in by the team.</p>
 
 <footer>
-  <p>Figures on this page come from <code>results/tables/</code> at commit <code>593e31d</code>, run 2026-12-10 02:05. Every number in the report is traceable to the script and commit that produced it; where a figure was superseded, the old one is struck rather than deleted.</p>
+  <p>Figures on this page come from <code>results/tables/</code> at commit <code>593e31d</code>, run 2026-12-10 02:05. The two retrospective cutoff figures in &sect;3 (9.2% at 0.230) come from <code>results/tables/minilm_threshold_comparison.csv</code> at commit <code>4a4423a</code> and are labelled exploratory where they appear. Every number in the report is traceable to the script and commit that produced it; where a figure was superseded, the old one is struck rather than deleted.</p>
 </footer>
 
 </div>
